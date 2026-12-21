@@ -100,28 +100,17 @@ jobs:
       - name: Tanam ikon notifikasi ke plugin
         run: python3 tools/embed_icon.py assets/icon0.png src/embedded_icon.h
 
-      - name: Tanam script Lua ke plugin (terenkripsi, key TIDAK ikut ke .prx)
+      - name: Tanam script Lua ke plugin (terenkripsi AES-256-CTR)
         run: |
           set -euxo pipefail
-          mkdir -p scripts/embed
-          # --save-key-to menulis ke $RUNNER_TEMP, BUKAN ke ./logs - folder logs/ di-upload
-          # utuh sebagai artifact "build-log" di akhir workflow ini, jadi key tidak boleh
-          # pernah singgah di situ.
-          python3 tools/embed_scripts_enc_nokey.py scripts/embed src/embedded_scripts.h \
-            src/embedded_key.h --save-key-to "$RUNNER_TEMP/roleplay_key.txt"
-          # Sembunyikan key dari tampilan log Actions juga (bukan cuma dari artifact),
-          # terutama kalau repo ini public.
-          echo "::add-mask::$(cat "$RUNNER_TEMP/roleplay_key.txt")"
-
-      - name: Unggah key build ini (HANYA kamu yang unduh, lalu hapus)
-        uses: actions/upload-artifact@v4
-        with:
-          name: PRIVATE-key-hapus-setelah-diunduh
-          path: ${{ runner.temp }}/roleplay_key.txt
-          retention-days: 1
-          # Artifact ini TERPISAH dari "build-log" di bawah supaya tidak ikut
-          # ter-bundle. Segera unduh, simpan offline, lalu hapus artifact/run
-          # ini dari halaman Actions kalau repo kamu public atau dibagi ke orang lain.
+          mkdir -p scripts/embed logs
+          python3 tools/embed_scripts_enc.py scripts/embed src/embedded_scripts.h src/embedded_key.h \
+            | tee logs/embed-key.txt
+          # Key build ini TERSIMPAN di artifact "build-log" (lihat langkah upload di bawah),
+          # bukan hanya di layar log yang sulit disalin. File .prx hasil build tetap bisa
+          # jalan sendiri di PS4 (key sudah ditanam di embedded_key.h secara terpecah) —
+          # baris key di logs/embed-key.txt cuma untuk ARSIP/CATATAN kamu, bukan sesuatu
+          # yang perlu dimasukkan manual.
 
       - name: Siapkan kerangka plugin
         run: |
