@@ -34,14 +34,22 @@
 #include "lua.h"
 #include "lauxlib.h"
 #include "velora_names.h"
+#include "aes256_ctr.h"
+#include "crc32_mini.h"
 #if defined(__has_include)
 #  if __has_include("embedded_scripts.h")
 #    include "embedded_scripts.h"
 #    define HAVE_EMBED 1
 #  endif
+#  if __has_include("embedded_key.h")
+#    include "embedded_key.h"
+#  endif
 #endif
 #ifndef HAVE_EMBED
 #  define HAVE_EMBED 0
+#endif
+#ifndef SHV_EMBED_KEY_READY
+#  define SHV_EMBED_KEY_READY 0
 #endif
 #include "lualib.h"
 
@@ -793,11 +801,39 @@ int shv_lua_init(void)
 
     int n_embedded = 0;
 #if HAVE_EMBED
+#if SHV_EMBED_KEY_READY
+    /* script tertanam disimpan terenkripsi (AES-256-CTR) di embedded_scripts.h;
+     * key ditanam terpecah dua bagian di embedded_key.h (lihat tools/embed_scripts_enc.py).
+     * Didekripsi ke buffer sementara di memori, dicek CRC32-nya, baru dijalankan. */
+    uint8_t shv_embed_key[32];
+    for (int i = 0; i < 32; i++) shv_embed_key[i] = SHV_KEY_A[i] ^ SHV_KEY_B[i];
+
     for (int i = 0; i < SHV_EMBED_N; i++) {            /* script yang tertanam di dalam .prx, urutan tetap */
+        if (!SHV_EMBED[i].name) continue;
+        const shv_embedded *e = &SHV_EMBED[i];
+        uint8_t *plain = malloc(e->len ? e->len : 1);
+        if (!plain) { plat_log("roleplay: malloc gagal saat dekripsi script tertanam"); continue; }
+        aes256_ctr_crypt(shv_embed_key, e->iv, e->data, plain, e->len);
+        if (shv_crc32(plain, e->len) != e->crc32) {
+            plat_roleplaylog("roleplay: crc tidak cocok (script tertanam rusak atau key salah):");
+            plat_roleplaylog(e->name);
+            free(plain);
+            continue;
+        }
+        run_script_buffer(e->name, (const char *)plain, e->len, "script tertanam dimuat (dekripsi):");
+        memset(plain, 0, e->len);   /* higienitas: jangan tinggalkan plaintext di heap lebih lama dari perlu */
+        free(plain);
+        n_embedded++;
+    }
+    memset(shv_embed_key, 0, sizeof shv_embed_key);
+#else
+    /* embedded_key.h tidak ada (build lama tanpa enkripsi) - jalankan apa adanya */
+    for (int i = 0; i < SHV_EMBED_N; i++) {
         if (!SHV_EMBED[i].name) continue;
         run_script_buffer(SHV_EMBED[i].name, (const char *)SHV_EMBED[i].data, SHV_EMBED[i].len, "script tertanam dimuat:");
         n_embedded++;
     }
+#endif
 #endif
     if (plat_read_file(SHV_DIR "/scripts.txt", &list, &len) != 0) {
         if (!n_embedded) { plat_log("scripts.txt tidak ada, mencoba main.lua"); run_script_file("main.lua"); }
