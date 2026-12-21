@@ -100,17 +100,48 @@ jobs:
       - name: Tanam ikon notifikasi ke plugin
         run: python3 tools/embed_icon.py assets/icon0.png src/embedded_icon.h
 
-      - name: Tanam script Lua ke plugin (terenkripsi AES-256-CTR)
+      - name: Tanam script Lua ke plugin
         run: |
-          set -euxo pipefail
-          mkdir -p scripts/embed logs
-          python3 tools/embed_scripts_enc.py scripts/embed src/embedded_scripts.h src/embedded_key.h \
-            | tee logs/embed-key.txt
-          # Key build ini TERSIMPAN di artifact "build-log" (lihat langkah upload di bawah),
-          # bukan hanya di layar log yang sulit disalin. File .prx hasil build tetap bisa
-          # jalan sendiri di PS4 (key sudah ditanam di embedded_key.h secara terpecah) —
-          # baris key di logs/embed-key.txt cuma untuk ARSIP/CATATAN kamu, bukan sesuatu
-          # yang perlu dimasukkan manual.
+          mkdir -p scripts/embed
+          python3 - <<'PY'
+          import os, re, sys
+          import os, re, sys
+          d = "scripts/embed"
+          out = "src/embedded_scripts.h"
+          names = []
+          lst = os.path.join(d, "embed.txt")
+          if os.path.exists(lst):
+              for line in open(lst, encoding="utf-8", errors="replace"):
+                  line = line.strip()
+                  if line and not line.startswith("#"):
+                      names.append(line)
+          elif os.path.isdir(d):
+              names = sorted(f for f in os.listdir(d) if f.endswith(".lua"))
+          o = ["/* GENERATED oleh tools/embed_scripts.py - jangan diedit */", "#ifndef SHV_EMBEDDED_SCRIPTS_H", "#define SHV_EMBEDDED_SCRIPTS_H"]
+          items = []
+          for i, n in enumerate(names):
+              if "/" in n or ".." in n or not re.match(r"^[A-Za-z0-9_.-]+\.lua$", n):
+                  sys.exit("nama script tidak valid: " + n)
+              p = os.path.join(d, n)
+              if not os.path.exists(p):
+                  sys.exit("script tidak ditemukan: " + p)
+              data = open(p, "rb").read()
+              o.append("static const unsigned char SHV_EMB_%d[] = {" % i)
+              for k in range(0, len(data), 24):
+                  o.append(",".join(str(b) for b in data[k:k + 24]) + ",")
+              o.append("0};")
+              items.append('    { "%s", SHV_EMB_%d, %d },' % (n, i, len(data)))
+              print("tertanam: %s (%d byte)" % (n, len(data)))
+          o.append("typedef struct { const char *name; const unsigned char *data; unsigned len; } shv_embedded;")
+          o.append("static const shv_embedded SHV_EMBED[] = {")
+          o += items if items else ["    { 0, 0, 0 }"]
+          o.append("};")
+          o.append("#define SHV_EMBED_N %d" % len(items))
+          o.append("#endif")
+          open(out, "w").write("\n".join(o) + "\n")
+          print("ditulis", out, "-", len(items), "script")
+
+          PY
 
       - name: Siapkan kerangka plugin
         run: |
