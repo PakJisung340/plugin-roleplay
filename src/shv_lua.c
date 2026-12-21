@@ -51,12 +51,6 @@
 #ifndef SHV_EMBED_KEY_READY
 #  define SHV_EMBED_KEY_READY 0
 #endif
-#ifndef SHV_EMBED_KEY_EXTERNAL
-#  define SHV_EMBED_KEY_EXTERNAL 0
-#endif
-#ifndef SHV_EMBED_KEY_FILE
-#  define SHV_EMBED_KEY_FILE "key.bin"
-#endif
 #include "lualib.h"
 
 #define HOOK_EVERY      100000   /* instruksi VM per hook */
@@ -832,37 +826,6 @@ int shv_lua_init(void)
         n_embedded++;
     }
     memset(shv_embed_key, 0, sizeof shv_embed_key);
-#elif SHV_EMBED_KEY_EXTERNAL
-    /* Key TIDAK ada di dalam .prx (lihat tools/embed_scripts_enc_nokey.py). Dibaca
-     * dari file terpisah di konsol, yang kamu salin sendiri lewat FTP/GoldHEN, bukan
-     * ikut ter-build ke plugin. Kalau file tidak ada/salah ukuran, script tertanam
-     * dilewati (bukan crash) dan plugin lanjut ke scripts.txt/main.lua biasa. */
-    char *keybuf = NULL; size_t keylen = 0;
-    if (plat_read_file(SHV_DIR "/" SHV_EMBED_KEY_FILE, &keybuf, &keylen) == 0 && keylen == 32) {
-        uint8_t shv_embed_key[32];
-        memcpy(shv_embed_key, keybuf, 32);
-        for (int i = 0; i < SHV_EMBED_N; i++) {
-            if (!SHV_EMBED[i].name) continue;
-            const shv_embedded *e = &SHV_EMBED[i];
-            uint8_t *plain = malloc(e->len ? e->len : 1);
-            if (!plain) { plat_log("roleplay: malloc gagal saat dekripsi script tertanam"); continue; }
-            aes256_ctr_crypt(shv_embed_key, e->iv, e->data, plain, e->len);
-            if (shv_crc32(plain, e->len) != e->crc32) {
-                plat_roleplaylog("roleplay: crc tidak cocok (script tertanam rusak atau key salah):");
-                plat_roleplaylog(e->name);
-                free(plain);
-                continue;
-            }
-            run_script_buffer(e->name, (const char *)plain, e->len, "script tertanam dimuat (dekripsi, key eksternal):");
-            memset(plain, 0, e->len);
-            free(plain);
-            n_embedded++;
-        }
-        memset(shv_embed_key, 0, sizeof shv_embed_key);
-    } else {
-        plat_roleplaylog("roleplay: key eksternal " SHV_EMBED_KEY_FILE " tidak ada/tidak valid di konsol - script tertanam dilewati");
-    }
-    if (keybuf) { memset(keybuf, 0, keylen); free(keybuf); }
 #else
     /* embedded_key.h tidak ada (build lama tanpa enkripsi) - jalankan apa adanya */
     for (int i = 0; i < SHV_EMBED_N; i++) {
