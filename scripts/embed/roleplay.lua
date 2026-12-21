@@ -2101,53 +2101,18 @@ end
 -- Pause single-player dilakukan engine hanya kalau game BUKAN sesi network. Jadi kita buka sesi
 -- network solo: menu pause dan map tidak lagi membekukan dunia.
 local sesiSolo = false
-
 local function mulaiTanpaPause()
   if not TANPA_PAUSE then return end
-  local function jalan() return ya(N.NETWORK_IS_GAME_IN_PROGRESS()) or ya(N.NETWORK_IS_SESSION_STARTED()) end
   local ok, err = pcall(function()
-    N.NETWORK_SESSION_HOST_SINGLE_PLAYER(0)
+    N.NETWORK_SESSION_HOST_SINGLE_PLAYER(-1)
     local t = GetGameTimer()
     while GetGameTimer() - t < 8000 do
-      if jalan() then sesiSolo = true; break end
+      if N.NETWORK_IS_GAME_IN_PROGRESS() or N.NETWORK_IS_SESSION_STARTED() then sesiSolo = true; break end
       Wait(100)
     end
   end)
-  if sesiSolo then log("roleplay: sesi solo tanpa pause AKTIF"); return end
-  pcall(function()
-    log("roleplay: sesi solo gagal, err=" .. tostring(err)
-        .. " online=" .. tostring(N.NETWORK_IS_SIGNED_ONLINE())
-        .. " sesiAktif=" .. tostring(N.NETWORK_IS_SESSION_ACTIVE()))
-    N.NETWORK_SESSION_LEAVE_SINGLE_PLAYER()      -- bersihkan sesi yang setengah jadi
-  end)
-  -- Cadangan kalau sesi solo ditolak engine: tombol pause bawaan dimatikan, lalu menu pause dibuka sendiri
-  -- dengan togglePause = false, jadi menu dan map tampil tanpa menghentikan dunia.
-  local function pauseTanpaBeku()
-    local tutupSejak = 0
-    while aktif do
-      local t = GetGameTimer()
-      if ya(N.IS_PAUSE_MENU_ACTIVE()) then
-        tutupSejak = t
-      else
-        for g = 0, 2 do
-          N.DISABLE_CONTROL_ACTION(g, 199, true)
-          N.DISABLE_CONTROL_ACTION(g, 200, true)
-        end
-        if t - tutupSejak > 500 and (ya(N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 199)) or ya(N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 200))) then
-          N.ACTIVATE_FRONTEND_MENU(N.GET_HASH_KEY("FE_MENU_VERSION_SP_PAUSE"), false, -1)
-          local mulai = GetGameTimer()
-          while aktif and not ya(N.IS_PAUSE_MENU_ACTIVE()) and GetGameTimer() - mulai < 1500 do Wait(0) end
-          if aktif and not ya(N.IS_PAUSE_MENU_ACTIVE()) then
-            log("roleplay: menu pause tanpa beku gagal dibuka, tombol pause bawaan dikembalikan")
-            return
-          end
-          tutupSejak = GetGameTimer()
-        end
-      end
-      Wait(0)
-    end
-  end
-  CreateThread(pauseTanpaBeku)
+  log("roleplay: sesi solo tanpa pause " .. (sesiSolo and "AKTIF" or ("gagal " .. tostring(err))))
+  if not sesiSolo then native.notify("roleplay: pause tetap membekukan dunia\n(sesi solo gagal dibuka)") end
 end
 
 local function akhiriTanpaPause()
