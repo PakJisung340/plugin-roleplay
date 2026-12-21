@@ -1,0 +1,260 @@
+-- obrolan.lua: port iklanDanBisik (FiveM /bisik dan /iklan) untuk PS4. PS4 tidak punya chat, jadi pesan diketik lewat
+-- keyboard layar dan tampil sebagai kotak pesan di kiri layar.
+--
+--   Tombol input hanya SATU: L1 + R1 -> muncul menu radial. Pilih jenis pesan, lalu ketik lewat keyboard layar.
+--     Atas  : Pesan             -> dikirim ke pemain dalam 20 meter   ("Membisikan | nama : pesan", oranye)
+--     Kanan : Iklan             -> dikirim ke semua pemain            ("Iklan | nama : pesan", kuning)
+--     Kiri  : Berita Langit Job -> dikirim ke semua pemain atas nama job-mu ("Berita Langit Polisi | nama : pesan");
+--                                  tiap job punya warna sendiri. Hanya bisa dipakai kalau kamu punya job.
+--   Di radial: stik kiri / D-pad pilih, X ok, O batal.
+--   (tidak bentrok: L1+X admin, L1+D-pad scoreboard/inventory/angkat tangan/menunjuk, L1+Segitiga job, L1+Kotak gendong)
+--
+-- Catatan: di resource aslinya perintah /iklan di server.lua dimatikan (dikomentari). Di sini dua-duanya aktif,
+-- sesuai README-nya. Kalau iklan tidak mau dipakai, ubah IKLAN_AKTIF di bawah menjadi false.
+-- Relay membatasi 1 pesan per 2 detik per pemain dan panjang pesan maks 90 karakter.
+--
+-- Skrip lain: OBROLAN.tambah(jenis, nama, pesan)   jenis: "b" bisik, "i" iklan (hanya menampilkan di layar sendiri)
+
+local N = Native
+local function ya(v) return v == true or (type(v) == "number" and v ~= 0) end
+local function aktif() return ROLEPLAY ~= nil and ROLEPLAY.aktif() end
+local function sekarat() return KEMATIAN ~= nil and KEMATIAN.sekarat end
+local function tekan(c) return ya(N.IS_DISABLED_CONTROL_JUST_PRESSED(0, c)) end
+local function tahan(c) return ya(N.IS_DISABLED_CONTROL_PRESSED(0, c)) end
+
+---------------------------------------------------------------- pengaturan
+local TOMBOL_MOD   = 205     -- L1 (ditahan)
+local TOMBOL_RADIAL = 206    -- R1 (L1 + R1 membuka radial)
+local IKLAN_AKTIF  = true
+local BERITA_WAJIB_DUTY = true   -- true: Berita Langit Job hanya saat duty
+local TAG_BERITA   = "BLJ"   -- awalan tersembunyi di paket iklan (relay lama tetap meneruskannya sebagai iklan)
+local MAKS_PESAN   = 90      -- karakter (sama dengan batas relay)
+local JEDA_MS      = 2000    -- jeda antar pesan (relay juga membatasi)
+local MAKS_TAMPIL  = 6       -- pesan yang tampil sekaligus
+local LAMA_MS      = 12000   -- lama tampil, 2 detik terakhir memudar
+local PUDAR_MS     = 2000
+local X, Y, LEBAR  = 0.012, 0.30, 0.30    -- kotak pesan: kiri layar, di atas minimap
+local SKALA        = 0.30
+local KARAKTER_BARIS = 50    -- batas karakter per baris sebelum dibungkus
+local TINGGI_BARIS = 0.0215
+local PAD          = 0.006
+
+-- warna latar sama dengan aslinya: bisik rgba(255,83,19,0.4), iklan rgba(255,202,19,0.4)
+local WARNA = { b = { 255, 83, 19, 102 }, i = { 255, 202, 19, 102 } }
+local JUDUL = { b = "Membisikan", i = "Iklan" }
+-- warna Berita Langit per job (id job -> rgba), latar sama transparan 0.4
+local WARNA_JOB = {
+  [1] = { 40, 90, 220, 102 },    -- Polisi
+  [2] = { 120, 120, 120, 102 },  -- Mechanic
+  [3] = { 220, 40, 50, 102 },    -- Medis
+  [4] = { 30, 170, 170, 102 },   -- Taxi
+  [5] = { 150, 90, 200, 102 },   -- Pedagang
+}
+
+---------------------------------------------------------------- pesan di layar
+OBROLAN = {}
+local daftar = {}                       -- { baris = {...}, jenis =, at = }
+local terakhirKirim = -100000
+
+-- hapus karakter yang bukan teks biasa: yang tersisa hanya ASCII 0x20-0x7D, tanpa "~" (kode warna GTA)
+local function bersihkan(s)
+  s = tostring(s or ""):gsub("~[%w_]-~", ""):gsub("[^\32-\125]", ""):gsub("%s+", " ")
+  s = s:gsub("^ ", ""):gsub(" $", "")
+  return s:sub(1, MAKS_PESAN)
+end
+
+local function bungkus(str)
+  local baris, cur = {}, ""
+  for kata0 in str:gmatch("%S+") do
+    local kata = kata0
+    while #kata > KARAKTER_BARIS do                 -- kata terlalu panjang: potong
+      if cur ~= "" then baris[#baris + 1] = cur; cur = "" end
+      baris[#baris + 1] = kata:sub(1, KARAKTER_BARIS)
+      kata = kata:sub(KARAKTER_BARIS + 1)
+    end
+    if cur == "" then cur = kata
+    elseif #cur + 1 + #kata <= KARAKTER_BARIS then cur = cur .. " " .. kata
+    else baris[#baris + 1] = cur; cur = kata end
+  end
+  if cur ~= "" then baris[#baris + 1] = cur end
+  return baris
+end
+
+function OBROLAN.tambah(jenis, nama, pesan, jobId)
+  local warna, judul = WARNA[jenis], JUDUL[jenis]
+  if jenis == "n" then                              -- berita langit job
+    warna = WARNA_JOB[jobId] or WARNA.i
+    judul = "Berita Langit " .. ((JOB and JOB.namaJob and JOB.namaJob(jobId)) or "Job")
+  end
+  if not warna then return end
+  pesan = bersihkan(pesan)
+  if pesan == "" then return end
+  nama = bersihkan(nama):gsub("|", "")
+  if nama == "" then nama = "Warga" end
+  daftar[#daftar + 1] = { baris = bungkus(judul .. " | " .. nama .. " : " .. pesan), warna = warna, at = GetGameTimer() }
+  while #daftar > MAKS_TAMPIL do table.remove(daftar, 1) end
+end
+
+-- paket dari relay: "<b|i>|<nama>|<pesan>"
+function OBROLAN.terima(raw)
+  local jenis, nama, pesan = tostring(raw or ""):match("^([bi])|([^|]*)|(.*)$")
+  if not jenis then return end
+  local id, isi = tostring(pesan):match("^" .. TAG_BERITA .. "(%d) (.*)$")
+  if jenis == "i" and id and WARNA_JOB[tonumber(id)] then OBROLAN.tambah("n", nama, isi, tonumber(id))
+  else OBROLAN.tambah(jenis, nama, pesan) end
+end
+
+local function teks(str, x, y)
+  N.SET_TEXT_FONT(4)
+  N.SET_TEXT_SCALE(SKALA, SKALA)
+  N.SET_TEXT_COLOUR(255, 255, 255, 255)
+  N.SET_TEXT_CENTRE(false)
+  N.SET_TEXT_OUTLINE()
+  N.BEGIN_TEXT_COMMAND_DISPLAY_TEXT("STRING")
+  N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(str)
+  N.END_TEXT_COMMAND_DISPLAY_TEXT(x, y)
+end
+
+local function gambar()
+  local now = GetGameTimer()
+  local i = 1
+  while i <= #daftar do                            -- buang yang sudah habis waktunya
+    if now - daftar[i].at > LAMA_MS then table.remove(daftar, i) else i = i + 1 end
+  end
+  local y = Y
+  for _, m in ipairs(daftar) do
+    local sisa = LAMA_MS - (now - m.at)
+    local f = sisa < PUDAR_MS and math.max(0.0, sisa / PUDAR_MS) or 1.0
+    local w = m.warna
+    local h = #m.baris * TINGGI_BARIS + PAD * 2
+    N.DRAW_RECT(X + LEBAR / 2, y + h / 2, LEBAR, h, w[1], w[2], w[3], math.floor(w[4] * f))
+    for k, b in ipairs(m.baris) do
+      N.SET_TEXT_COLOUR(255, 255, 255, math.floor(255 * f))
+      teks(b, X + PAD, y + PAD + (k - 1) * TINGGI_BARIS)
+    end
+    y = y + h + 0.004
+  end
+end
+
+---------------------------------------------------------------- ketik dan kirim
+local mengetik = false
+
+function OBROLAN.sibuk() return mengetik end   -- dipakai AKSI.tekan() (job.lua)
+
+local function bisaKetik()
+  if mengetik or sekarat() then return false end
+  if ya(N.IS_PAUSE_MENU_ACTIVE()) then return false end
+  if JOB and JOB.menuTerbuka and JOB.menuTerbuka() then return false end
+  if JISUNG_ADMIN and JISUNG_ADMIN.terbuka and JISUNG_ADMIN.terbuka() then return false end
+  if BANK and BANK.terbuka and BANK.terbuka() then return false end
+  if INVENTORY and INVENTORY.terbuka and INVENTORY.terbuka() then return false end
+  if VEHICLESHOP and VEHICLESHOP.terbuka and VEHICLESHOP.terbuka() then return false end
+  if GARASI and GARASI.terbuka and GARASI.terbuka() then return false end
+  return true
+end
+
+local function ketik(jenis)
+  mengetik = true
+  local jobId = (jenis == "n") and JOB and JOB.job and JOB.job() or 0
+  local maks = (jenis == "n") and (MAKS_PESAN - #TAG_BERITA - 2) or MAKS_PESAN
+  N.DISPLAY_ONSCREEN_KEYBOARD(0, "FMMC_KEY_TIP8", "", "", "", "", "", maks)
+  local status = 0
+  while status == 0 do
+    N.DISABLE_ALL_CONTROL_ACTIONS(0)
+    Wait(0)
+    status = N.UPDATE_ONSCREEN_KEYBOARD()
+  end
+  if status == 1 then
+    local pesan = bersihkan(N.GET_ONSCREEN_KEYBOARD_RESULT()):sub(1, maks)
+    if pesan ~= "" and ROLEPLAY and ROLEPLAY.kirimChat then
+      terakhirKirim = GetGameTimer()
+      local nama = (ROLEPLAY.nama and ROLEPLAY.nama()) or "Warga"
+      if jenis == "n" then
+        ROLEPLAY.kirimChat("i", TAG_BERITA .. jobId .. " " .. pesan)      -- lewat jalur iklan, ditandai job
+        OBROLAN.tambah("n", nama, pesan, jobId)
+      else
+        ROLEPLAY.kirimChat(jenis, pesan)
+        OBROLAN.tambah(jenis, nama, pesan)                                -- pengirim juga melihat pesannya
+      end
+    end
+  end
+  mengetik = false
+end
+
+---------------------------------------------------------------- radial
+local function punyaJob()
+  local j = JOB and JOB.job and JOB.job() or 0
+  if not (j and j > 0 and WARNA_JOB[j]) then return false end
+  if BERITA_WAJIB_DUTY and not (JOB.duty and JOB.duty()) then return false end
+  return true
+end
+
+local function kotak(cx, cy, w, h, r, g, b, a, label, aktifSlot)
+  N.DRAW_RECT(cx, cy, w + (aktifSlot and 0.006 or 0), h + (aktifSlot and 0.010 or 0), aktifSlot and 255 or 0, aktifSlot and 255 or 0, aktifSlot and 255 or 0, aktifSlot and 230 or 140)
+  N.DRAW_RECT(cx, cy, w, h, r, g, b, a)
+  N.SET_TEXT_FONT(4); N.SET_TEXT_SCALE(0.34, 0.34); N.SET_TEXT_COLOUR(255, 255, 255, 255)
+  N.SET_TEXT_CENTRE(true); N.SET_TEXT_OUTLINE()
+  N.BEGIN_TEXT_COMMAND_DISPLAY_TEXT("STRING")
+  N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(label)
+  N.END_TEXT_COMMAND_DISPLAY_TEXT(cx, cy - 0.014)
+end
+
+-- mengembalikan "b", "i", "n" atau nil (batal)
+local function radial()
+  local slot = { atas = "b", kanan = "i", kiri = "n" }
+  local sel = "atas"
+  local buka = GetGameTimer()
+  while true do
+    N.DISABLE_ALL_CONTROL_ACTIONS(0)
+    Wait(0)
+    local sx, sy = N.GET_DISABLED_CONTROL_NORMAL(0, 30) or 0.0, N.GET_DISABLED_CONTROL_NORMAL(0, 31) or 0.0
+    if math.abs(sx) > 0.5 or math.abs(sy) > 0.5 then
+      if math.abs(sx) > math.abs(sy) then sel = sx < 0 and "kiri" or "kanan"
+      elseif sy < 0 then sel = "atas" end
+    end
+    if tekan(172) then sel = "atas" elseif tekan(174) then sel = "kiri" elseif tekan(175) then sel = "kanan" end
+    local berita = punyaJob()
+    local wj = WARNA_JOB[JOB and JOB.job and JOB.job() or 0] or { 120, 120, 120, 102 }
+    N.DRAW_RECT(0.5, 0.5, 1.0, 1.0, 0, 0, 0, 90)
+    kotak(0.5, 0.40, 0.15, 0.06, WARNA.b[1], WARNA.b[2], WARNA.b[3], 200, "Pesan", sel == "atas")
+    kotak(0.5 + 0.12, 0.5, 0.15, 0.06, WARNA.i[1], WARNA.i[2], WARNA.i[3], IKLAN_AKTIF and 200 or 60, "Iklan", sel == "kanan")
+    kotak(0.5 - 0.12, 0.5, 0.15, 0.06, wj[1], wj[2], wj[3], berita and 220 or 60, "Berita Langit Job", sel == "kiri")
+    local ket = ({ atas = "Bisik ke pemain dalam 20 meter", kanan = "Iklan ke semua pemain",
+                   kiri = berita and "Berita Langit untuk semua pemain, atas nama jobmu" or "Butuh job dulu" })[sel]
+    N.SET_TEXT_FONT(4); N.SET_TEXT_SCALE(0.30, 0.30); N.SET_TEXT_COLOUR(255, 255, 255, 255)
+    N.SET_TEXT_CENTRE(true); N.SET_TEXT_OUTLINE()
+    N.BEGIN_TEXT_COMMAND_DISPLAY_TEXT("STRING")
+    N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(ket .. "   |   X: Pilih   O: Batal")
+    N.END_TEXT_COMMAND_DISPLAY_TEXT(0.5, 0.62)
+    if GetGameTimer() - buka > 200 then
+      if tekan(202) then return nil end
+      if tekan(201) then
+        local j = slot[sel]
+        if j == "i" and not IKLAN_AKTIF then native.notify("obrolan: iklan dimatikan")
+        elseif j == "n" and not berita then native.notify("obrolan: kamu belum punya job")
+        else return j end
+      end
+    end
+  end
+end
+
+CreateThread(function()
+  while true do
+    if aktif() then
+      if bisaKetik() and tahan(TOMBOL_MOD) and tekan(TOMBOL_RADIAL) then
+        if GetGameTimer() - terakhirKirim < JEDA_MS then
+          native.notify("obrolan: tunggu sebentar")
+        else
+          mengetik = true                       -- tahan skrip lain selama radial terbuka
+          local jenis = radial()
+          mengetik = false
+          if jenis then ketik(jenis) end
+        end
+      end
+      if not ya(N.IS_PAUSE_MENU_ACTIVE()) then gambar() end
+    elseif #daftar > 0 then
+      daftar = {}
+    end
+    Wait(0)
+  end
+end)

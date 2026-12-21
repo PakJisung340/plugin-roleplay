@@ -1,0 +1,520 @@
+-- mobil_dunia.lua: mobil pribadi TIDAK BOLEH hilang, untuk pemilik maupun pemain lain.
+--
+-- Masalah lama: mobil hanya ada selama dikendarai (pemain lain hanya melihat "bayangan" mobil yang sedang
+-- disetir), dan sapuan CLEAR_AREA_OF_VEHICLES di roleplay.lua ikut menghapus mobil yang ditinggal.
+--
+-- Cara kerja sekarang:
+--   * Tiap mobil pribadi punya satu catatan di relay.py (kunci = plat): model, posisi, warna, kondisi, pengemudi.
+--   * Pemain yang turun / menaruh mobil melapor "parkir"; yang naik melapor "dikendarai". Mobil yang sedang
+--     dikendarai pemain lain tidak digambar sebagai mobil parkir (dia sudah terlihat lewat paket posisinya).
+--   * Relay mengirim snapshot mobil di sekitar tiap 2 detik; di sini bayangan mobil parkir dibuat / diperbarui /
+--     dibuang mengikuti snapshot itu. Siapa pun bisa naik (mobil bisa dicuri), mobilnya tetap ada di dunia.
+--   * Pengemudi putus / keluar server: relay memarkir mobilnya di tempat terakhir.
+--   * Mobil yang entitasnya tiba-tiba lenyap (sapuan game, area baru, dll) dibuat ulang di tempat terakhirnya.
+--   * Catatan di relay SENGAJA hanya di memori. Relay mati / restart = catatan kosong, dan mobil yang di database
+--     karakter masih bertanda "di luar" (luar_N=1, tidak masuk garasi) otomatis jadi "hilang" -> ambil di Asuransi.
+--
+-- KENDARAAN DINAS (mobil job: polisi, medis, mekanik, kerja sipil): ikut sistem yang sama lewat DUNIA.daftarDinas().
+--   * Plat angka khusus 900000000..999999999 (tidak bentrok dengan plat pribadi), dibuat otomatis dari ID pemain.
+--   * Waktu pemain turun, kendaraan dinas tetap terlihat oleh semua pemain di dekatnya (sebelumnya hilang di layar pemain lain).
+--   * Livery, sirine, lampu, mesin, dan pintu yang terbuka ikut disinkronkan, juga saat kendaraan parkir (perubahan langsung
+--     dilaporkan, tidak menunggu laporan berkala). Sirine di kendaraan parkir menyala tanpa suara.
+--   * Kendaraan dinas yang tidak dijaga siapa pun (pemain yang memegangnya keluar) dihapus relay setelah ~90 detik.
+--   * Dikembalikan / duty off -> DUNIA.lepasEntitas() (sudah dipanggil job.lua dan pekerjaan.lua) -> hilang di semua layar.
+--
+-- Mobil lain yang dibuat script lain (hasil spawn admin, mobil NPC) tetap tidak ikut.
+
+local N = Native
+
+local function ya(v) return v == true or (type(v) == "number" and v ~= 0) end
+local function ada(e) return e ~= nil and e ~= 0 and ya(N.DOES_ENTITY_EXIST(e)) end
+local function me() return N.PLAYER_PED_ID() end
+local function aktif() return ROLEPLAY ~= nil and ROLEPLAY.aktif() end
+local function dist(ax, ay, az, bx, by, bz) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2 + (az - bz) ^ 2) end
+local function hash32(m) return (math.tointeger(m) or 0) & 0xFFFFFFFF end
+local function catat(s) if type(log) == "function" then pcall(log, s) end end
+
+local TICK_MS      = 150     -- seberapa sering memeriksa
+local JEDA_PARKIR  = 3000    -- laporan "parkir" diulang tiap ini (UDP bisa hilang)
+local JEDA_JALAN   = 1000    -- laporan "dikendarai" diulang tiap ini
+local JARAK_BUAT   = 150.0   -- bayangan mobil dibuat kalau aku lebih dekat dari ini (collision peta sudah termuat)
+local JARAK_BEKU   = 130.0   -- mobil kosong lebih jauh dari ini dibekukan supaya tidak jatuh menembus peta
+local JARAK_LEPAS  = 100.0   -- ...dan dilepas lagi setelah aku sedekat ini
+local JARAK_GESER  = 6.0     -- bayangan digeser ke posisi snapshot kalau selisihnya lebih dari ini
+local MUDA_MS      = 8000    -- bayangan baru dibuat tidak dibuang oleh snapshot lama
+local TOMB_MS      = 6000    -- setelah mobil sengaja dihapus (garasi / jual), snapshot lama tidak boleh menghidupkannya lagi
+local COBA_MS      = 1500    -- jarak antar percobaan membuat ulang mobil yang lenyap
+local MAKS_COBA    = 6
+
+local dunia = {}             -- plat -> { e, auth, model, x, y, z, h, w1, w2, hp, lahir, lapor, beku, cobaAt, coba }
+local target = {}            -- plat -> data snapshot yang bayangannya belum dibuat
+local tomb = {}              -- plat -> waktu tombstone habis
+local modelHilang = {}       -- model yang tidak ada di game ini (jangan dicoba terus)
+local ownDunia = nil         -- { [plat] = true }: mobil milikku yang masih tercatat di relay; nil = belum dapat kabar
+local dinasKu = {}             -- plat -> { ganti = fungsi(entitasBaru) }: kendaraan dinas yang kudaftarkan (script job menunjuk ke entitasnya)
+local dinasSeq = 0             -- nomor urut plat dinas yang kubuat sesi ini
+local kusetir = nil          -- plat mobil yang sedang kusetir
+local bufA, bufB = native.alloc(4), native.alloc(4)
+local bufL1, bufL2 = native.alloc(4), native.alloc(4)
+local idbuf = native.alloc(4)
+
+DUNIA = {}
+
+---------------------------------------------------------------- baca kondisi mobil
+local function warna(v)
+  local p, s = 0, 0
+  pcall(function()
+    N.GET_VEHICLE_COLOURS(v, bufA, bufB)
+    local a, b = native.peek(bufA, "i32"), native.peek(bufB, "i32")
+    if a and b and a >= 0 and b >= 0 and a < 1000 and b < 1000 then p, s = a, b end
+  end)
+  return p, s
+end
+
+local function hpMesin(v)
+  local h = tonumber(N.GET_VEHICLE_ENGINE_HEALTH(v)) or 1000.0
+  return math.max(0, math.min(1000, math.floor(h + 0.5)))
+end
+
+-- livery (nomor + 1, 0 = tanpa), bits (1 sirine, 2 lampu, 4 lampu jauh, 8 mesin hidup, 16 TERKUNCI), pintu (bitmask pintu 0..5 yang terbuka)
+local function tampilan(v)
+  local liv, bits, pintu = 0, 0, 0
+  pcall(function()
+    liv = math.max(0, math.min(98, math.floor((tonumber(N.GET_VEHICLE_LIVERY(v)) or -1) + 1)))
+    native.poke(bufL1, "i32", 0); native.poke(bufL2, "i32", 0)
+    N.GET_VEHICLE_LIGHTS_STATE(v, bufL1, bufL2)
+    if ya(N.IS_VEHICLE_SIREN_ON(v)) then bits = bits | 1 end
+    if native.peek(bufL1, "i32") ~= 0 then bits = bits | 2 end
+    if native.peek(bufL2, "i32") ~= 0 then bits = bits | 4 end
+    if ya(N.GET_IS_VEHICLE_ENGINE_RUNNING(v)) then bits = bits | 8 end
+    local kunci = tonumber(N.GET_VEHICLE_DOOR_LOCK_STATUS(v)) or 0
+    if kunci == 2 or kunci == 4 then bits = bits | 16 end      -- terkunci: ikut disiarkan supaya pemain lain tidak bisa naik / buka bagasi
+    for i = 0, 5 do
+      if (tonumber(N.GET_VEHICLE_DOOR_ANGLE_RATIO(v, i)) or 0.0) > 0.1 then pintu = pintu | (1 << i) end
+    end
+  end)
+  return liv, bits, pintu
+end
+
+local function kunciTampil(liv, bits, pintu) return string.format("%d:%d:%d", liv or 0, bits or 0, pintu or 0) end
+
+local function simpanPose(d)
+  local e = d.e
+  local x, y, z = N.GET_ENTITY_COORDS(e, true)
+  if x and x == x and y == y and z == z then d.x, d.y, d.z = x, y, z end
+  d.h = tonumber(N.GET_ENTITY_HEADING(e)) or d.h or 0.0
+  d.model = hash32(N.GET_ENTITY_MODEL(e))
+  d.w1, d.w2 = warna(e)
+  d.hp = hpMesin(e)
+  d.liv, d.bits, d.pintu = tampilan(e)
+  d.bbm = BENSIN and BENSIN.dapat and BENSIN.dapat(e) or d.bbm      -- isi bensin (bensin.lua), nil = belum diketahui
+end
+
+local function kosong(e)                       -- kursi sopir kosong
+  local p = N.GET_PED_IN_VEHICLE_SEAT(e, -1)
+  return p == nil or p == 0
+end
+
+local function kuTempati(e)                    -- aku sedang di dalamnya (sopir atau penumpang)
+  return ya(N.IS_PED_IN_ANY_VEHICLE(me(), false)) and N.GET_VEHICLE_PED_IS_IN(me(), false) == e
+end
+
+---------------------------------------------------------------- lapor ke relay
+local function kirim(plat, state, d)
+  if not (ROLEPLAY and ROLEPLAY.kirimMobil) then return end
+  if not (d.x and d.y and d.z and d.model) then return end
+  ROLEPLAY.kirimMobil(string.format("%d %d %d %.1f %.1f %.1f %.1f %d %d %d %d %d %d %d %d",
+    state, plat, d.model, d.x, d.y, d.z, d.h or 0.0, d.w1 or 0, d.w2 or 0, d.hp or 1000,
+    d.dinas and 1 or 0, d.liv or 0, d.bits or 0, d.pintu or 0, d.bbm or 255))     -- bbm 255 = belum diketahui
+end
+
+local function laporMobil(plat, state, d)
+  if ada(d.e) then simpanPose(d) end
+  kirim(plat, state, d)
+  d.lapor = GetGameTimer()
+  d.lapTampil = kunciTampil(d.liv, d.bits, d.pintu)       -- tampilan yang terakhir kulaporkan (untuk mendeteksi perubahan)
+end
+
+local function laporHapus(plat)               -- state 0: mobil keluar dari dunia (garasi / dijual / hancur)
+  if ROLEPLAY and ROLEPLAY.kirimMobil then
+    ROLEPLAY.kirimMobil(string.format("0 %d 0 0.0 0.0 0.0 0.0 0 0 0", plat))
+  end
+end
+
+---------------------------------------------------------------- buat / hapus entitas
+local function modelSiap(model)               -- true = siap, false = masih dimuat, nil = tidak ada di game ini
+  if modelHilang[model] then return nil end
+  if not ya(N.IS_MODEL_IN_CDIMAGE(model)) then modelHilang[model] = true; catat("mobil_dunia: model " .. model .. " tidak ada di game ini"); return nil end
+  if ya(N.HAS_MODEL_LOADED(model)) then return true end
+  N.REQUEST_MODEL(model)
+  return false
+end
+
+local function hubungkanGarasi(plat, v)       -- supaya garasi.lua / vehicleshop.lua menunjuk ke entitas yang benar
+  local t = VEHICLESHOP and VEHICLESHOP.diLuar and VEHICLESHOP.diLuar()
+  if t and t[plat] ~= nil then t[plat] = v end
+end
+
+-- livery, sirine (lampu saja, tanpa suara), lampu, mesin, dan pintu bayangan mengikuti pemilik / pemegangnya
+local function terapkanTampil(v, t)
+  pcall(function()
+    local bits, pintu = t.bits or 0, t.pintu or 0
+    if (t.liv or 0) > 0 then N.SET_VEHICLE_LIVERY(v, t.liv - 1) end
+    local sirine = (bits & 1) ~= 0
+    N.SET_SIREN_WITH_NO_DRIVER(v, sirine)          -- tanpa ini lampu sirine tidak menyala di kendaraan kosong
+    N.SET_VEHICLE_HAS_MUTED_SIRENS(v, true)        -- kendaraan parkir: lampu berkedip, tanpa suara sirine
+    N.SET_VEHICLE_SIREN(v, sirine)
+    -- kunci: bayangan di layar pemain lain ikut terkunci (tidak bisa dinaiki, bagasi tidak bisa dibuka) sampai pemiliknya membukanya
+    local st = tonumber(N.GET_VEHICLE_DOOR_LOCK_STATUS(v)) or 0
+    local terkunci = (bits & 16) ~= 0
+    if terkunci and st ~= 2 and st ~= 4 then N.SET_VEHICLE_DOORS_LOCKED(v, 2)
+    elseif not terkunci and (st == 2 or st == 4) then N.SET_VEHICLE_DOORS_LOCKED(v, 1) end
+    local mesin = (bits & 8) ~= 0
+    N.SET_VEHICLE_ENGINE_ON(v, mesin, true, not mesin)
+    N.SET_VEHICLE_LIGHTS(v, (bits & 2) ~= 0 and 2 or 1)
+    N.SET_VEHICLE_FULLBEAM(v, (bits & 4) ~= 0)
+    for i = 0, 5 do
+      local buka = ((pintu >> i) & 1) == 1
+      local sudah = (tonumber(N.GET_VEHICLE_DOOR_ANGLE_RATIO(v, i)) or 0.0) > 0.1
+      if buka and not sudah then N.SET_VEHICLE_DOOR_OPEN(v, i, false, false)
+      elseif sudah and not buka then N.SET_VEHICLE_DOOR_SHUT(v, i, false) end
+    end
+  end)
+end
+
+-- nil = belum bisa (model masih dimuat) / gagal; selain itu entitas mobilnya
+local function buatEntitas(plat, t)
+  local siap = modelSiap(t.model)
+  if not siap then return nil end
+  local v = N.CREATE_VEHICLE(t.model, t.x, t.y, t.z, t.h, false, false, false)
+  N.SET_MODEL_AS_NO_LONGER_NEEDED(t.model)
+  if not ada(v) then return nil end
+  N.SET_ENTITY_AS_MISSION_ENTITY(v, true, true)
+  N.SET_VEHICLE_ON_GROUND_PROPERLY(v, 5.0)
+  local teks = VEHICLESHOP.angkaKePlat(plat)
+  N.SET_VEHICLE_NUMBER_PLATE_TEXT(v, teks)
+  VEHICLESHOP.catatPlat(v, teks)
+  N.SET_VEHICLE_COLOURS(v, t.w1 or 0, t.w2 or 0)
+  if (t.hp or 1000) < 1000 then N.SET_VEHICLE_ENGINE_HEALTH(v, (t.hp or 1000) + 0.0) end
+  if t.bbm and BENSIN and BENSIN.set then BENSIN.set(v, t.bbm) end        -- isi bensin sama dengan yang dilaporkan relay
+  terapkanTampil(v, t)
+  return v
+end
+
+local function hapusEntitasLokal(e)
+  if not ada(e) then return end
+  N.SET_ENTITY_AS_MISSION_ENTITY(e, true, true)
+  native.poke(idbuf, "i32", e)
+  N.DELETE_VEHICLE(idbuf)
+end
+
+local function platDari(v)
+  for plat, d in pairs(dunia) do if d.e == v then return plat end end
+end
+
+---------------------------------------------------------------- API untuk script lain
+-- Mobil pribadi baru saja dibuat (dealer / garasi / asuransi) dan aku duduk di dalamnya.
+function DUNIA.daftar(v, plat)
+  if not (ada(v) and plat) then return end
+  local d = { e = v, auth = true, lahir = GetGameTimer(), lapor = 0 }
+  simpanPose(d)
+  dunia[plat] = d
+  target[plat] = nil
+  tomb[plat] = nil
+  if ownDunia then ownDunia[plat] = true end
+  laporMobil(plat, 2, d)
+end
+
+-- Pemilik mengunci / membuka kendaraan (lucky_menu.lua): laporkan SEKARANG. Kalau entitasnya bayangan dari snapshot (bukan yang
+-- kulaporkan), pemilik yang menguncinya otomatis jadi pemegang laporannya, supaya status kunci sampai ke semua pemain.
+function DUNIA.kunciUbah(v)
+  local plat = v and platDari(v)
+  local d = plat and dunia[plat]
+  if not (d and ada(d.e)) then return end
+  if not d.auth and not (ownDunia and ownDunia[plat]) then return end   -- hanya mobil pribadiku sendiri
+  d.auth = true
+  laporMobil(plat, kosong(d.e) and 1 or 2, d)
+end
+
+-- Mobil sengaja dikeluarkan dari dunia (masuk garasi, dijual, disita). Pemanggil yang menghapus entitasnya.
+function DUNIA.lepas(plat)
+  if not plat then return end
+  dunia[plat], target[plat] = nil, nil
+  dinasKu[plat] = nil
+  tomb[plat] = GetGameTimer() + TOMB_MS
+  if ownDunia then ownDunia[plat] = nil end
+  if kusetir == plat then kusetir = nil end
+  laporHapus(plat); laporHapus(plat)         -- dua kali: UDP bisa hilang
+end
+
+-- Sama, tapi dicari lewat entitasnya. Mengembalikan plat kalau mobil itu memang tercatat.
+function DUNIA.lepasEntitas(v)
+  local plat = v and platDari(v)
+  if plat then DUNIA.lepas(plat) end
+  return plat
+end
+
+-- true kalau mobil ini mobil pribadi yang tercatat di dunia (dipakai job.lua: tidak boleh disita / diderek sembarangan)
+-- Kendaraan dinas TIDAK dihitung "pribadi": polisi / mekanik tetap boleh menyita / menderek kendaraan dinas seperti sebelumnya.
+function DUNIA.tercatat(v)
+  local plat = v ~= nil and platDari(v) or nil
+  return plat ~= nil and not (dunia[plat] and dunia[plat].dinas)
+end
+
+-- Kendaraan dinas (job) baru saja dibuat oleh script job: daftarkan supaya TERLIHAT pemain lain, juga setelah pemain turun.
+-- opsi.ganti(entitasBaru) (opsional) dipanggil kalau entitas kendaraan ini diganti (mis. dicuri lalu diparkir pemain lain dan
+-- bayangannya dibuat di layarku), supaya script job tetap menunjuk ke kendaraan yang benar. Mengembalikan plat angkanya.
+-- Menghapus kendaraan: panggil DUNIA.lepasEntitas(v) (job.lua dan pekerjaan.lua sudah melakukannya).
+function DUNIA.daftarDinas(v, opsi)
+  if not (ada(v) and aktif()) then return nil end
+  local idn = tonumber(((ROLEPLAY.id and ROLEPLAY.id()) or ""):sub(1, 5), 16) or 0
+  local plat
+  repeat
+    dinasSeq = dinasSeq + 1
+    plat = 900000000 + (idn % 100000) * 1000 + (dinasSeq % 1000)      -- 900000000..999999999
+  until not dunia[plat]
+  local d = { e = v, auth = true, dinas = true, lahir = GetGameTimer(), lapor = 0 }
+  simpanPose(d)
+  dunia[plat] = d
+  target[plat], tomb[plat] = nil, nil
+  dinasKu[plat] = { ganti = opsi and opsi.ganti }
+  pcall(function() N.SET_VEHICLE_NUMBER_PLATE_TEXT(v, VEHICLESHOP.angkaKePlat(plat)) end)   -- plat sama di layar semua pemain
+  laporMobil(plat, kosong(v) and 1 or 2, d)
+  return plat
+end
+
+-- Mobil dengan plat ini masih ada di dunia? (di mana pun, termasuk dicuri / diparkir jauh). Dipakai garasi.lua
+-- untuk membedakan "di luar" dan "hilang" (-> Asuransi).
+function DUNIA.adaDiDunia(plat)
+  local d = dunia[plat]
+  if d and ada(d.e) then return true end
+  if ownDunia == nil then return true end    -- belum dapat kabar dari relay: jangan buru-buru dianggap hilang
+  return ownDunia[plat] == true
+end
+
+-- Ada mobil tercatat dalam jarak r dari titik ini? (sapuan CLEAR_AREA_OF_VEHICLES di roleplay.lua dilewati kalau ya)
+function DUNIA.adaDekat(x, y, z, r)
+  for _, d in pairs(dunia) do
+    if ada(d.e) then
+      local ex, ey, ez = N.GET_ENTITY_COORDS(d.e, true)
+      if ex and dist(x, y, z, ex, ey, ez) < r then return true end
+    end
+  end
+  return false
+end
+
+---------------------------------------------------------------- snapshot dari relay (dipanggil roleplay.lua)
+-- isi: baris pertama "#plat,plat,..." (mobil milikku yang masih ada), lalu "state|plat|model|x|y|z|h|w1|w2|hp|pengemudi|dinas|livery|bits|pintu|bbm"
+-- dipakai gerak.lua (animasi naik pemain lain): mobil tercatat terdekat dengan model itu
+function DUNIA.cari(x, y, z, model)
+  local terbaik, hasil = 8.0, nil
+  for _, d in pairs(dunia) do
+    if ada(d.e) and hash32(d.model) == hash32(model) then
+      local ex, ey, ez = N.GET_ENTITY_COORDS(d.e, true)
+      local j = dist(x, y, z, ex, ey, ez)
+      if j < terbaik then terbaik, hasil = j, d.e end
+    end
+  end
+  return hasil
+end
+
+-- bayangan parkir yang baru dinaiki pemain lain diserahkan ke roleplay.lua sebagai mobil yang dia setir
+function DUNIA.serahkan(e)
+  for plat, d in pairs(dunia) do
+    if d.e == e and not d.auth then
+      dunia[plat], target[plat] = nil, nil
+      tomb[plat] = GetGameTimer() + 1500     -- snapshot lama jangan membuat bayangan kedua
+      return true
+    end
+  end
+  return false
+end
+
+function DUNIA.snapshot(isi)
+  if not aktif() then return end
+  local now = GetGameTimer()
+  local idSaya = ROLEPLAY.id()
+  local dalam = {}
+  for baris in isi:gmatch("[^\n]+") do
+    local daftar = baris:match("^#([%d,]*)$")
+    if daftar then
+      local milikku = {}
+      for p in daftar:gmatch("%d+") do milikku[math.tointeger(tonumber(p))] = true end
+      ownDunia = milikku
+    else
+      -- "state|plat|model|x|y|z|h|w1|w2|hp|pengemudi|dinas|livery|bits|pintu" (4 kolom terakhir tidak ada di relay lama)
+      local st, plat, model, x, y, z, h, w1, w2, hp, drv, dn, lv, bt, pt, bb =
+        baris:match("^(%d)|(%d+)|(%d+)|(%-?[%d%.]+)|(%-?[%d%.]+)|(%-?[%d%.]+)|(%-?[%d%.]+)|(%d+)|(%d+)|(%d+)|([%x%-]+)|?(%d*)|?(%d*)|?(%d*)|?(%d*)|?(%d*)$")
+      plat = plat and math.tointeger(tonumber(plat))
+      if plat and tonumber(x) and tonumber(y) and tonumber(z) then
+        dalam[plat] = true
+        local d = dunia[plat]
+        if tonumber(st) == 2 then
+          -- dikendarai pemain lain: bayangan parkirku dihapus (dia terlihat lewat paket posisinya). Kalau akulah
+          -- pengemudinya, tidak ada yang perlu dilakukan.
+          if drv ~= idSaya and d and ada(d.e) and plat ~= kusetir and not kuTempati(d.e) then
+            hapusEntitasLokal(d.e)
+            dunia[plat] = nil
+          end
+          target[plat] = nil
+        elseif not (tomb[plat] and now < tomb[plat]) then
+          target[plat] = { model = math.tointeger(tonumber(model)), x = tonumber(x), y = tonumber(y), z = tonumber(z),
+                           h = tonumber(h) or 0.0, w1 = math.tointeger(tonumber(w1)) or 0,
+                           w2 = math.tointeger(tonumber(w2)) or 0, hp = math.tointeger(tonumber(hp)) or 1000,
+                           dinas = dn == "1", liv = math.tointeger(tonumber(lv)) or 0,
+                           bits = math.tointeger(tonumber(bt)) or 0, pintu = math.tointeger(tonumber(pt)) or 0 }
+          local nb = tonumber(bb)                       -- bbm: 0..100, 255 / kosong = belum diketahui
+          if nb and nb >= 0 and nb <= 100 then target[plat].bbm = nb end
+        end
+      end
+    end
+  end
+  -- bayangan yang tidak ada lagi di snapshot (keluar jangkauan / sudah dihapus) dibuang. Mobil yang kutanggung
+  -- (auth) tidak pernah dibuang di sini: aku sendiri yang melaporkannya.
+  for plat, d in pairs(dunia) do
+    if not dalam[plat] and not d.auth and now - d.lahir > MUDA_MS and plat ~= kusetir and ada(d.e) and not kuTempati(d.e) then
+      hapusEntitasLokal(d.e)
+      dunia[plat] = nil
+    end
+  end
+  for plat in pairs(target) do if not dalam[plat] then target[plat] = nil end end
+end
+
+---------------------------------------------------------------- loop
+local function bersih()
+  dunia, target, tomb, ownDunia, kusetir, dinasKu = {}, {}, {}, nil, nil, {}
+end
+
+local function tick(now)
+  local ped = me()
+  local px, py, pz = N.GET_ENTITY_COORDS(ped, true)
+
+  -- 1. mobil mana yang sedang kusetir?
+  local sedangDi
+  if ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) then
+    local v = N.GET_VEHICLE_PED_IS_IN(ped, false)
+    if ada(v) and N.GET_PED_IN_VEHICLE_SEAT(v, -1) == ped then sedangDi = platDari(v) end
+  end
+  if sedangDi ~= kusetir then
+    local lama = kusetir
+    kusetir = sedangDi
+    if lama then                               -- baru turun (atau pindah mobil)
+      local d = dunia[lama]
+      if d then
+        if ada(d.e) and ya(N.IS_VEHICLE_DRIVEABLE(d.e, false)) then
+          d.auth = true
+          laporMobil(lama, 1, d)               -- parkir di tempat ini
+        elseif ada(d.e) then                   -- hancur / terbakar: keluar dari dunia (pemilik: ambil di Asuransi)
+          DUNIA.lepas(lama)
+        end                                    -- entitas sudah tidak ada: ditangani penjaga di bawah
+      end
+    end
+    if sedangDi then
+      local d = dunia[sedangDi]
+      d.auth = true
+      laporMobil(sedangDi, 2, d)               -- naik (milikku atau curian)
+    end
+  end
+
+  -- 2. tiap mobil tercatat
+  for plat, d in pairs(dunia) do
+    if ada(d.e) then
+      if d.auth then
+        if plat == kusetir then
+          if now - d.lapor >= JEDA_JALAN then laporMobil(plat, 2, d) end
+        elseif kosong(d.e) then
+          if now - d.lapor >= JEDA_PARKIR then
+            laporMobil(plat, 1, d)
+          elseif now - d.lapor >= 250 then
+            -- sirine / lampu / pintu / mesin berubah saat parkir: laporkan SEKARANG (tidak menunggu laporan berkala)
+            local l, b, p = tampilan(d.e)
+            if kunciTampil(l, b, p) ~= d.lapTampil then laporMobil(plat, 1, d) end
+          end
+        end
+      end
+      -- mobil kosong yang jauh dibekukan supaya tidak jatuh menembus peta (collision belum termuat)
+      if plat ~= kusetir and kosong(d.e) then
+        local ex, ey, ez = N.GET_ENTITY_COORDS(d.e, true)
+        if ex then
+          local jr = dist(px, py, pz, ex, ey, ez)
+          if jr > JARAK_BEKU and not d.beku then N.FREEZE_ENTITY_POSITION(d.e, true); d.beku = true
+          elseif jr < JARAK_LEPAS and d.beku then N.FREEZE_ENTITY_POSITION(d.e, false); d.beku = false end
+        end
+      end
+    elseif d.auth and d.dinas then
+      -- kendaraan dinas yang lenyap (disapu game / ter-stream keluar): tidak dibuat ulang, cukup keluarkan dari dunia
+      DUNIA.lepas(plat)
+    elseif d.auth then
+      -- mobilku lenyap begitu saja (bukan lewat garasi / jual): buat ulang di tempat terakhirnya
+      if not (tomb[plat] and now < tomb[plat]) and now - (d.cobaAt or 0) >= COBA_MS and (d.coba or 0) < MAKS_COBA then
+        d.cobaAt = now
+        if modelSiap(d.model) == nil then
+          d.coba = MAKS_COBA                   -- modelnya tidak ada: menyerah
+        else
+          local v = buatEntitas(plat, d)
+          if v then
+            d.e, d.coba, d.lahir, d.beku = v, 0, now, false
+            hubungkanGarasi(plat, v)
+            catat("mobil_dunia: mobil " .. plat .. " lenyap, dibuat ulang di tempat terakhirnya")
+          else
+            d.coba = (d.coba or 0) + 1
+          end
+        end
+      end
+    else
+      dunia[plat] = nil                        -- bayangan hilang: nanti dibuat ulang dari snapshot
+    end
+  end
+
+  -- 3. buat / geser bayangan mobil dari snapshot
+  for plat, t in pairs(target) do
+    local d = dunia[plat]
+    if d and ada(d.e) then
+      if not d.auth and plat ~= kusetir and kosong(d.e) and not kuTempati(d.e) then
+        local ex, ey, ez = N.GET_ENTITY_COORDS(d.e, true)
+        if ex and dist(ex, ey, ez, t.x, t.y, t.z) > JARAK_GESER then
+          N.SET_ENTITY_COORDS_NO_OFFSET(d.e, t.x, t.y, t.z, false, false, false)
+          N.SET_ENTITY_HEADING(d.e, t.h)
+          N.SET_VEHICLE_ON_GROUND_PROPERLY(d.e, 5.0)
+        end
+        local kt = kunciTampil(t.liv, t.bits, t.pintu)
+        if d.kt ~= kt then                      -- pemiliknya menyalakan sirine / membuka pintu dst: ikuti
+          d.kt = kt
+          terapkanTampil(d.e, t)
+        end
+        if t.bbm and BENSIN and BENSIN.set then BENSIN.set(d.e, t.bbm) end   -- pemiliknya mengisi bensin: ikuti
+      end
+      target[plat] = nil
+    elseif dist(px, py, pz, t.x, t.y, t.z) <= JARAK_BUAT and not (tomb[plat] and now < tomb[plat]) then
+      if modelSiap(t.model) == nil then
+        target[plat] = nil
+      else
+        local v = buatEntitas(plat, t)
+        if v then
+          dunia[plat] = { e = v, auth = false, model = t.model, x = t.x, y = t.y, z = t.z, h = t.h,
+                          w1 = t.w1, w2 = t.w2, hp = t.hp, lahir = now, lapor = now,
+                          dinas = t.dinas, liv = t.liv, bits = t.bits, pintu = t.pintu, bbm = t.bbm, kt = kunciTampil(t.liv, t.bits, t.pintu) }
+          hubungkanGarasi(plat, v)
+          local k = dinasKu[plat]                -- kendaraan dinasku yang diganti bayangan: script job menunjuk ke entitas baru
+          if k and k.ganti then pcall(k.ganti, v) end
+          target[plat] = nil
+        end
+      end
+    end
+  end
+end
+
+CreateThread(function()
+  local dulu = false
+  while true do
+    if aktif() then
+      dulu = true
+      local ok, err = pcall(tick, GetGameTimer())
+      if not ok then catat("mobil_dunia: error: " .. tostring(err)) end
+    elseif dulu then
+      dulu = false
+      bersih()
+    end
+    Wait(TICK_MS)
+  end
+end)
