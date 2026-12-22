@@ -456,7 +456,7 @@ int plat_dlc_tutup(const char *nama, uint32_t crc_want, int orbx, size_t *len_ou
     }
     fclose(f);
     if (len_out) *len_out = total;
-    if (total < 16 || total > 16u * 1024u * 1024u) return -2;
+    if (total < 16 || total > 64u * 1024u * 1024u) return -2;
     if (~c != crc_want) return -3;
     remove(dst);
     if (rename(tmp, dst) != 0) return -4;
