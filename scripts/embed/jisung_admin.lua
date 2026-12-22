@@ -364,9 +364,84 @@ local function keTarget(id, cmd)
   pesan = "Terkirim"
 end
 
+---------------------------------------------------------------- spectate
+-- Ped admin disembunyikan 3 m di bawah target (supaya server mengirim datanya), kamera mengelilingi target.
+-- relay.py diberi tahu ("spectate 1") supaya ped admin tidak dikirim ke pemain lain.
+local tumpukan = {}   -- menu yang sedang terbuka; kosong = tertutup
+local spec            -- { id, nama, cam, asal, ... } selama spectate
+
+local function berhentiSpectate()
+  local s = spec
+  if not s then return end
+  spec = nil
+  N.RENDER_SCRIPT_CAMS(false, false, 0, true, true)
+  N.DESTROY_CAM(s.cam, false)
+  N.SET_ENTITY_COORDS_NO_OFFSET(me(), s.x, s.y, s.z, false, false, false)
+  N.SET_ENTITY_HEADING(me(), s.h)
+  N.SET_ENTITY_COLLISION(me(), true, true)
+  N.FREEZE_ENTITY_POSITION(me(), on.dibekukan == true)
+  N.SET_ENTITY_VISIBLE(me(), not on.gaib, false)
+  N.SET_ENTITY_INVINCIBLE(me(), on.god == true)
+  CreateThread(function()
+    Wait(700)                        -- posisi asli sampai dulu di server, baru admin ditampilkan lagi
+    if not spec then ROLEPLAY.spectate = nil; ROLEPLAY.kirim("spectate 0") end
+  end)
+end
+
+local function mulaiSpectate(id)
+  local p
+  for _, q in ipairs(ROLEPLAY.daftar()) do if q.id == id then p = q end end
+  if not p then pesan = "Pemain sudah keluar"; return end
+  if mobil() then pesan = "Keluar dari kendaraan dulu"; return end
+  if on.noclip then pesan = "Matikan No Clip dulu"; return end
+  if KEMATIAN and KEMATIAN.sekarat then pesan = "Tidak bisa saat sekarat"; return end
+  local x, y, z = N.GET_ENTITY_COORDS(me(), true)
+  local cam = N.CREATE_CAM("DEFAULT_SCRIPTED_CAMERA", true)
+  spec = { id = id, nama = p.nama, cam = cam, x = x, y = y, z = z, h = N.GET_ENTITY_HEADING(me()),
+           tx = p.x, ty = p.y, tz = p.z, yaw = 0.0, pitch = -15.0, jarak = 5.0, mulai = GetGameTimer(), lapor = 0, minta = 0 }
+  ROLEPLAY.spectate = true           -- roleplay.lua: posisi tidak disimpan, tidak dianggap AFK
+  ROLEPLAY.kirim("spectate 1")
+  N.RENDER_SCRIPT_CAMS(true, false, 0, true, true)
+  tumpukan = {}
+end
+
+local function langkahSpectate()
+  local s, now = spec, GetGameTimer()
+  N.DISABLE_ALL_CONTROL_ACTIONS(0)
+  if now - s.lapor >= 2000 then s.lapor = now; ROLEPLAY.kirim("spectate 1") end     -- diulang: paket UDP bisa hilang
+  if now - s.minta >= 1000 then s.minta = now; ROLEPLAY.mintaDaftar() end
+  local p
+  for _, q in ipairs(ROLEPLAY.daftar()) do if q.id == s.id then p = q end end
+  if (now - s.mulai > 3000 and not p) or (now - s.mulai > 500 and N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 202)) then
+    berhentiSpectate(); return
+  end
+  local P = ROLEPLAY.semua()[s.id]
+  if P and P.ped and N.DOES_ENTITY_EXIST(P.ped) then s.tx, s.ty, s.tz = N.GET_ENTITY_COORDS(P.ped, true)
+  elseif P and P.remote then s.tx, s.ty, s.tz = P.remote.x, P.remote.y, P.remote.z
+  elseif p then s.tx, s.ty, s.tz = p.x, p.y, p.z end
+
+  local e = me()
+  N.FREEZE_ENTITY_POSITION(e, true)
+  N.SET_ENTITY_COLLISION(e, false, false)
+  N.SET_ENTITY_VISIBLE(e, false, false)
+  N.SET_ENTITY_INVINCIBLE(e, true)
+  N.SET_ENTITY_COORDS_NO_OFFSET(e, s.tx, s.ty, s.tz - 3.0, false, false, false)
+
+  -- stik kanan: putar kamera, L2 / R2: jauh / dekat
+  s.yaw = s.yaw - N.GET_DISABLED_CONTROL_NORMAL(0, 1) * 3.0
+  s.pitch = math.max(-70.0, math.min(20.0, s.pitch - N.GET_DISABLED_CONTROL_NORMAL(0, 2) * 2.0))
+  local zoom = (N.IS_DISABLED_CONTROL_PRESSED(0, 228) and 1 or 0) - (N.IS_DISABLED_CONTROL_PRESSED(0, 229) and 1 or 0)
+  s.jarak = math.max(2.0, math.min(20.0, s.jarak + zoom * 0.15))
+  local yw, pt = math.rad(s.yaw), math.rad(s.pitch)
+  N.SET_CAM_COORD(s.cam, s.tx + math.sin(yw) * math.cos(pt) * s.jarak, s.ty - math.cos(yw) * math.cos(pt) * s.jarak,
+    s.tz + 0.6 - math.sin(pt) * s.jarak)
+  N.POINT_CAM_AT_COORD(s.cam, s.tx, s.ty, s.tz + 0.6)
+end
+
 -- pengaturan untuk satu pemain yang dipilih dari Player List
 local function menuPemain(id)
   return {
+    aksi("Spectate", function() mulaiSpectate(id) end),
     aksi("Datangi (goto)", function()
       local p = cariPemain(id)
       if p then pindah(p.x + 2.0, p.y, p.z + 0.5) else pesan = "Pemain sudah keluar" end
@@ -427,9 +502,8 @@ end
 local function tekan(c) return N.IS_DISABLED_CONTROL_JUST_PRESSED(0, c) end
 local function tahan(c) return N.IS_DISABLED_CONTROL_PRESSED(0, c) end
 
-local tumpukan = {}   -- menu yang sedang terbuka; kosong = tertutup
 JISUNG_ADMIN = JISUNG_ADMIN or {}
-function JISUNG_ADMIN.terbuka() return #tumpukan > 0 end   -- dipakai inventory.lua
+function JISUNG_ADMIN.terbuka() return #tumpukan > 0 or spec ~= nil end   -- dipakai inventory.lua
 local terakhirMinta = 0
 
 local function gambar()
@@ -501,6 +575,7 @@ local function terbang()
 end
 
 local function matikanSemua()
+  berhentiSpectate()
   local function off(key, fn) if on[key] then fn() end end
   off("noclip", function() local e = yangDigerakkan(); N.FREEZE_ENTITY_POSITION(e, false); N.SET_ENTITY_COLLISION(e, true, true) end)
   off("god", function() N.SET_PLAYER_INVINCIBLE(N.PLAYER_ID(), false); N.SET_ENTITY_INVINCIBLE(me(), false) end)
@@ -516,7 +591,11 @@ CreateThread(function()
   while true do
     if RESOURCE and RESOURCE.versi ~= versiMenuServer then isiMenuServer() end
     local boleh = ROLEPLAY.aktif() and ROLEPLAY.admin
-    if boleh then
+    if boleh and spec then
+      local ok, err = pcall(langkahSpectate)
+      if not ok then log("roleplay spectate: " .. tostring(err)); berhentiSpectate()
+      elseif spec then teks("SPECTATE: " .. spec.nama .. "   |   stik kanan: putar   L2/R2: zoom   O: berhenti", 0.5, 0.92, 0.4, 255) end
+    elseif boleh then
       jalankanMenu()
       if on.noclip then terbang() end
       if on.koordinat then
