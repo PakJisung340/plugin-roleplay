@@ -90,6 +90,10 @@ local pesawat = false
 local senyap = false
 local sedangMengetik = false
 local tSinkronAwal = 0
+local TAWARAN_MS = 20000      -- lama spanduk "terima nomor" tampil saat ponsel tertutup
+local DERING_KELUAR_MS = 30000   -- tidak diangkat selama ini: telepon diputus
+local DERING_MASUK_MS = 35000    -- cadangan di sisi penerima kalau kabar putus dari server hilang
+local soundDering = nil
 local masukNomor = {}     -- nomor yang dibagikan pemain lain, belum disimpan: { nomor, nama, dari }
 
 local function lapor(teks, tipe)
@@ -123,6 +127,21 @@ end
 local function bunyi(nama, set)
   if senyap then return end
   N.PLAY_SOUND_FRONTEND(-1, nama, set or "Phone_SoundSet_Default", true)
+end
+
+local function stopDering()
+  if not soundDering then return end
+  N.STOP_SOUND(soundDering)
+  N.RELEASE_SOUND_ID(soundDering)
+  soundDering = nil
+end
+
+-- nada dering pakai sound ID sendiri supaya bisa dihentikan (bunyi() dengan ID -1 tidak bisa di-stop)
+local function bunyiDering(nama)
+  stopDering()
+  if senyap then return end
+  soundDering = N.GET_SOUND_ID()
+  N.PLAY_SOUND_FRONTEND(soundDering, nama, "Phone_SoundSet_Default", true)
 end
 
 ---------------------------------------------------------------- tata letak (satuan "pp": badan ponsel 470 x 900, layar 430 x 860)
@@ -379,8 +398,9 @@ function PHONE.terima(isi)
         panggil = nil
         if ui and ui.layar == "panggilan" then ui.layar, ui.sel, ui.off = "home", 1, 0; ui.riwayat = {} end
       end
-    elseif t == "W" then                                   -- hasil cari nomor untuk transfer bank
+    elseif t == "W" then                                   -- hasil cari nomor (transfer bank / cek lawan telepon)
       local nomor, id = v:match("^(%d+)|(%x+)|")
+      if nomor and panggil and panggil.cek == nomor then panggil.idTujuan = id end
       if nomor and transferTunggu and transferTunggu.nomor == nomor then
         local tf = transferTunggu
         transferTunggu = nil
@@ -405,6 +425,9 @@ function PHONE.terima(isi)
       if ui and ui.layar == "foto" then ui.layar = "galeri" end
     elseif t == "E" then
       transferTunggu = nil
+      if panggil and panggil.cek and not panggil.idTujuan and panggil.status == "ring" then
+        kirim("cx"); panggil = nil                           -- nomor tidak bisa dihubungi
+      end
       for i = #data.pesan, 1, -1 do                        -- pesan yang ditolak server: buang
         if data.pesan[i].tunggu then table.remove(data.pesan, i); break end
       end
@@ -415,17 +438,24 @@ end
 
 function PHONE.nomor() return data.nomor end
 
--- dipanggil job.lua (JOB.pesan, perintah "nomor") saat pemain lain membagikan nomornya: isi = "<nomor>|<nama>", dari = ID pengirim
+-- dipanggil job.lua (JOB.pesan, perintah "nomor") saat pemain lain membagikan nomornya: isi = "<nomor> <nama>", dari = ID pengirim
 function PHONE.terimaNomor(isi, dari)
-  local nomor, nama = tostring(isi or ""):match("^(%d+)|(.*)$")
+  local nomor, nama = tostring(isi or ""):match("^(%d+)[| ](.*)$")
   if not nomor or #nomor < 3 or #nomor > 12 or nomor == data.nomor then return end
   nama = bersih(nama, 16)
   if nama == "" then nama = "Warga" end
   for i = #masukNomor, 1, -1 do if masukNomor[i].nomor == nomor then table.remove(masukNomor, i) end end
-  masukNomor[#masukNomor + 1] = { nomor = nomor, nama = nama, dari = dari }
+  local t = { nomor = nomor, nama = nama, dari = dari, sampai = GetGameTimer() + TAWARAN_MS }
+  masukNomor[#masukNomor + 1] = t
   while #masukNomor > 10 do table.remove(masukNomor, 1) end
-  lapor(nama .. " membagikan nomornya\nBuka Kontak untuk menyimpan", "info")
+  lapor(nama .. " membagikan nomornya", "info")
   bunyi("Text_Arrive_Tone")
+  if ui and (ui.layar == "home" or ui.layar == "kontak" or ui.layar == "bagi") then
+    t.sampai = 0                                             -- langsung tampilkan pilihan simpan di ponsel
+    ui.tawaran = t
+    keLayar("nomor_aksi")
+    blokirSampai = GetGameTimer() + 600                      -- tombol X yang sedang ditekan tidak langsung menyimpan
+  end
 end
 function PHONE.terbuka() return ui ~= nil end
 
@@ -601,6 +631,12 @@ local function mulaiTelepon(nomor, nama)
   if nomor == data.nomor then lapor("Itu nomormu sendiri", "warning"); return end
   panggil = { status = "ring", arah = "keluar", nomor = nomor, nama = nama or namaKontak(nomor), mulai = GetGameTimer(), dering = 0 }
   kirim("c " .. nomor)
+  if not nomor:match("^91[1-5]$") then                       -- nomor layanan diurus server
+    panggil.cek = nomor                                      -- cek apakah pemilik nomor sedang online
+    panggil.papanLama = ROLEPLAY and ROLEPLAY.papan and ROLEPLAY.papan()
+    kirim("w " .. nomor)
+    if ROLEPLAY and ROLEPLAY.mintaPapan then ROLEPLAY.mintaPapan() end
+  end
   if ui then keLayar("panggilan") else PHONE.buka("panggilan") end
 end
 
@@ -676,7 +712,7 @@ local function layarPanggilan()
   -- dering
   if panggil.status == "ring" and now - (panggil.dering or 0) > 3000 then
     panggil.dering = now
-    bunyi(panggil.arah == "masuk" and "Remote_Ring" or "Dial_and_Remote_Ring")
+    bunyiDering(panggil.arah == "masuk" and "Remote_Ring" or "Dial_and_Remote_Ring")
   end
   if tekan(201) and panggil.status == "ring" and panggil.arah == "masuk" then kirim("ca") end
   if tekan(202) then
@@ -759,8 +795,9 @@ local function kirimNomorKe(id, label)
   if now - (ui.tBagi[id] or -10000) < 3000 then lapor("Tunggu sebentar", "warning"); return end
   ui.tBagi[id] = now
   local nama = bersih((ROLEPLAY.nama and ROLEPLAY.nama()) or "Warga", 16)
+  nama = nama:gsub("[^A-Za-z0-9 _.%-]", "")                     -- relay.py membuang paket job yang berisi karakter lain
   if nama == "" then nama = "Warga" end
-  ROLEPLAY.kirimJob("nomor " .. data.nomor .. "|" .. nama, id)
+  ROLEPLAY.kirimJob("nomor " .. data.nomor .. " " .. nama, id)
   lapor("Nomormu dikirim ke " .. label, "success")
 end
 
@@ -836,14 +873,19 @@ local function layarNomorAksi()
   if not t then kembali(); return end
   judul(t.nama, t.nomor)
   local function selesai() hapusTawaran(t); ui.tawaran = nil; kembali() end
+  local function bukaKontak()                                 -- ke layar kontak itu: Kirim pesan / Telepon
+    hapusTawaran(t); ui.tawaran = nil
+    ui.kontakPilih = { nomor = t.nomor, nama = t.nama }
+    ui.layar, ui.sel, ui.off = "kontak_aksi", 1, 0
+  end
   local items = {
     { judul = "Simpan kontak", ikon = "ic_kontak", aksi = function()
-        simpanKontak(t.nomor, t.nama); lapor("Kontak " .. t.nama .. " disimpan", "success"); selesai()
+        simpanKontak(t.nomor, t.nama); lapor("Kontak " .. t.nama .. " disimpan", "success"); bukaKontak()
       end },
     { judul = "Simpan dan kirim nomorku", ikon = "ic_pesan", aksi = function()
         simpanKontak(t.nomor, t.nama); lapor("Kontak " .. t.nama .. " disimpan", "success")
         if t.dari then kirimNomorKe(t.dari, t.nama) end
-        selesai()
+        bukaKontak()
       end },
     { judul = "Abaikan", warna = C.merah, aksi = selesai },
   }
@@ -1546,9 +1588,31 @@ local function hpTick(mau)
   end
 end
 
+-- dipanggil tiap putaran loop, ponsel terbuka maupun tertutup
+local function periksaPanggilan()
+  if panggil and panggil.status == "ring" then
+    local now = GetGameTimer()
+    local lama = now - panggil.mulai
+    if panggil.arah == "keluar" then
+      local papan = ROLEPLAY and ROLEPLAY.papan and ROLEPLAY.papan()
+      if panggil.idTujuan and papan and papan ~= panggil.papanLama and lama > 1500 then
+        local online = false
+        for _, p in ipairs(papan) do if p.id == panggil.idTujuan then online = true; break end end
+        panggil.idTujuan, panggil.cek = nil, nil
+        if not online then lapor("Nomor tidak aktif (pemain offline)", "error"); tutupPanggilan() end
+      end
+      if panggil and lama > DERING_KELUAR_MS then lapor("Tidak diangkat, telepon diputus", "warning"); tutupPanggilan() end
+    elseif lama > DERING_MASUK_MS then
+      lapor("Panggilan tak terjawab: " .. panggil.nama, "warning"); tutupPanggilan()
+    end
+  end
+  if not (panggil and panggil.status == "ring") then stopDering() end
+end
+
 ---------------------------------------------------------------- loop
 CreateThread(function()
   while true do
+    periksaPanggilan()
     if ui then
       Wait(0)
       if not ui then
@@ -1599,11 +1663,10 @@ CreateThread(function()
       N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME((panggil.status == "on" and "Telepon " .. detik(now - panggil.mulai) or "Menghubungi") .. " - " .. panggil.nama .. "   (L1 + O tutup)")
       N.END_TEXT_COMMAND_DISPLAY_TEXT(0.5, 0.030, 0)
       if panggil.status == "ring" and panggil.arah == "masuk" then            -- telepon masuk waktu ponsel tertutup / belum bisa dibuka
-        if now - (panggil.dering or 0) > 3000 then panggil.dering = now; bunyi("Remote_Ring") end
+        if now - (panggil.dering or 0) > 3000 then panggil.dering = now; bunyiDering("Remote_Ring") end
         if not panggil.sembunyi and now - (panggil.cobaBuka or 0) > 1000 then panggil.cobaBuka = now; PHONE.buka("panggilan") end
       end
       if tahan(205) and tekan(202) then tutupPanggilan() end
-      if panggil and panggil.status == "ring" and panggil.arah == "keluar" and now - panggil.mulai > 35000 then tutupPanggilan() end
     elseif hp.mode or hp.prop then
       Wait(0)
       hpTick(nil)                                            -- selesaikan animasi simpan ponsel
@@ -1669,6 +1732,31 @@ CreateThread(function()
       end
     else
       Wait(100)
+    end
+  end
+end)
+
+---------------------------------------------------------------- spanduk terima nomor (ponsel tertutup)
+CreateThread(function()
+  while true do
+    local t = masukNomor[#masukNomor]
+    if t and not ui and not panggil and aktif() and not sekarat() and GetGameTimer() < t.sampai and not menuLainTerbuka() then
+      Wait(0)
+      N.DRAW_RECT(0.5, 0.045, 0.46, 0.04, 30, 90, 170, 220)
+      N.SET_TEXT_FONT(4); N.SET_TEXT_SCALE(0.0, 0.34); N.SET_TEXT_COLOUR(255, 255, 255, 255); N.SET_TEXT_CENTRE(true)
+      N.BEGIN_TEXT_COMMAND_DISPLAY_TEXT("STRING")
+      N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(t.nama .. " (" .. t.nomor .. ")   L1 + X simpan   L1 + O tolak")
+      N.END_TEXT_COMMAND_DISPLAY_TEXT(0.5, 0.030, 0)
+      if tahan(205) and tekan(201) then
+        simpanKontak(t.nomor, t.nama); hapusTawaran(t)
+        lapor("Kontak " .. t.nama .. " disimpan", "success")
+        PHONE.buka("kontak_aksi")                            -- langsung bisa kirim pesan / telepon
+        if ui then ui.kontakPilih = { nomor = t.nomor, nama = t.nama } end
+      elseif tahan(205) and tekan(202) then
+        hapusTawaran(t)
+      end
+    else
+      Wait(200)
     end
   end
 end)
