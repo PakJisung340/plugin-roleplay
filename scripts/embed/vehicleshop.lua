@@ -337,6 +337,11 @@ local function tungguModel(model, nama)  -- WaitForVehicleToLoad
   return true
 end
 
+local function rupiah(n)                        -- 150000000 -> "Rp 150.000.000"
+  if not n then return "Hubungi admin" end
+  return "Rp " .. grup(n):gsub(",", ".")
+end
+
 -- ESX.Game.SpawnLocalVehicle + TaskWarpPedIntoVehicle + FreezeEntityPosition
 local function munculkanPreview(data)
   local z = C.Zones.ShopInside
@@ -348,6 +353,7 @@ local function munculkanPreview(data)
   if not ada(v) then return end
   N.SET_ENTITY_AS_MISSION_ENTITY(v, true, true)
   previewTerakhir[#previewTerakhir + 1] = v
+  if data.resep and RESOURCE.terapkan then RESOURCE.terapkan(v, data.resep) end   -- warna / tuning resource.cfg
   N.SET_PED_INTO_VEHICLE(me(), v, -1)
   N.FREEZE_ENTITY_POSITION(v, true)
 end
@@ -405,8 +411,9 @@ local function gambarMenuSlider()
     if o then
       teks(pilih and "<" or "", cx + 0.02, y, 0.36, w, w, w, true)
       teks(o.nama, cx + 0.035, y, 0.34, w, w, w, true)
-      if pilih then teks("$" .. grup(o.harga), cx + lebar / 2 - 0.075, y, 0.34, 20, 140, 20, true)
-      else teks("$" .. grup(o.harga), cx + lebar / 2 - 0.075, y, 0.34, 60, 220, 60, true) end
+      local harga = o.import and rupiah(o.harga) or ("$" .. grup(o.harga))
+      if pilih then teks(harga, cx + lebar / 2 - 0.085, y, 0.34, 20, 140, 20, true)
+      else teks(harga, cx + lebar / 2 - 0.085, y, 0.34, 60, 220, 60, true) end
     else
       teks("-", cx + 0.035, y, 0.34, w, w, w, true)
     end
@@ -542,6 +549,16 @@ bukaShop = function()
     end
     baris[#baris + 1] = { label = k.label, nilai = 0, opsi = opsi }
   end
+  -- Kendaraan Import (resource.cfg): hanya dilihat, dibeli pakai uang asli lewat admin
+  local impor = {}
+  for _, d in ipairs(RESOURCE and RESOURCE.kendaraan or {}) do
+    if ya(N.IS_MODEL_IN_CDIMAGE(native.joaat(d.model))) then
+      local data = { model = d.model, name = d.label, resep = d }
+      impor[#impor + 1] = { nama = d.label, harga = d.harga, data = data, import = true }
+      if not pertama then pertama = data end
+    end
+  end
+  baris[#baris + 1] = { label = "Kendaraan Import", nilai = 0, opsi = impor }
   if not pertama then
     lapor("tidak ada kendaraan yang bisa dijual")
     tutupSemua()
@@ -553,7 +570,14 @@ bukaShop = function()
     tipe = "slider",
     judul = L.car_dealer,
     baris = baris,
-    saatPilih = function(b) bukaKonfirmasi(b.opsi[b.nilai + 1].data, m) end,
+    saatPilih = function(b)
+      local o = b.opsi[b.nilai + 1]
+      if o.import then
+        lapor(o.nama .. " - " .. rupiah(o.harga) .. "\nbeli pakai uang asli, hubungi admin")
+        return
+      end
+      bukaKonfirmasi(o.data, m)
+    end,
     saatBatal = function() tutupSemua(); tindakan, pesanTindakan, dataTindakan = "shop_menu", L.shop_menu, {} end,
     saatGanti = function(b)
       local o = b.opsi[b.nilai + 1]
