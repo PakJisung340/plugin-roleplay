@@ -142,6 +142,100 @@ local function ambilPemain(id)
   return P
 end
 
+---------------------------------------------------------------- kendaraan yang ditinggal pengemudinya
+-- Salinan kendaraan pemain lain TIDAK dihapus saat dia turun: tetap di tempat (penumpang tidak ikut keluar, kendaraan
+-- addon tidak hilang), lalu dipakai lagi kalau dinaiki atau diambil alih mobil_dunia.lua.
+ROLEPLAY.parkir = {}                                          -- { veh, model, pemilik }
+do -- blok sendiri: batas 200 variabel lokal per file
+local MAKS_PARKIR = 4                                         -- per pemain
+
+local function samaModel(a, b) return (a & 0xFFFFFFFF) == (b & 0xFFFFFFFF) end
+local function sopirKosong(v) local p = N.GET_PED_IN_VEHICLE_SEAT(v, -1); return p == 0 or p == nil end
+
+function ROLEPLAY.tinggalkan(P)
+  if exists(P.veh) then
+    N.FREEZE_ENTITY_POSITION(P.veh, false)
+    N.SET_ENTITY_VELOCITY(P.veh, 0.0, 0.0, 0.0)
+    local daftar, punya = ROLEPLAY.parkir, {}
+    daftar[#daftar + 1] = { veh = P.veh, model = P.vehModel, pemilik = P.id }
+    for i = #daftar, 1, -1 do
+      local k = daftar[i]
+      if not exists(k.veh) then table.remove(daftar, i)
+      elseif k.pemilik == P.id then
+        punya[#punya + 1] = i
+        if #punya > MAKS_PARKIR and sopirKosong(k.veh) then delete(N.DELETE_VEHICLE, k.veh); table.remove(daftar, i) end
+      end
+    end
+  end
+  P.veh, P.vehModel = nil, nil
+  if PVP and PVP.lepasMobil then PVP.lepasMobil(P) end
+end
+
+-- salinan yang ditinggal, model sama dan di dekat (x,y,z), kursi sopir kosong: dikeluarkan dari daftar dan dikembalikan
+function ROLEPLAY.ambilParkir(model, x, y, z)
+  for i = #ROLEPLAY.parkir, 1, -1 do
+    local k = ROLEPLAY.parkir[i]
+    if not exists(k.veh) then table.remove(ROLEPLAY.parkir, i)
+    elseif samaModel(k.model, model) and sopirKosong(k.veh) then
+      local vx, vy, vz = N.GET_ENTITY_COORDS(k.veh, true)
+      if dist(vx, vy, vz, x, y, z) < 6.0 then table.remove(ROLEPLAY.parkir, i); return k.veh end
+    end
+  end
+end
+
+-- dipakai mobil_dunia.lua sebelum membuat mobil parkir: return (entitas lama atau nil, true kalau harus menunggu)
+function ROLEPLAY.serahParkir(model, x, y, z)
+  local v = ROLEPLAY.ambilParkir(model, x, y, z)
+  if v then return v end
+  for _, P in pairs(pemain) do
+    if exists(P.veh) and samaModel(P.vehModel, model) then
+      local vx, vy, vz = N.GET_ENTITY_COORDS(P.veh, true)
+      if dist(vx, vy, vz, x, y, z) < 6.0 then
+        if P.remote and P.remote.veh ~= 0 then return nil, true end   -- paket "sudah turun" belum sampai
+        v = P.veh
+        P.veh, P.vehModel = nil, nil
+        if PVP and PVP.lepasMobil then PVP.lepasMobil(P) end
+        return v
+      end
+    end
+  end
+end
+
+-- hapus salinan milik pemain ini yang kosong; model diisi = hanya model itu di dekat (x,y,z)
+function ROLEPLAY.hapusParkir(pemilik, model, x, y, z)
+  for i = #ROLEPLAY.parkir, 1, -1 do
+    local k = ROLEPLAY.parkir[i]
+    local kena = exists(k.veh) and k.pemilik == pemilik and sopirKosong(k.veh)
+    if kena and model then
+      local vx, vy, vz = N.GET_ENTITY_COORDS(k.veh, true)
+      kena = samaModel(k.model, model) and dist(vx, vy, vz, x, y, z) < 15.0
+    end
+    if kena then delete(N.DELETE_VEHICLE, k.veh); table.remove(ROLEPLAY.parkir, i) end
+  end
+end
+
+-- mobil terakhir yang kusetir: kalau lenyap (garasi / dihapus) selagi aku di dekatnya, beri tahu pemain lain
+function ROLEPLAY.pantauMobilKu(me)
+  local m = ROLEPLAY.mobilKu
+  if N.IS_PED_IN_ANY_VEHICLE(me, false) then
+    local v = N.GET_VEHICLE_PED_IS_IN(me, false)
+    if N.GET_PED_IN_VEHICLE_SEAT(v, -1) == me then
+      local x, y, z = N.GET_ENTITY_COORDS(v, true)
+      if m and m.e ~= v and not exists(m.e) then m = nil end
+      ROLEPLAY.mobilKu = { e = v, model = N.GET_ENTITY_MODEL(v), x = x, y = y, z = z }
+      return
+    end
+  end
+  if m and not exists(m.e) then
+    local x, y, z = N.GET_ENTITY_COORDS(me, true)
+    if dist(x, y, z, m.x, m.y, m.z) < 60.0 then
+      ROLEPLAY.kirimJob(string.format("mobil_hapus %d %.1f %.1f %.1f", m.model, m.x, m.y, m.z), "*")
+    end
+    ROLEPLAY.mobilKu = nil
+  end
+end
+end
+
 -- pemain keluar jangkauan (atau keluar server): model dan mobilnya dihapus. Skin dan status gerak disimpan sebentar
 -- supaya langsung benar kalau dia kembali.
 local function lepasPemain(id)
@@ -157,6 +251,7 @@ local function temanKeluar(id)
   local P = pemain[id]
   if not P then return end
   dropPed(P); dropVeh(P)
+  ROLEPLAY.hapusParkir(id)
   pemain[id] = nil
   if terdekat == P then terdekat = nil end
   log("roleplay: pemain " .. tostring(id) .. " hilang")
@@ -382,6 +477,13 @@ local function sendState()
       for _, P in pairs(pemain) do
         if exists(P.veh) and v == P.veh then vm = PENUMPANG; break end   -- penumpang di mobil pemain lain: jangan kirim mobil, cukup tanda
       end
+    end
+  end
+  ROLEPLAY.pantauMobilKu(me)
+  if vm == 0 and N.IS_PED_IN_ANY_VEHICLE(me, false) then
+    local v = N.GET_VEHICLE_PED_IS_IN(me, false)
+    for _, k in ipairs(ROLEPLAY.parkir) do
+      if k.veh == v and N.GET_PED_IN_VEHICLE_SEAT(v, -1) ~= me then vm = PENUMPANG; break end
     end
   end
   local x, y, z    = N.GET_ENTITY_COORDS(ent, true)
@@ -709,7 +811,8 @@ local function updateSatu(now, P, dekat)
     if not okT then log("roleplay: tato pemain gagal dipasang") end
   end
 
-  if P.veh and (not exists(P.veh) or P.vehModel ~= r.veh) then dropVeh(P) end
+  if P.veh and not exists(P.veh) then dropVeh(P)
+  elseif P.veh and P.vehModel ~= r.veh then ROLEPLAY.tinggalkan(P) end   -- turun / ganti kendaraan: salinannya tetap ada
   if SERET and SERET.memegang(P.ped) then return end   -- sedang dipegang: posisinya diatur seret.lua
   if dekat and CARRY and CARRY.temanDigendong and CARRY.temanDigendong() then return end   -- sedang kugendong: posisinya diatur carry.lua
 
@@ -734,6 +837,15 @@ local function updateSatu(now, P, dekat)
           if dd < terbaik then terbaik, tujuan = dd, Q.veh end
         end
       end
+      local diam = { ROLEPLAY.mobilKu and ROLEPLAY.mobilKu.e }   -- penumpang tetap duduk walau sopirnya sudah turun
+      for _, k in ipairs(ROLEPLAY.parkir) do diam[#diam + 1] = k.veh end
+      for _, v in pairs(diam) do
+        if exists(v) then
+          local qx, qy, qz = N.GET_ENTITY_COORDS(v, true)
+          local dd = dist(qx, qy, qz, r.x, r.y, r.z)
+          if dd < terbaik then terbaik, tujuan = dd, v end
+        end
+      end
     end
     if tujuan then
       if N.GET_VEHICLE_PED_IS_IN(P.ped, false) ~= tujuan then
@@ -745,6 +857,13 @@ local function updateSatu(now, P, dekat)
   end
 
   if r.veh ~= 0 and r.veh ~= PENUMPANG then     -- hash model = int32 BERTANDA: separuh kendaraan hash-nya negatif, jadi jangan pakai "> 0"
+    if not P.veh then
+      local lama = ROLEPLAY.ambilParkir(r.veh, tx, ty, tz) or (DUNIA and DUNIA.ambil and DUNIA.ambil(r.veh, tx, ty, tz))
+      if lama then
+        P.veh, P.vehModel = lama, r.veh
+        if PVP and PVP.lindungiMobil then PVP.lindungiMobil(P.veh) else protect(P.veh) end
+      end
+    end
     if not P.veh then
       if not loaded(r.veh) then return end
       local v = N.CREATE_VEHICLE(r.veh, tx, ty, tz, r.h, false, false, false)
@@ -2254,6 +2373,8 @@ local function keStoryMode()
       if P.veh and exists(P.veh) and N.GET_VEHICLE_PED_IS_IN(me, false) == P.veh then N.CLEAR_PED_TASKS_IMMEDIATELY(me) end
     end
     for _, P in pairs(pemain) do dropPed(P); dropVeh(P) end
+    for _, k in ipairs(ROLEPLAY.parkir) do delete(N.DELETE_VEHICLE, k.veh) end
+    ROLEPLAY.parkir, ROLEPLAY.mobilKu = {}, nil
     pemain = {}; terdekat = nil; seragam = nil
   end)
   pcall(function()                           -- damage melee AI kembali normal di story mode
