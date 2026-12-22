@@ -28,7 +28,6 @@ mobil_dunia.lua
 bensin.lua
 pvp.lua
 suara_bawaan.lua
-resource.lua
 unduh_dlc.lua
 sinkron_dunia.lua
 jisung_admin.lua
