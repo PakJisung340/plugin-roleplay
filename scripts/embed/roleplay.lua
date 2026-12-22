@@ -13,7 +13,7 @@ local DAFTAR_BLOKIR = { "scripthook", "beachmenu156", "velora", "oxagon_156", "d
 local CEK_MOD_MS = 5000   -- periksa ulang selama roleplay (PRX yang dimuat belakangan ikut tertangkap)
 local TANPA_PAUSE = true  -- true = pause/map tidak membekukan dunia (seperti GTA Online). Matikan kalau game error
 local PING_MS   = 1000    -- cek server tiap 1 detik saat roleplay
-local MATI_MS   = 5000    -- server dianggap mati setelah diam selama ini
+local MATI_MS   = 15000   -- server dianggap mati setelah diam selama ini
 local AFK_MS     = 60000  -- diam (tidak bergerak dan tidak menekan tombol) selama ini = di-kick dari server
 local AFK_PERINGATAN_MS = 45000   -- peringatan muncul saat sudah diam selama ini
 local AFK_KECUALI_ADMIN = true    -- true = admin (server.cfg) tidak di-kick karena AFK
@@ -2104,10 +2104,24 @@ local function akhiriTanpaPause()
 end
 
 ---------------------------------------------------------------- di luar sesi roleplay
+-- Fungsi ditaruh di tabel ROLEPLAY: batas 200 variabel local per file sudah hampir penuh.
 -- Bekukan SEMUA script Lua (thread dan onFrame) sampai game ditutup, tanpa menjalankan pembersihan apa pun.
-local function matikanScript()
+function ROLEPLAY.matikan()
   log("roleplay: semua script dimatikan (di luar sesi roleplay)")
   if __bekukan then __bekukan(math.maxinteger // 2) end
+end
+
+-- beri tahu pemain alasannya, lalu tutup game
+function ROLEPLAY.keluarGame(alasan)
+  log("roleplay: " .. alasan:gsub("\n", " ") .. ", menutup game")
+  native.notify("roleplay: " .. alasan .. "\ngame akan ditutup")
+  local t = GetGameTimer()
+  while GetGameTimer() - t < 6000 do Wait(0) end
+  if not (native.keluar and native.keluar()) then
+    log("roleplay: gagal menutup game")
+    native.notify("roleplay: " .. alasan .. "\ntutup game secara manual")
+  end
+  ROLEPLAY.matikan()
 end
 
 ---------------------------------------------------------------- server mati
@@ -2118,7 +2132,6 @@ local function keStoryMode()
                  or ROLEPLAY.buildLama and ("build kamu sudah lama\nwajib update ke build " .. ROLEPLAY.buildLama .. " atau lebih baru")
                  or afk and "kamu di-kick dari server\n(diam / AFK lebih dari 1 menit)"
                  or dikick and "kamu di-kick admin" or "server mati"
-  log("roleplay: " .. alasan:gsub("\n", " ") .. ", kembali ke story mode")
   langkah("1 lapor ke relay")
   if idPemain then pcall(native.udp_send, MAGIC .. (afk and "F" or "Z") .. idPemain) end   -- relay melepas slot dan memberi tahu teman
   aktif = false                              -- hentikan loop milik roleplay.lua sendiri
@@ -2143,26 +2156,7 @@ local function keStoryMode()
     if TB.dmgNol then N.RESET_AI_MELEE_WEAPON_DAMAGE_MODIFIER(); TB.dmgNol = false end
   end)
   pcall(native.udp_close)
-  pcall(native.notify, "roleplay: " .. alasan .. "\nkembali ke story mode")
-  -- script lain sengaja TIDAK dibiarkan membersihkan: save yang dimuat ulang mengganti seluruh dunia
-  langkah("5 jeda singkat (script lain tidak membersihkan)")
-  Wait(300)
-  langkah("6 fade out")
-  pcall(function() N.DO_SCREEN_FADE_OUT(1000) end)
-  Wait(1500)
-  -- bekukan semua script Lua selama game memuat ulang save, supaya tidak ada native yang dipanggil
-  -- saat dunia sedang dibongkar (handle entity/blip jadi basi dan bisa membuat PS4 crash)
-  langkah("7 bekukan script lalu muat save")
-  matikanScript()                            -- tetap beku setelah save dimuat
-  local ok, hasil = pcall(function() return N.SHUTDOWN_AND_LOAD_MOST_RECENT_SAVE() end)
-  langkah("8 hasil muat save: ok=" .. tostring(ok) .. " hasil=" .. tostring(hasil))
-  if not ok or not hasil then
-    if __bekukan then __bekukan(0) end
-    sedangKeluar = false                     -- tetap di sesi ini: biarkan script lain membersihkan seperti biasa
-    pcall(function() N.DO_SCREEN_FADE_IN(800) end)
-    log("roleplay: gagal memuat save")
-    pcall(native.notify, "roleplay: gagal memuat save\ntutup lalu buka lagi gamenya")
-  end
+  ROLEPLAY.keluarGame(alasan)
 end
 
 ---------------------------------------------------------------- alamat server
@@ -2223,27 +2217,29 @@ CreateThread(function()
   if kena then
     log("roleplay: ditolak, PRX terlarang: " .. kena)
     layarSelesai()
-    native.notify("roleplay: PRX terlarang terdeteksi\n" .. kena .. "\nRoleplay ditolak, kamu di story mode")
-    matikanScript()
+    ROLEPLAY.keluarGame("PRX terlarang terdeteksi\n" .. kena)
     return
   end
   local ip, port = alamatServer()
   log("roleplay: server " .. ip .. ":" .. port)
   local ok, err = native.udp_open(ip, port)
-  if not ok then layarSelesai(); native.notify("roleplay: socket gagal\n" .. tostring(err)); matikanScript(); return end
-  local bOk, bAlasan, bMin, bSesi = cekBuild()
+  if not ok then layarSelesai(); ROLEPLAY.keluarGame("socket gagal\n" .. tostring(err)); return end
+  local bOk, bAlasan, bMin, bSesi
+  for coba = 1, 3 do                        -- jaringan bisa belum siap sesaat setelah game dibuka
+    bOk, bAlasan, bMin, bSesi = cekBuild()
+    if bOk or bAlasan == "lama" then break end
+    log("roleplay: server belum membalas, percobaan " .. coba .. "/3")
+  end
   ROLEPLAY._sesi = bSesi                    -- nil = relay lama (tanpa ID sesi): lokasi terakhir tidak pernah ditawarkan
   if not bOk then
     native.udp_close()
     layarSelesai()
     if bAlasan == "lama" then
       log("roleplay: ditolak, build " .. BUILD .. " terlalu lama (minimal " .. tostring(bMin) .. ")")
-      native.notify("roleplay: build kamu sudah lama (" .. BUILD .. ")\nwajib update ke build " .. tostring(bMin or "terbaru") .. " atau lebih baru\nkamu tetap di story mode")
+      ROLEPLAY.keluarGame("build kamu sudah lama (" .. BUILD .. ")\nwajib update ke build " .. tostring(bMin or "terbaru") .. " atau lebih baru")
     else
-      log("roleplay: server mati (cek build tidak dibalas), tetap di story mode")
-      native.notify("roleplay: server mati\nkamu tetap di story mode")
+      ROLEPLAY.keluarGame("server mati")
     end
-    matikanScript()
     return
   end
   log("roleplay: build " .. BUILD .. " diterima server")
@@ -2252,13 +2248,10 @@ CreateThread(function()
     native.udp_close()
     layarSelesai()
     if alasan == "konsol" then
-      log("roleplay: gagal, ID konsol tidak terbaca (bukan salah relay)")
-      native.notify("roleplay: ID konsol tidak terbaca\n(relay aman) buka ulang game untuk mencoba lagi\nkamu tetap di story mode")
+      ROLEPLAY.keluarGame("ID konsol tidak terbaca")
     else
-      log("roleplay: server mati, tetap di story mode")
-      native.notify("roleplay: server mati\nkamu tetap di story mode")
+      ROLEPLAY.keluarGame("server mati")
     end
-    matikanScript()
     return
   end
   idPemain = id
@@ -2266,10 +2259,7 @@ CreateThread(function()
   if not online then
     native.udp_close()
     layarSelesai()
-    local sebab = dikick and "masih dalam masa kick" or "server mati"
-    log("roleplay: " .. sebab .. ", tetap di story mode")
-    native.notify("roleplay: " .. sebab .. "\nkamu tetap di story mode")
-    matikanScript()
+    ROLEPLAY.keluarGame(dikick and "kamu di-kick admin\n(masa kick belum habis)" or "server mati")
     return
   end
   curMale, curSkin = male, skin
