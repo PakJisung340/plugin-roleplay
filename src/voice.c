@@ -103,9 +103,58 @@ typedef struct {
     volatile int playing, idle, vol;  /* vol 0..255 */
     float        gain;
     int          prev;
+    int          mode;                /* MODE_JELAS / MODE_RADIO / MODE_TELEPON, diisi relay.py */
+    int          ekor, ekor_vol;      /* sisa sampel 48 kHz bunyi "kresek" penutup radio */
+    float        z[4][2];             /* keadaan filter */
 } bicara;
 
 static bicara g_b[MAKS_BICARA];
+
+/* ---------------------------------------------------------------- efek suara
+ * jelas = apa adanya (jarak dekat); telepon = pita 300..3400 Hz; radio = pita 500..2700 Hz, pecah, desis,
+ * dan bunyi "kresek" saat tombol bicara ditekan / dilepas. */
+enum { MODE_JELAS = 0, MODE_RADIO = 1, MODE_TELEPON = 2 };
+#define JEDA_BARU    14              /* grain (16 ms) tanpa paket = transmisi sudah selesai */
+#define KRESEK_AWAL  960             /* 60 ms pada 16 kHz */
+#define KRESEK_AKHIR 7200            /* 150 ms pada 48 kHz */
+
+/* { b0, b1, b2, a1, a2 } pada 16 kHz */
+static const float k_radio[2][5] = { { 0.870315f, -1.740630f, 0.870315f, -1.723745f, 0.757515f },
+                                     { 0.158122f, 0.316244f, 0.158122f, -0.604340f, 0.236827f } };
+static const float k_telepon[2][5] = { { 0.920055f, -1.840111f, 0.920055f, -1.833711f, 0.846511f },
+                                       { 0.227104f, 0.454208f, 0.227104f, -0.276648f, 0.185064f } };
+
+static unsigned g_acak = 0x1234567u;
+static int desis(int kuat)           /* derau -kuat..kuat (thread game) */
+{
+    g_acak ^= g_acak << 13; g_acak ^= g_acak >> 17; g_acak ^= g_acak << 5;
+    return (int)(g_acak % (unsigned)(2 * kuat + 1)) - kuat;
+}
+
+static float biquad(const float *k, float *z, float x)
+{
+    float y = k[0] * x + z[0];
+    z[0] = k[1] * x - k[3] * y + z[1];
+    z[1] = k[2] * x - k[4] * y;
+    return y;
+}
+
+static int16_t efek(bicara *b, int s)
+{
+    const float (*k)[5];
+    float x = (float)s;
+    if (b->mode == MODE_JELAS) return (int16_t)s;
+    k = b->mode == MODE_RADIO ? k_radio : k_telepon;
+    x = biquad(k[0], b->z[0], x); x = biquad(k[0], b->z[1], x);    /* dua tahap: potongan lebih tajam */
+    x = biquad(k[1], b->z[2], x); x = biquad(k[1], b->z[3], x);
+    if (b->mode == MODE_RADIO) {
+        x *= 3.0f / 32768.0f;                                      /* diperkeras lalu dipotong halus = pecah */
+        x = x / (1.0f + (x < 0 ? -x : x)) * 26000.0f + (float)desis(550);
+    } else {
+        x *= 1.3f;
+    }
+    return (int16_t)(x > 32767.0f ? 32767.0f : (x < -32768.0f ? -32768.0f : x));
+}
 
 static bicara *cari(const char *id, int buat)
 {
@@ -118,6 +167,7 @@ static bicara *cari(const char *id, int buat)
             bicara *b = &g_b[i];
             memcpy(b->id, id, 16); b->id[16] = 0;
             b->w = b->r = 0; b->playing = 0; b->idle = 0; b->gain = 0.0f; b->prev = 0;
+            b->mode = MODE_JELAS; b->ekor = 0; memset(b->z, 0, sizeof b->z);
             __sync_synchronize();
             b->used = 1;
             return b;
@@ -132,20 +182,24 @@ void voice_terima(const uint8_t *d, int len)
     adpcm_st st;
     const uint8_t *p;
     unsigned w;
-    int i;
+    int i, mode, baru;
     if (len != PAKET_MASUK || !g_aktif) return;
     b = cari((const char *)d + 7, 1);
     if (!b) return;
     b->vol = d[7 + 16];
+    baru = b->w == 0 || b->idle >= JEDA_BARU;
     b->idle = 0;
     p = d + 7 + 16 + 2;
-    st.pred = (int16_t)(p[0] | (p[1] << 8)); st.idx = p[2]; p += 4;
+    st.pred = (int16_t)(p[0] | (p[1] << 8)); st.idx = p[2]; mode = p[3] <= MODE_TELEPON ? p[3] : MODE_JELAS; p += 4;
     if (st.idx > 88) return;
     if ((unsigned)(b->w - b->r) > RING - VOICE_SAMPEL - 2048) return;     /* antrean kepenuhan: buang paket baru */
     w = b->w;
+    if (baru || mode != b->mode) { b->mode = mode; memset(b->z, 0, sizeof b->z); }
+    if (baru && mode == MODE_RADIO)                                  /* "kresek" pembuka */
+        for (i = 0; i < KRESEK_AWAL; i++) b->ring[w++ & (RING - 1)] = (int16_t)desis(5000);
     for (i = 0; i < VOICE_SAMPEL / 2; i++) {
-        b->ring[w++ & (RING - 1)] = (int16_t)adpcm_langkah(&st, p[i] & 15);
-        b->ring[w++ & (RING - 1)] = (int16_t)adpcm_langkah(&st, p[i] >> 4);
+        b->ring[w++ & (RING - 1)] = efek(b, adpcm_langkah(&st, p[i] & 15));
+        b->ring[w++ & (RING - 1)] = efek(b, adpcm_langkah(&st, p[i] >> 4));
     }
     __sync_synchronize();
     b->w = w;
@@ -214,6 +268,16 @@ static void campur(int32_t *acc)      /* tambahkan satu grain dari semua pembica
         float tujuan, langkah, g;
         if (!b->used) continue;
         if (++b->idle > IDLE_GRAIN) { b->used = 0; continue; }
+        if (b->idle == JEDA_BARU && b->mode == MODE_RADIO) {          /* tombol radio dilepas */
+            b->ekor = KRESEK_AKHIR; b->ekor_vol = b->vol;
+        }
+        if (b->ekor > 0) {
+            static unsigned acak = 0x7654321u;                        /* milik thread audio sendiri */
+            for (k = 0; k < GRAIN && b->ekor > 0; k++, b->ekor--) {
+                if (b->ekor % 3 == 0) { acak ^= acak << 13; acak ^= acak >> 17; acak ^= acak << 5; }
+                acc[k] += ((int)(acak % 9001u) - 4500) * b->ekor_vol / 255;
+            }
+        }
         tersedia = b->w - b->r;
         if (tersedia > BATAS_DELAY) { b->r = b->w - 2048; tersedia = 2048; }     /* terlalu tertinggal: loncat */
         if (!b->playing) {
