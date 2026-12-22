@@ -108,7 +108,7 @@ ROLEPLAY.perintah = function(isi)
   elseif cmd == "giveitem" and a and tonumber(b) then
     if INVENTORY and INVENTORY.beriAdmin then INVENTORY.beriAdmin(a, tonumber(b), "admin") end
   elseif cmd == "givevehicle" and a then
-    if VEHICLESHOP and VEHICLESHOP.beri then VEHICLESHOP.beri(a, "admin") end
+    if VEHICLESHOP and VEHICLESHOP.beri then VEHICLESHOP.beri(a, "admin", b) end
   elseif cmd == "setjob" and tonumber(a) then
     if JOB and JOB.setJob then JOB.setJob(a, true) end        -- job whitelist ditetapkan admin
   end
@@ -226,21 +226,42 @@ local function menuBeriItem(kirim)
   return m
 end
 
--- Beri kendaraan: kategori dealer -> kendaraan. Masuk ke garasi pemain (plat baru), bukan muncul di jalan.
+-- Beri kendaraan: daftar dari resource.cfg server. Masuk ke garasi pemain (plat baru), bukan muncul di jalan.
+-- keyboard layar; return "ABC123", atau nil kalau dibatalkan / format salah
+local function ketikPlat()
+  N.DISPLAY_ONSCREEN_KEYBOARD(0, "FMMC_KEY_TIP8", "", "", "", "", "", 7)
+  local status = 0
+  while status == 0 do
+    N.DISABLE_ALL_CONTROL_ACTIONS(0)
+    Wait(0)
+    status = N.UPDATE_ONSCREEN_KEYBOARD()
+  end
+  local s = status == 1 and tostring(N.GET_ONSCREEN_KEYBOARD_RESULT() or "") or nil
+  Wait(200)                                   -- supaya tombol konfirmasi tidak terbaca lagi oleh menu
+  if not s then pesan = "Dibatalkan"; return nil end
+  local h, d = s:upper():match("^%s*(%a%a%a) ?(%d%d%d)%s*$")
+  if not h then pesan = "Format plat: ABC 123"; return nil end
+  return h .. d
+end
+
+local function pilihPlat(kirim, model)
+  return {
+    aksi("Plat acak", function() kirim(model) end),
+    aksi("Plat custom (ketik)", function()
+      local plat = ketikPlat()
+      if plat then kirim(model, plat) end
+    end),
+  }
+end
+
 local function menuBeriKendaraan(kirim)
-  local kat, per = {}, {}
-  local daftarKat, daftarKend = {}, {}
-  if VEHICLESHOP and VEHICLESHOP.katalog then daftarKat, daftarKend = VEHICLESHOP.katalog() end
-  for _, v in ipairs(daftarKend) do
-    per[v.category] = per[v.category] or {}
-    local model = v.model
-    per[v.category][#per[v.category] + 1] = aksi(v.name, function() kirim(model) end)
+  local m = {}
+  for _, d in ipairs(RESOURCE and RESOURCE.kendaraan or {}) do
+    local id = d.id
+    m[#m + 1] = { d.label, buat = function() return pilihPlat(kirim, id) end }
   end
-  for _, k in ipairs(daftarKat) do
-    if per[k.name] then kat[#kat + 1] = { k.label, per[k.name] } end
-  end
-  if #kat == 0 then kat[1] = aksi("(vehicleshop.lua belum aktif)", function() pesan = "Daftar kendaraan belum tersedia" end) end
-  return kat
+  if #m == 0 then m[1] = aksi("(resource.cfg kosong / belum diunduh)", function() pesan = "Daftar belum diunduh atau kosong" end) end
+  return m
 end
 
 local UTILITY = {
@@ -250,8 +271,8 @@ local UTILITY = {
       end)
     end },
   { "Beri kendaraan sendiri", buat = function()
-      return menuBeriKendaraan(function(model)
-        if VEHICLESHOP and VEHICLESHOP.beri and VEHICLESHOP.beri(model, "admin") then pesan = "Kendaraan masuk garasi" else pesan = "Gagal (garasi penuh / model tidak ada)" end
+      return menuBeriKendaraan(function(model, plat)
+        if VEHICLESHOP and VEHICLESHOP.beri and VEHICLESHOP.beri(model, "admin", plat) then pesan = "Kendaraan masuk garasi" else pesan = "Gagal (lihat notifikasi)" end
       end)
     end },
   { "Menu kendaraan", KENDARAAN },
@@ -365,7 +386,7 @@ local function menuPemain(id)
         return menuBeriItem(function(kode, n) keTarget(id, "giveitem " .. kode .. " " .. n) end)
       end },
     { "Beri kendaraan", buat = function()
-        return menuBeriKendaraan(function(model) keTarget(id, "givevehicle " .. model) end)
+        return menuBeriKendaraan(function(model, plat) keTarget(id, "givevehicle " .. model .. (plat and (" " .. plat) or "")) end)
       end },
     { "Tambah uang", daftar(UANG, function(n) keTarget(id, "addmoney " .. n) end) },
     { "Set uang", daftar({ 0, 1000, 10000, 100000, 1000000 }, function(n) keTarget(id, "setmoney " .. n) end) },
