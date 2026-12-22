@@ -638,6 +638,16 @@ static int id_muat(const char *nama)
     return h;
 }
 
+/* native.keluar(): tutup game. true kalau perintahnya diterima sistem. */
+static int l_keluar(lua_State *l)
+{
+    int (*load_exec)(const char *, char *const *) = NULL;
+    int h = id_muat("libSceSystemService.sprx");
+    if (h >= 0) shv_kdlsym(h, "sceSystemServiceLoadExec", (void **)&load_exec);
+    lua_pushboolean(l, load_exec && load_exec("exit", NULL) == 0);
+    return 1;
+}
+
 static void id_log(const char *apa, int rc, int ada)
 {
     char line[120];
@@ -773,7 +783,7 @@ int shv_lua_init(void)
         { "writefile", l_writefile }, { "readfile", l_readfile }, { "crashlog", l_crashlog }, { "meminfo", l_meminfo },
         { "idmesin", l_idmesin }, { "udp_open", l_udp_open }, { "udp_send", l_udp_send }, { "udp_recv", l_udp_recv }, { "udp_close", l_udp_close },
         { "dlc_tambah", l_dlc_tambah }, { "dlc_proses", l_dlc_proses }, { "dlc_simpan", l_dlc_simpan }, { "dlc_mulai", l_dlc_mulai }, { "dlc_tulis", l_dlc_tulis }, { "dlc_tutup", l_dlc_tutup }, { "dlc_ada", l_dlc_ada },
-        { "ptt", l_ptt }, { "micaktif", l_micaktif }, { "micradio", l_micradio }, { "modules", l_modules },
+        { "ptt", l_ptt }, { "micaktif", l_micaktif }, { "micradio", l_micradio }, { "modules", l_modules }, { "keluar", l_keluar },
         { NULL, NULL }
     };
     char *list = NULL; size_t len = 0;
