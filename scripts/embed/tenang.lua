@@ -40,6 +40,14 @@ local function matikanParasut(pid)
   N.REMOVE_ALL_PICKUPS_OF_TYPE(native.joaat("PICKUP_PARACHUTE"))
 end
 
+-- jerigen bawaan GTA: pickup-nya dihapus dan tidak bisa dibawa (bensin plugin tidak memakai jerigen)
+local function matikanJerigen()
+  local ped = N.PLAYER_PED_ID()
+  local jerigen = native.joaat("WEAPON_PETROLCAN")
+  N.REMOVE_ALL_PICKUPS_OF_TYPE(native.joaat("PICKUP_WEAPON_PETROLCAN"))
+  if ya(N.HAS_PED_GOT_WEAPON(ped, jerigen, false)) then N.REMOVE_WEAPON_FROM_PED(ped, jerigen) end
+end
+
 CreateThread(function()
   local dulu = false
   local lambat = 0
@@ -50,6 +58,7 @@ CreateThread(function()
       matikanBintang(pid)                                   -- tiap frame: bintang tidak sempat muncul saat menembak
       matikanRadio()
       matikanParasut(pid)
+      matikanJerigen()
       local now = GetGameTimer()
       if now - lambat >= 1000 then
         lambat = now
