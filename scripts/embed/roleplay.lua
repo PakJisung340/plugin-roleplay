@@ -31,6 +31,19 @@ local SIZE_IN = string.packsize(FMT_IN)
 local N = Native
 local idbuf = native.alloc(4)
 
+-- catat SEMUA kendaraan buatan plugin (semua script memanggil N.CREATE_VEHICLE), supaya sapuan helikopter
+-- di bawah hanya menghapus helikopter bawaan game.
+do                                            -- blok sendiri: script ini sudah mentok batas 200 variabel lokal
+  local buatan = {}                           -- handle -> model
+  local buatKendaraan = N.CREATE_VEHICLE
+  N.CREATE_VEHICLE = function(model, ...)
+    local v = buatKendaraan(model, ...)
+    if v and v ~= 0 then buatan[v] = N.GET_ENTITY_MODEL(v) end
+    return v
+  end
+  KENDARAAN_PLUGIN = buatan
+end
+
 -- Banyak pemain: tiap pemain lain punya satu tabel di sini, kuncinya ID pemain (16 hex dari relay).
 -- Isi: id, remote (posisi terakhir), ped, veh, pedModel, vehModel (entity di game ini), skinRaw, skinTerapan, gerakRaw,
 --      lastRecv, lastTask, lastSeatTask, frozen (dia pause), jarak (ke aku), pergi (waktu hilang dari jangkauan)
@@ -187,7 +200,7 @@ function ROLEPLAY.aturNpcBesar(mati)
     savage valkyrie supervolito supervolito2 volatus jet cargoplane luxor luxor2 shamal vestra miljet nimbus velum
     velum2 mammatus duster dodo cuban800 stunt titan lazer besra blimp blimp2
     phantom packer hauler mixer mixer2 rubble tiptruck tiptruck2 dump flatbed mule mule2 mule3 benson pounder biff
-    trash trash2 firetruk stockade barracks barracks2 barracks3 towtruck towtruck2 boxville boxville2 boxville3 boxville4
+    taxi trash trash2 firetruk stockade barracks barracks2 barracks3 towtruck towtruck2 boxville boxville2 boxville3 boxville4
   ]]):gmatch("%S+") do
     N.SET_VEHICLE_MODEL_IS_SUPPRESSED(native.joaat(nama), mati)
   end
@@ -201,7 +214,7 @@ end
 ROLEPLAY.EKSPEDISI = [[
   pony pony2 rumpo rumpo2 burrito burrito2 burrito3 burrito4 speedo speedo2 youga youga2 boxville boxville2 boxville3
   boxville4 mule mule2 mule3 benson pounder phantom packer hauler trailers trailers2 trailers3 trailerlogs tanker
-  docktrailer trflat
+  docktrailer trflat taxi
 ]]
 function ROLEPLAY.sapuEkspedisi(x, y, z)
   ROLEPLAY.bufHapus = ROLEPLAY.bufHapus or native.alloc(4)
@@ -229,6 +242,78 @@ function ROLEPLAY.sapuEkspedisi(x, y, z)
   end
 end
 
+-- Sapuan satu per satu untuk NPC yang lolos dari CLEAR_AREA: pejalan kaki, dan kendaraan yang disetir NPC (termasuk
+-- taksi). Ped / kendaraan buatan script (pemain lain, petugas toko, medis, job) = "mission entity" dan tidak disentuh.
+function ROLEPLAY.sapuNpc()
+  local MAKS = 64
+  local function benar(v) return v == true or (type(v) == "number" and v ~= 0) end
+  local function npc(p)
+    return p and p ~= 0 and benar(N.DOES_ENTITY_EXIST(p))
+       and not benar(N.IS_PED_A_PLAYER(p)) and not benar(N.IS_ENTITY_A_MISSION_ENTITY(p))
+  end
+  local function hapus(fn, e)
+    N.SET_ENTITY_AS_MISSION_ENTITY(e, true, true)
+    native.poke(ROLEPLAY.bufHapus, "i32", e)
+    fn(ROLEPLAY.bufHapus)
+  end
+  -- format daftar native: [0] = kapasitas, lalu satu handle tiap 8 byte mulai offset 8
+  local function daftar(fn, ...)
+    for i = 0, MAKS * 2 + 1 do native.poke(ROLEPLAY.bufDaftar, "i32", 0, i * 4) end
+    native.poke(ROLEPLAY.bufDaftar, "i32", MAKS)
+    local n = math.min(math.tointeger(fn(...)) or 0, MAKS)
+    local t = {}
+    for i = 1, n do t[#t + 1] = native.peek(ROLEPLAY.bufDaftar, "i32", i * 8) end
+    return t
+  end
+  ROLEPLAY.bufHapus = ROLEPLAY.bufHapus or native.alloc(4)
+  ROLEPLAY.bufDaftar = ROLEPLAY.bufDaftar or native.alloc((MAKS * 2 + 2) * 4)
+  local me = N.PLAYER_PED_ID()
+  local punyaku = N.GET_VEHICLE_PED_IS_IN(me, true)
+  for _, v in ipairs(daftar(N.GET_PED_NEARBY_VEHICLES, me, ROLEPLAY.bufDaftar)) do
+    if v and v ~= 0 and v ~= punyaku and benar(N.DOES_ENTITY_EXIST(v)) and not benar(N.IS_ENTITY_A_MISSION_ENTITY(v))
+       and not (DUNIA and DUNIA.tercatat and DUNIA.tercatat(v)) then
+      local sopir = N.GET_PED_IN_VEHICLE_SEAT(v, -1)
+      if npc(sopir) then
+        hapus(N.DELETE_PED, sopir)
+        hapus(N.DELETE_VEHICLE, v)
+      end
+    end
+  end
+  for _, p in ipairs(daftar(N.GET_PED_NEARBY_PEDS, me, ROLEPLAY.bufDaftar, -1)) do
+    if p ~= me and npc(p) then hapus(N.DELETE_PED, p) end
+  end
+end
+
+-- helikopter bawaan game (mis. heli terjun payung di pelabuhan). Heli itu "mission entity", jadi tidak kena sapuan lain.
+-- Yang tidak disentuh: buatan plugin (job, garasi, admin, pemain lain), mobil pribadi tercatat, dan yang berisi pemain.
+function ROLEPLAY.sapuHeli()
+  local function benar(v) return v == true or (type(v) == "number" and v ~= 0) end
+  ROLEPLAY.bufHapus = ROLEPLAY.bufHapus or native.alloc(4)
+  local function hapus(fn, e)
+    N.SET_ENTITY_AS_MISSION_ENTITY(e, true, true)
+    native.poke(ROLEPLAY.bufHapus, "i32", e)
+    fn(ROLEPLAY.bufHapus)
+  end
+  local me = N.PLAYER_PED_ID()
+  local punyaku = N.GET_VEHICLE_PED_IS_IN(me, true)
+  local x, y, z = N.GET_ENTITY_COORDS(me, true)
+  for nama in ([[frogger frogger2 maverick buzzard buzzard2 swift swift2 supervolito supervolito2 volatus polmav]]):gmatch("%S+") do
+    local model = native.joaat(nama)
+    for _, flag in ipairs({ 127, 16384 }) do          -- 16384: pencarian yang ikut menemukan helikopter
+      local v = N.GET_CLOSEST_VEHICLE(x, y, z, 300.0, model, flag)
+      if v and v ~= 0 and v ~= punyaku and benar(N.DOES_ENTITY_EXIST(v))
+         and KENDARAAN_PLUGIN[v] ~= N.GET_ENTITY_MODEL(v) and not (DUNIA and DUNIA.tercatat and DUNIA.tercatat(v)) then
+        local pilot = N.GET_PED_IN_VEHICLE_SEAT(v, -1)
+        local adaPilot = pilot and pilot ~= 0
+        if not (adaPilot and benar(N.IS_PED_A_PLAYER(pilot))) then
+          if adaPilot then hapus(N.DELETE_PED, pilot) end
+          hapus(N.DELETE_VEHICLE, v)
+        end
+      end
+    end
+  end
+end
+
 ROLEPLAY.tTahan = -100000
 local function emptyFrame()
   N.SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(0.0)
@@ -240,6 +325,13 @@ local function emptyFrame()
   -- ter-stream saat kamu berpindah) harus dihapus. Sapu sekitar pemain tiap 2 detik.
   local t = GetGameTimer()
   if t - ROLEPLAY.tTahan >= 10000 then ROLEPLAY.tTahan = t; ROLEPLAY.aturNpcBesar(true) end   -- diulang: game bisa menyetel ulang
+  if t - (ROLEPLAY.tNpc or -100000) >= 500 then
+    ROLEPLAY.tNpc = t
+    local ok, e = pcall(ROLEPLAY.sapuNpc)
+    if not ok and type(log) == "function" then pcall(log, "roleplay: sapuNpc error: " .. tostring(e)) end
+    local okH, eH = pcall(ROLEPLAY.sapuHeli)
+    if not okH and type(log) == "function" then pcall(log, "roleplay: sapuHeli error: " .. tostring(eH)) end
+  end
   if t - lastBersih >= 2000 then
     lastBersih = t
     local x, y, z = N.GET_ENTITY_COORDS(N.PLAYER_PED_ID(), true)
@@ -1150,7 +1242,8 @@ end
 -- Toko pakaian, pangkas rambut, tato, senjata, dan bengkel TIDAK ikut dimatikan.
 -- shop_controller: skrip story mode yang menghapus kendaraan DLC online (mis. BF400) begitu dinaiki, jadi ikut dimatikan.
 -- terjun bebas bawaan (helikopter di pelabuhan): peluncurnya (launcher_basejumpheli) dan aktivitasnya (bj) ikut dimatikan
-local SCRIPT_ATM_TOKO = { "atm_trigger", "shop_controller", "launcher_basejumpheli", "bj" }
+local SCRIPT_ATM_TOKO = { "atm_trigger", "shop_controller", "launcher_basejumpheli", "launcher_basejumppack", "bj",
+  "taxilauncher", "taxiservice", "taxicontroller" }   -- layanan taksi bawaan
 local SCRIPT_DIAGNOSA = { "atm_trigger", "shop_controller", "clothes_shop_sp", "clothes_shop_mp", "gunclub_shop", "carmod_shop" }
 local MODEL_ATM = { "prop_atm_01", "prop_atm_02", "prop_atm_03", "prop_fleeca_atm" }
 local KONTROL_ATM_TOKO = { 38, 51, 52, 175, 190 }   -- 175/190 = D-pad kanan (prompt beli toko bawaan). job.lua membaca IS_DISABLED_CONTROL_*, jadi Warung Umum tetap jalan
