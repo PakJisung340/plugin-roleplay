@@ -234,6 +234,13 @@ static int l_dlc_mulai(lua_State *l)
     lua_pushboolean(l, nama_dlc_sah(nama) && plat_dlc_mulai(nama, dlc_mode_orbx(l, 2)) == 0);
     return 1;
 }
+/* native.dlc_hapus(nama [, "orbx"]) -> bool */
+static int l_dlc_hapus(lua_State *l)
+{
+    const char *nama = luaL_checkstring(l, 1);
+    lua_pushboolean(l, nama_dlc_sah(nama) && plat_dlc_hapus(nama, dlc_mode_orbx(l, 2)) == 0);
+    return 1;
+}
 /* native.dlc_tulis(nama, offset, data [, "orbx"]) -> bool : tulis satu potongan langsung ke dlc.tmp (tanpa menumpuk di RAM Lua) */
 static int l_dlc_tulis(lua_State *l)
 {
@@ -782,7 +789,7 @@ int shv_lua_init(void)
         { "peek", l_peek }, { "poke", l_poke }, { "joaat", l_joaat }, { "notify", l_notify },
         { "writefile", l_writefile }, { "readfile", l_readfile }, { "crashlog", l_crashlog }, { "meminfo", l_meminfo },
         { "idmesin", l_idmesin }, { "udp_open", l_udp_open }, { "udp_send", l_udp_send }, { "udp_recv", l_udp_recv }, { "udp_close", l_udp_close },
-        { "dlc_tambah", l_dlc_tambah }, { "dlc_proses", l_dlc_proses }, { "dlc_simpan", l_dlc_simpan }, { "dlc_mulai", l_dlc_mulai }, { "dlc_tulis", l_dlc_tulis }, { "dlc_tutup", l_dlc_tutup }, { "dlc_ada", l_dlc_ada },
+        { "dlc_tambah", l_dlc_tambah }, { "dlc_proses", l_dlc_proses }, { "dlc_simpan", l_dlc_simpan }, { "dlc_mulai", l_dlc_mulai }, { "dlc_tulis", l_dlc_tulis }, { "dlc_tutup", l_dlc_tutup }, { "dlc_ada", l_dlc_ada }, { "dlc_hapus", l_dlc_hapus },
         { "ptt", l_ptt }, { "micaktif", l_micaktif }, { "micradio", l_micradio }, { "modules", l_modules }, { "keluar", l_keluar },
         { NULL, NULL }
     };
