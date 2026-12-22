@@ -33,6 +33,7 @@ unduh_dlc.lua
 sinkron_dunia.lua
 jisung_admin.lua
 carry.lua
+seret.lua
 senjata.lua
 taser.lua
 toko_senjata.lua
