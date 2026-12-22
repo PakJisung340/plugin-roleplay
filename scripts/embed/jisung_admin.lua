@@ -10,7 +10,6 @@ local JAM = { 6, 9, 12, 15, 18, 21, 0 }
 local SENJATA = { "appistol", "assaultrifle", "bullpupshotgun", "carbinerifle", "combatpistol", "compactrifle",
   "revolver", "heavysniper", "heavysniper_mk2", "hominglauncher", "machinepistol", "microsmg", "minismg",
   "molotov", "pistol", "pistol50", "pumpshotgun", "smg", "sniperrifle", "specialcarbine", "stungun" }
-local MOBIL = { "adder", "zentorno", "t20", "sultan", "bati", "sanchez", "police", "buzzard" }
 local SKIN = { "mp_m_freemode_01", "mp_f_freemode_01", "a_m_y_hipster_01", "s_m_y_cop_01", "u_m_y_zombie_01", "a_c_husky" }
 local UANG = { 500, 1000, 5000, 10000, 50000, 100000, 1000000 }
 local OBJEK = { "prop_barrier_work05", "prop_roadcone02a", "prop_mp_ramp_02", "prop_bench_01a", "prop_beach_fire" }
@@ -143,16 +142,51 @@ local function menuAturJob(kirim)
   return m
 end
 
+-- kendaraan DLC dari server (resources/*/resource.cfg): isinya diisi ulang di tempat tiap daftar dari server berubah.
+-- Mobil yang dimunculkan didaftarkan ke mobil_dunia.lua sebagai kendaraan dinas, jadi terlihat semua pemain (juga saat parkir).
+local mobilAdmin                              -- satu mobil admin saja: relay membatasi kendaraan dinas per pemain
+local bufHapusMobil
+
+local function hapusMobilAdmin()
+  local v = mobilAdmin
+  mobilAdmin = nil
+  if not (v and N.DOES_ENTITY_EXIST(v)) then return end
+  local sopir = N.GET_PED_IN_VEHICLE_SEAT(v, -1)
+  if sopir and sopir ~= 0 and sopir ~= me() then return end       -- sedang dibawa pemain lain: biarkan
+  if DUNIA and DUNIA.lepasEntitas then DUNIA.lepasEntitas(v) end   -- hilang juga di layar pemain lain
+  bufHapusMobil = bufHapusMobil or native.alloc(4)
+  N.SET_ENTITY_AS_MISSION_ENTITY(v, true, true)
+  native.poke(bufHapusMobil, "i32", v)
+  N.DELETE_VEHICLE(bufHapusMobil)
+end
+
+local function munculkanMobil(d)
+  hapusMobilAdmin()
+  local ok, hasil = RESOURCE.munculkan(d)
+  if not ok then pesan = hasil; return end
+  mobilAdmin, mobilKu = hasil, hasil
+  if DUNIA and DUNIA.daftarDinas then
+    DUNIA.daftarDinas(hasil, { ganti = function(baru) mobilAdmin, mobilKu = baru, baru end })
+  end
+  pesan = d.label .. " siap"
+end
+
+local MENU_SERVER = {}
+local versiMenuServer = -1
+local function isiMenuServer()
+  for i = #MENU_SERVER, 1, -1 do MENU_SERVER[i] = nil end
+  for _, d in ipairs(RESOURCE and RESOURCE.kendaraan or {}) do
+    MENU_SERVER[#MENU_SERVER + 1] = aksi(d.label, function() munculkanMobil(d) end)
+  end
+  if #MENU_SERVER == 0 then
+    MENU_SERVER[1] = aksi("(belum ada kendaraan DLC)", function() pesan = "Daftar belum diunduh atau kosong" end)
+  end
+  versiMenuServer = RESOURCE and RESOURCE.versi or -1
+end
+isiMenuServer()
+
 local KENDARAAN = {
-  { "Munculkan mobil", daftar(MOBIL, function(nama)
-      local model = muat(nama)
-      if not model then pesan = "Model gagal dimuat"; return end
-      local x, y, z = N.GET_ENTITY_COORDS(me(), true)
-      mobilKu = N.CREATE_VEHICLE(model, x, y, z, N.GET_ENTITY_HEADING(me()), false, false, false)
-      N.SET_ENTITY_AS_MISSION_ENTITY(mobilKu, true, true)   -- supaya tidak ikut disapu pembersih traffic
-      N.SET_PED_INTO_VEHICLE(me(), mobilKu, -1)
-      N.SET_MODEL_AS_NO_LONGER_NEEDED(model)
-    end) },
+  { "Munculkan mobil", MENU_SERVER },
   aksi("Perbaiki", function() local v = mobil(); if v then N.SET_VEHICLE_FIXED(v); N.SET_VEHICLE_ENGINE_ON(v, true, true, false) end end),
   aksi("Bersihkan", function() local v = mobil(); if v then N.SET_VEHICLE_DIRT_LEVEL(v, 0.0) end end),
   aksi("Max performa", function()
@@ -459,6 +493,7 @@ end
 CreateThread(function()
   local dulu = false
   while true do
+    if RESOURCE and RESOURCE.versi ~= versiMenuServer then isiMenuServer() end
     local boleh = ROLEPLAY.aktif() and ROLEPLAY.admin
     if boleh then
       jalankanMenu()
