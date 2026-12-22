@@ -31,6 +31,15 @@ local function matikanRadio()
   end
 end
 
+-- parasut bawaan GTA: dicabut terus, dan tidak diberikan otomatis saat naik pesawat / helikopter
+local function matikanParasut(pid)
+  local ped = N.PLAYER_PED_ID()
+  N.SET_AUTO_GIVE_PARACHUTE_WHEN_ENTER_PLANE(pid, false)
+  local parasut = native.joaat("GADGET_PARACHUTE")
+  if ya(N.HAS_PED_GOT_WEAPON(ped, parasut, false)) then N.REMOVE_WEAPON_FROM_PED(ped, parasut) end
+  N.REMOVE_ALL_PICKUPS_OF_TYPE(native.joaat("PICKUP_PARACHUTE"))
+end
+
 CreateThread(function()
   local dulu = false
   local lambat = 0
@@ -40,6 +49,7 @@ CreateThread(function()
       local pid = N.PLAYER_ID()
       matikanBintang(pid)                                   -- tiap frame: bintang tidak sempat muncul saat menembak
       matikanRadio()
+      matikanParasut(pid)
       local now = GetGameTimer()
       if now - lambat >= 1000 then
         lambat = now
@@ -54,6 +64,7 @@ CreateThread(function()
       N.SET_DISPATCH_COPS_FOR_PLAYER(pid, true)
       for i = 1, 15 do N.ENABLE_DISPATCH_SERVICE(i, true) end
       N.SET_FRONTEND_RADIO_ACTIVE(true)
+      N.SET_AUTO_GIVE_PARACHUTE_WHEN_ENTER_PLANE(pid, true)
     end
     Wait(0)
   end
