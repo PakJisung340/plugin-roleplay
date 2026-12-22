@@ -601,6 +601,7 @@ local function cariKendaraan(x, y, z, model)
   end
   coba(N.GET_VEHICLE_PED_IS_IN(N.PLAYER_PED_ID(), true))              -- mobilku (sedang / terakhir kunaiki)
   for _, Q in pairs(ROLEPLAY.semua()) do coba(Q.veh) end              -- mobil yang disetir pemain lain
+  for _, k in ipairs(ROLEPLAY.parkir or {}) do coba(k.veh) end           -- kendaraan yang ditinggal pengemudinya
   if DUNIA and DUNIA.cari then coba(DUNIA.cari(x, y, z, model)) end   -- mobil parkir
   return hasil
 end
