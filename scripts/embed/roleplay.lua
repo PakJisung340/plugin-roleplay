@@ -498,7 +498,7 @@ end
 -- BENAR-BENAR berkelahi dengan lawan itu lewat sistem melee game (TASK_PUT_PED_DIRECTLY_INTO_MELEE), bukan memutar animasi.
 -- Damage pukulan tetap hanya lewat paket "d" (pvp.lua); pukulan ped tiruan sendiri dinolkan (SET_AI_MELEE_WEAPON_DAMAGE_MODIFIER),
 -- jadi tidak ada damage ganda dan pukulan antar ped tiruan tidak terhitung sebagai damage dariku.
-local TB = { TEMBAK_JEDA_MS = 90, PUKUL_JEDA_MS = 150, TEMBAK_BASI_MS = 400, lastTembak = 0, lastPukul = 0,
+local TB = { TEMBAK_JEDA_MS = 40, BIDIK_JEDA_MS = 100, BIDIK_HILANG_MS = 450, PUKUL_JEDA_MS = 150, TEMBAK_BASI_MS = 400, lastTembak = 0, lastPukul = 0,
   PUKUL_NYATA = true,         -- true = berkelahi sungguhan (melee game); false = kembali ke animasi pukulan lama (ANIM_PUKUL)
   PUKUL_JENDELA_MS = 1100,    -- ped tiruan terus berkelahi selama masih ada ayunan baru dalam waktu ini, lalu berhenti
   PUKUL_JANGKAU = 2.6,        -- meter: lawan di depan penyerang sedekat ini dianggap sedang dipukul
@@ -528,12 +528,33 @@ function TB.lawanKu(me)
   return hasil
 end
 
+-- titik yang dibidik: 100 m di garis kamera
+function TB.titikBidik()
+  local cx, cy, cz = N.GET_GAMEPLAY_CAM_COORD()
+  local rx, _, rz = N.GET_GAMEPLAY_CAM_ROT(2)
+  local a, b = math.rad(rx), math.rad(rz)
+  local c = math.abs(math.cos(a))
+  return cx + (-math.sin(b) * c) * 100.0, cy + (math.cos(b) * c) * 100.0, cz + math.sin(a) * 100.0
+end
+
 function TB.kirim(now)
   if not idPemain then return end
   local me = N.PLAYER_PED_ID()
   local pukul = false
   if now - TB.lastTembak < TB.TEMBAK_JEDA_MS then return end
   if not TB.benar(N.IS_PED_SHOOTING(me)) then
+    -- sedang membidik (belum menembak): kirim arah bidik (" a") supaya ped tiruanku sudah mengangkat senjata duluan
+    if TB.benar(N.IS_PLAYER_FREE_AIMING(N.PLAYER_ID())) then
+      local w = N.GET_SELECTED_PED_WEAPON(me)
+      if (w & 0xFFFFFFFF) ~= TB.TANPA_SENJATA then
+        if now - (TB.lastBidik or 0) >= TB.BIDIK_JEDA_MS then
+          TB.lastBidik = now
+          local tx, ty, tz = TB.titikBidik()
+          native.udp_send(string.format("%sh%s %d %.1f %.1f %.1f a", MAGIC, idPemain, w, tx, ty, tz))
+        end
+        return
+      end
+    end
     -- memukul / senjata jarak dekat: satu paket per ayunan (ditandai " m"), dikirim segera beserta ID lawan ("-" = tidak ada)
     if now - TB.lastPukul < TB.PUKUL_JEDA_MS or not TB.benar(N.IS_PED_PERFORMING_MELEE_ACTION(me)) then return end
     TB.lastPukul = now
@@ -545,11 +566,7 @@ function TB.kirim(now)
   end
   TB.lastTembak = now
   local w = N.GET_SELECTED_PED_WEAPON(me)
-  local cx, cy, cz = N.GET_GAMEPLAY_CAM_COORD()
-  local rx, _, rz = N.GET_GAMEPLAY_CAM_ROT(2)
-  local a, b = math.rad(rx), math.rad(rz)
-  local c = math.abs(math.cos(a))
-  local tx, ty, tz = cx + (-math.sin(b) * c) * 100.0, cy + (math.cos(b) * c) * 100.0, cz + math.sin(a) * 100.0
+  local tx, ty, tz = TB.titikBidik()
   native.udp_send(string.format("%sh%s %d %.1f %.1f %.1f", MAGIC, idPemain, w, tx, ty, tz))
 end
 
@@ -629,7 +646,15 @@ local function receive(now, maxPkt)
     if jenis == MAGIC .. "h" then                                   -- pemain lain menembak / memukul: "<id> <senjata> <x> <y> <z>"
       -- tembakan: "<id> <senjata> <x> <y> <z>"; pukulan: "<id> <senjata> <x> <y> <z> m <id lawan|->"
       local id, w, tx, ty, tz, pk, lw = d:sub(8):match("^(%x+) (%-?%d+) (%-?[%d%.]+) (%-?[%d%.]+) (%-?[%d%.]+)( ?m?) ?(%S*)$")
-      if id and tonumber(tx) and tonumber(ty) and tonumber(tz) then
+      local ai, aw, ax, ay, az = d:sub(8):match("^(%x+) (%-?%d+) (%-?[%d%.]+) (%-?[%d%.]+) (%-?[%d%.]+) a$")
+      if ai and tonumber(ax) and tonumber(ay) and tonumber(az) then
+        TB.bidik(ambilPemain(ai), now, math.tointeger(tonumber(aw)), tonumber(ax), tonumber(ay), tonumber(az))
+      elseif id and tonumber(tx) and tonumber(ty) and tonumber(tz) and pk == "" then
+        local P = ambilPemain(id)
+        TB.bidik(P, now, math.tointeger(tonumber(w)), tonumber(tx), tonumber(ty), tonumber(tz))
+        P.peluru = P.peluru or {}                      -- antrean: beberapa peluru dalam satu frame tidak saling menimpa
+        if #P.peluru < 4 then P.peluru[#P.peluru + 1] = { x = tonumber(tx), y = tonumber(ty), z = tonumber(tz), at = now } end
+      elseif id and tonumber(tx) and tonumber(ty) and tonumber(tz) then
         ambilPemain(id).tembak = { w = math.tointeger(tonumber(w)), x = tonumber(tx), y = tonumber(ty), z = tonumber(tz), at = now,
                                    pukul = pk ~= "", lawan = (lw ~= "" and lw ~= "-") and lw or nil }
       end
@@ -924,6 +949,9 @@ local function updateSatu(now, P, dekat)
   elseif mf and (mf.loncat == 1 or mf.panjat == 1 or mf.guling > 0) then
     -- lompat / memanjat / berguling: klipnya dimulai gerak.lua. Jangan ditimpa task jalan, cukup jaga posisi supaya tidak menyimpang
     if err > 2.0 then GH.geserKe(P.ped, tx, ty, tz, 0.2) end
+  elseif not (mf and mf.renang > 0) and TB.tahanBidik(now, P, speed, tx, ty, tz) then
+    P.rasio, P.rasioAt = 0.0, nil
+    if P.rateAktif then P.rateAktif, P.rate = false, nil; N.SET_PED_MOVE_RATE_OVERRIDE(P.ped, 1.0) end
   elseif mf and mf.renang == 2 then
     -- di bawah air: tidak ada task jalan, posisi diikuti halus
     if err > 0.15 then GH.geserKe(P.ped, tx, ty, tz, 0.3) end
@@ -1033,28 +1061,68 @@ function TB.selesai(now, P)
   end
 end
 
--- ped tiruan menembak: pegang senjata yang sama, bidik, lalu keluarkan peluru visual. DAMAGE PELURU INI NOL: damage asli
--- tetap lewat paket "d" (pvp.lua), jadi tidak dobel, dan tembakan antar ped tiruan tidak terhitung sebagai damage dariku.
+function TB.bidik(P, now, w, x, y, z)
+  if P.melee then P.melee.aktif = false end            -- membidik / menembak: berhenti adu pukul
+  P.bidikan = { w = w, x = x, y = y, z = z, sampai = now + TB.BIDIK_HILANG_MS }
+end
+
+function TB.pegang(P, w)
+  if P.senjataTerpasang ~= w or P.senjataPed ~= P.ped then
+    N.GIVE_WEAPON_TO_PED(P.ped, w, 9999, false, true)
+    N.SET_PED_INFINITE_AMMO_CLIP(P.ped, true)
+    P.senjataTerpasang, P.senjataPed = w, P.ped
+  end
+  N.SET_CURRENT_PED_WEAPON(P.ped, w, true)
+end
+
+-- ped tiruan membidik (diam atau sambil bergerak). true = task jalan biasa jangan menimpa bidikan
+function TB.tahanBidik(now, P, speed, tx, ty, tz)
+  local b = P.bidikan
+  if not b or now > b.sampai then
+    if P.modeBidik then P.modeBidik, P.bidikan, P.lastTask = nil, nil, 0; N.CLEAR_PED_TASKS(P.ped) end
+    return false
+  end
+  if P.melee then P.melee.aktif = false end
+  TB.pegang(P, b.w)
+  local r = P.remote
+  local mode = speed > 0.5 and "jalan" or "diam"
+  local geser = P.modeBidik ~= mode or (b.x - P.bx) ^ 2 + (b.y - P.by) ^ 2 + (b.z - P.bz) ^ 2 > 2.25
+  local umur = now - (P.bidikTask or 0)
+  if P.modeBidik ~= mode or (geser and umur >= 100) or umur >= (mode == "jalan" and 300 or 1000) then
+    P.modeBidik, P.bidikTask, P.bx, P.by, P.bz = mode, now, b.x, b.y, b.z
+    if mode == "jalan" then
+      N.TASK_GO_TO_COORD_WHILE_AIMING_AT_COORD(P.ped, r.x + r.vx * 0.6, r.y + r.vy * 0.6, r.z, b.x, b.y, b.z,
+        GH.rasioDari(speed), false, 0.5, 4.0, false, 0, false, 0xC6EE6B4C)
+    else
+      N.TASK_AIM_GUN_AT_COORD(P.ped, b.x, b.y, b.z, 1500, false, false)
+    end
+  end
+  local x, y, z = N.GET_ENTITY_COORDS(P.ped, true)
+  if dist(x, y, z, tx, ty, tz) > 1.2 then GH.geserKe(P.ped, tx, ty, tz, 0.15) end
+  return true
+end
+
+-- ped tiruan menembak: keluarkan peluru visual. DAMAGE PELURU INI NOL: damage asli tetap lewat paket "d" (pvp.lua),
+-- jadi tidak dobel, dan tembakan antar ped tiruan tidak terhitung sebagai damage dariku.
 function TB.terapkan(now, P)
-  local t = P.tembak
+  local antre = P.peluru
+  if antre then
+    P.peluru = nil
+    if exists(P.ped) and P.bidikan then
+      TB.pegang(P, P.bidikan.w)
+      for _, t in ipairs(antre) do
+        if now - t.at <= TB.TEMBAK_BASI_MS then
+          local sx, sy, sz = N.GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(P.ped, 0.25, 0.7, 0.55)
+          N.SHOOT_SINGLE_BULLET_BETWEEN_COORDS(sx, sy, sz, t.x, t.y, t.z, 0, true, P.bidikan.w, P.ped, true, false, 1000.0)
+        end
+      end
+    end
+  end
+  local t = P.tembak                                   -- pukulan
   if not t then return end
   P.tembak = nil
   if now - t.at > TB.TEMBAK_BASI_MS or not exists(P.ped) then return end
-  if t.pukul then
-    if not TB.benar(N.IS_PED_IN_ANY_VEHICLE(P.ped, false)) then TB.pukul(now, P, t) end
-    return
-  end
-  if P.melee then P.melee.aktif = false end            -- menembak: task melee diganti task bidik di bawah
-  if P.senjataTerpasang ~= t.w then
-    N.GIVE_WEAPON_TO_PED(P.ped, t.w, 9999, false, true)
-    P.senjataTerpasang = t.w
-  end
-  N.SET_CURRENT_PED_WEAPON(P.ped, t.w, true)
-  N.SET_PED_INFINITE_AMMO_CLIP(P.ped, true)
-  local naik = TB.benar(N.IS_PED_IN_ANY_VEHICLE(P.ped, false))
-  if not naik then N.TASK_AIM_GUN_AT_COORD(P.ped, t.x, t.y, t.z, 400, false, false) end
-  local sx, sy, sz = N.GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(P.ped, 0.25, 0.7, 0.55)
-  N.SHOOT_SINGLE_BULLET_BETWEEN_COORDS(sx, sy, sz, t.x, t.y, t.z, 0, true, t.w, P.ped, true, false, 1000.0)
+  if not TB.benar(N.IS_PED_IN_ANY_VEHICLE(P.ped, false)) then TB.pukul(now, P, t) end
 end
 
 -- semua pemain lain: pilih yang terdekat, batasi jumlah ped yang dibuat, lalu perbarui satu per satu
