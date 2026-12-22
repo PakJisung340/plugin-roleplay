@@ -111,6 +111,7 @@ local function minta()
   if d > JARAK_MAKS then lapor("dekati pemain itu dulu"); return end
   if not dikaki(ped) then lapor("tidak bisa menggendong sekarang"); return end
   if diborgol() then lapor("kamu sedang diborgol"); return end
+  if SERET and SERET.sedang() then lapor("sedang memegang tahanan"); return end
   peran, mintaAt = "minta", GetGameTimer()
   kabari("gendong 1")
 end
