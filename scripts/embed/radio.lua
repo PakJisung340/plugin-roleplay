@@ -141,8 +141,8 @@ function RADIO.tutup()
 end
 
 ---------------------------------------------------------------- animasi bicara di radio (D-pad kiri), terlihat pemain lain
-local BICARA_DICT, BICARA_ANIM = "random@arrests", "generic_radio_enter"   -- tangan ke radio di bahu
-local bicara, cekBicara = false, 0
+local BICARA_DICT, BICARA_ANIM = "random@arrests", "generic_radio_chatter"   -- gaya dispatch polisi: bicara ke radio di bahu
+local bicara, cekBicara, kerjaLama = false, 0, nil
 
 -- menu lain memakai D-pad kiri untuk navigasi: selama terbuka, tombol radio dimatikan
 local MENU = { "INVENTORY", "PHONE", "BANK", "JOB", "OBROLAN", "LUCKY_MENU", "JISUNG_ADMIN", "VEHICLESHOP", "GARASI",
@@ -167,17 +167,16 @@ local function urusBicara()
     and not (KEMATIAN and KEMATIAN.sekarat) and not (JOB and JOB.diborgol and JOB.diborgol())
     and not ya(N.IS_PED_RAGDOLL(ped))
   if mau and not bicara then
-    local lain = KERJA_SINKRON and KERJA_SINKRON.sedang()      -- animasi kerja yang sedang jalan tidak diganggu
-    if lain and not lain:find("cellphone_text_in", 1, true) then return end
     N.REQUEST_ANIM_DICT(BICARA_DICT)
     if not ya(N.HAS_ANIM_DICT_LOADED(BICARA_DICT)) then return end     -- dicoba lagi frame berikutnya
     bicara, cekBicara = true, GetGameTimer()
-    N.TASK_PLAY_ANIM(ped, BICARA_DICT, BICARA_ANIM, 8.0, -8.0, -1, 50, 0.0, false, false, false)
-    if KERJA_SINKRON then KERJA_SINKRON.mulai({ BICARA_DICT, BICARA_ANIM, 50 }) end
+    kerjaLama = KERJA_SINKRON and KERJA_SINKRON.sedang()      -- dikembalikan setelah selesai bicara
+    N.TASK_PLAY_ANIM(ped, BICARA_DICT, BICARA_ANIM, 8.0, -8.0, -1, 49, 0.0, false, false, false)
+    if KERJA_SINKRON then KERJA_SINKRON.mulai({ BICARA_DICT, BICARA_ANIM, 49 }) end
   elseif mau and GetGameTimer() - cekBicara >= 500 then      -- terhapus tugas lain (lari, ganti senjata): putar lagi
     cekBicara = GetGameTimer()
     if not ya(N.IS_ENTITY_PLAYING_ANIM(ped, BICARA_DICT, BICARA_ANIM, 3)) then
-      N.TASK_PLAY_ANIM(ped, BICARA_DICT, BICARA_ANIM, 8.0, -8.0, -1, 50, 0.0, false, false, false)
+      N.TASK_PLAY_ANIM(ped, BICARA_DICT, BICARA_ANIM, 8.0, -8.0, -1, 49, 0.0, false, false, false)
     end
   elseif not mau and bicara then
     bicara = false
@@ -186,7 +185,7 @@ local function urusBicara()
       anim(ped, dictKu, "cellphone_text_in")
       if KERJA_SINKRON then KERJA_SINKRON.mulai({ dictKu, "cellphone_text_in", 50 }) end
     elseif KERJA_SINKRON then
-      KERJA_SINKRON.selesai()
+      KERJA_SINKRON.pulihkan(kerjaLama)
     end
   end
 end
