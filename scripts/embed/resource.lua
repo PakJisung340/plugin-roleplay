@@ -40,6 +40,7 @@ local function bacaBaris(baris, resource)
   local d = { id = k.id, model = k.model, resource = resource,
               label = (k.label or k.id):gsub("_", " "), mod = {} }
   d.warna = daftarAngka(k.warna)
+  d.acak = k.warna == "acak"                    -- warna=acak: warna baru tiap dimunculkan
   d.mutiara = daftarAngka(k.mutiara)
   d.neon = daftarAngka(k.neon)
   d.extra = k.extra and daftarAngka(k.extra) or nil
@@ -90,6 +91,11 @@ local function terapkan(v, d)
   if d.roda then N.SET_VEHICLE_WHEEL_TYPE(v, d.roda) end     -- sebelum mod velg
   if d.warna[1] then N.SET_VEHICLE_COLOURS(v, d.warna[1], d.warna[2] or d.warna[1]) end
   if d.mutiara[1] then N.SET_VEHICLE_EXTRA_COLOURS(v, d.mutiara[1], d.mutiara[2] or 0) end
+  if d.acak then
+    local w = math.random(0, 160)
+    N.SET_VEHICLE_COLOURS(v, w, w)
+    N.SET_VEHICLE_EXTRA_COLOURS(v, w, d.mutiara[2] or 0)    -- mutiara ikut warna baru, warna velg tetap
+  end
   for tipe, idx in pairs(d.mod) do
     local n = N.GET_NUM_VEHICLE_MODS(v, tipe) or 0
     if idx >= -1 and idx < n then N.SET_VEHICLE_MOD(v, tipe, idx, false) end
