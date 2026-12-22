@@ -660,17 +660,32 @@ function VEHICLESHOP.catatPlat(v, plat) platSesi[v] = plat end
 -- dipakai jisung_admin.lua (menu admin: Beri kendaraan): katalog dealer dan pemberian kendaraan ke garasi pemain ini.
 function VEHICLESHOP.katalog() return KATEGORI, KENDARAAN end
 -- kendaraan masuk daftar milik (status di garasi, plat baru), sama seperti hasil beli lalu disimpan. true kalau diproses.
-function VEHICLESHOP.beri(model, siapa)
+-- platCustom (opsional): "ABC 123" / "abc123"; kosong = plat acak
+function VEHICLESHOP.beri(id, siapa, platCustom)    -- id = id= di resource.cfg
   if not aktif() then return false end
-  local data
-  for _, v in ipairs(KENDARAAN) do if v.model == model then data = v break end end
+  local model, data, warna = id, nil, 0
+  for _, d in ipairs(RESOURCE and RESOURCE.kendaraan or {}) do
+    if d.id == id then
+      model, data = d.model, { name = d.label }
+      if d.acak then local w = math.random(0, 160); warna = w * 1000 + w + 1
+      elseif d.warna[1] then warna = d.warna[1] * 1000 + (d.warna[2] or d.warna[1]) + 1 end
+      break
+    end
+  end
+  local angkaCustom
+  if platCustom then
+    angkaCustom = platKeAngka(platCustom)
+    if not angkaCustom then lapor("plat harus 3 huruf + 3 angka, contoh ABC 123"); return false end
+    if platDipakai(angkaCustom) then lapor("plat " .. VEHICLESHOP.angkaKePlat(angkaCustom) .. " sudah dipakai"); return false end
+  end
   if not data then lapor("kendaraan tidak dikenal: " .. tostring(model)); return false end
   if #milik >= KEND_MAKS then lapor(string.format(L.garasi_penuh, KEND_MAKS)); return false end
   if not ya(N.IS_MODEL_IN_CDIMAGE(native.joaat(model))) then lapor(data.name .. " belum terpasang di game"); return false end
   CreateThread(function()
-    local _, angka = buatPlat()
-    if #milik >= KEND_MAKS then return end
-    milik[#milik + 1] = { model = hash(model), plat = angka, warna = 0, luar = 0 }
+    local angka = angkaCustom
+    if not angka then local _; _, angka = buatPlat() end
+    if #milik >= KEND_MAKS or platDipakai(angka) then return end
+    milik[#milik + 1] = { model = hash(model), plat = angka, warna = warna, luar = 0 }
     simpanMilik()
     lapor((siapa or "admin") .. " memberimu " .. data.name .. "\nambil di Garasi, plat " .. VEHICLESHOP.angkaKePlat(angka))
   end)
@@ -706,7 +721,13 @@ function VEHICLESHOP.beriLangsung(model, pos, siapa)
   lapor((siapa or "admin") .. " memberimu " .. data.name .. "\nplat " .. VEHICLESHOP.angkaKePlat(angka))
   return true
 end
-function VEHICLESHOP.dataModel(model) return OLEH[(math.tointeger(model) or 0) & 0xFFFFFFFF] end
+function VEHICLESHOP.dataModel(model)            -- nama di garasi: katalog dealer, lalu resource.cfg
+  local h = (math.tointeger(model) or 0) & 0xFFFFFFFF
+  if OLEH[h] then return OLEH[h] end
+  for _, d in ipairs(RESOURCE and RESOURCE.kendaraan or {}) do
+    if (native.joaat(d.model) & 0xFFFFFFFF) == h then return { name = d.label } end
+  end
+end
 function VEHICLESHOP.angkaKePlat(n)       -- kebalikan platKeAngka: angka -> "ABC 123"
   local d = n % PEMBAGI
   local h = (n - d) // PEMBAGI
