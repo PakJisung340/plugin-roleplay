@@ -143,26 +143,7 @@ local function menuAturJob(kirim)
   return m
 end
 
--- kendaraan dari resource server: isinya diisi ulang di tempat tiap daftar dari server berubah
-local MENU_SERVER = {}
-local versiMenuServer = -1
-local function isiMenuServer()
-  for i = #MENU_SERVER, 1, -1 do MENU_SERVER[i] = nil end
-  for _, d in ipairs(RESOURCE and RESOURCE.kendaraan or {}) do
-    MENU_SERVER[#MENU_SERVER + 1] = aksi(d.label, function()
-      local ok, galat = RESOURCE.munculkan(d)
-      pesan = ok and (d.label .. " siap") or galat
-    end)
-  end
-  if #MENU_SERVER == 0 then
-    MENU_SERVER[1] = aksi("(belum ada kendaraan server)", function() pesan = "Daftar belum diunduh atau kosong" end)
-  end
-  versiMenuServer = RESOURCE and RESOURCE.versi or -1
-end
-isiMenuServer()
-
 local KENDARAAN = {
-  { "Kendaraan server", MENU_SERVER },
   { "Munculkan mobil", daftar(MOBIL, function(nama)
       local model = muat(nama)
       if not model then pesan = "Model gagal dimuat"; return end
@@ -479,7 +460,6 @@ CreateThread(function()
   local dulu = false
   while true do
     local boleh = ROLEPLAY.aktif() and ROLEPLAY.admin
-    if RESOURCE and RESOURCE.versi ~= versiMenuServer then isiMenuServer() end
     if boleh then
       jalankanMenu()
       if on.noclip then terbang() end
