@@ -377,6 +377,7 @@ function KERJA_SINKRON.mulai(spec)
   end
 end
 function KERJA_SINKRON.selesai() kerjaSaya_ = nil end
+function KERJA_SINKRON.pulihkan(s) kerjaSaya_ = s end
 function KERJA_SINKRON.sedang() return kerjaSaya_ end
 -- SINKRON OTOMATIS: animasi script lain (HP, ATM, bensin, makan, senjata, dll) dikenali dari apa yang sedang dimainkan pedku,
 -- lalu dikirim lewat field "kerja" yang sama. Animasi baru cukup ditambahkan di daftar ini: { dict, anim, flag [, anim yang dikirim] }.
