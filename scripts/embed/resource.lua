@@ -46,6 +46,7 @@ local function bacaBaris(baris, resource)
   d.extra = k.extra and daftarAngka(k.extra) or nil
   d.roda, d.livery, d.jendela = angka(k.roda), angka(k.livery), angka(k.jendela)
   d.platindeks = angka(k.platindeks)
+  d.harga = angka(k.harga)                      -- harga Rupiah, hanya ditampilkan di car dealer
   d.turbo = k.turbo == "1"
   if k.plat then d.plat = k.plat:gsub("_", " "):sub(1, 8) end
   for tipe, idx in (k.mod or ""):gmatch("(%d+):(%-?%d+)") do d.mod[tonumber(tipe)] = tonumber(idx) end
@@ -117,6 +118,8 @@ local function terapkan(v, d)
     end
   end
 end
+
+RESOURCE.terapkan = terapkan                    -- dipakai vehicleshop.lua (preview Kendaraan Import)
 
 -- harus dipanggil dari thread yang boleh Wait(). return true, kendaraan | false, pesan galat
 function RESOURCE.munculkan(d)
