@@ -2103,6 +2103,13 @@ local function akhiriTanpaPause()
   pcall(function() N.NETWORK_SESSION_LEAVE_SINGLE_PLAYER() end)
 end
 
+---------------------------------------------------------------- di luar sesi roleplay
+-- Bekukan SEMUA script Lua (thread dan onFrame) sampai game ditutup, tanpa menjalankan pembersihan apa pun.
+local function matikanScript()
+  log("roleplay: semua script dimatikan (di luar sesi roleplay)")
+  if __bekukan then __bekukan(math.maxinteger // 2) end
+end
+
 ---------------------------------------------------------------- server mati
 local function langkah(t) log("roleplay: keluar, " .. t) end
 
@@ -2146,7 +2153,7 @@ local function keStoryMode()
   -- bekukan semua script Lua selama game memuat ulang save, supaya tidak ada native yang dipanggil
   -- saat dunia sedang dibongkar (handle entity/blip jadi basi dan bisa membuat PS4 crash)
   langkah("7 bekukan script lalu muat save")
-  if __bekukan then __bekukan(20000) end
+  matikanScript()                            -- tetap beku setelah save dimuat
   local ok, hasil = pcall(function() return N.SHUTDOWN_AND_LOAD_MOST_RECENT_SAVE() end)
   langkah("8 hasil muat save: ok=" .. tostring(ok) .. " hasil=" .. tostring(hasil))
   if not ok or not hasil then
@@ -2217,12 +2224,13 @@ CreateThread(function()
     log("roleplay: ditolak, PRX terlarang: " .. kena)
     layarSelesai()
     native.notify("roleplay: PRX terlarang terdeteksi\n" .. kena .. "\nRoleplay ditolak, kamu di story mode")
+    matikanScript()
     return
   end
   local ip, port = alamatServer()
   log("roleplay: server " .. ip .. ":" .. port)
   local ok, err = native.udp_open(ip, port)
-  if not ok then layarSelesai(); native.notify("roleplay: socket gagal\n" .. tostring(err)); return end
+  if not ok then layarSelesai(); native.notify("roleplay: socket gagal\n" .. tostring(err)); matikanScript(); return end
   local bOk, bAlasan, bMin, bSesi = cekBuild()
   ROLEPLAY._sesi = bSesi                    -- nil = relay lama (tanpa ID sesi): lokasi terakhir tidak pernah ditawarkan
   if not bOk then
@@ -2235,6 +2243,7 @@ CreateThread(function()
       log("roleplay: server mati (cek build tidak dibalas), tetap di story mode")
       native.notify("roleplay: server mati\nkamu tetap di story mode")
     end
+    matikanScript()
     return
   end
   log("roleplay: build " .. BUILD .. " diterima server")
@@ -2249,6 +2258,7 @@ CreateThread(function()
       log("roleplay: server mati, tetap di story mode")
       native.notify("roleplay: server mati\nkamu tetap di story mode")
     end
+    matikanScript()
     return
   end
   idPemain = id
@@ -2259,6 +2269,7 @@ CreateThread(function()
     local sebab = dikick and "masih dalam masa kick" or "server mati"
     log("roleplay: " .. sebab .. ", tetap di story mode")
     native.notify("roleplay: " .. sebab .. "\nkamu tetap di story mode")
+    matikanScript()
     return
   end
   curMale, curSkin = male, skin
