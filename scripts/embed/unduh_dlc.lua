@@ -38,11 +38,12 @@ local st = {}   -- st[nama] = { lokal = crc hex tersimpan, mount = bool, coba = 
 
 local function berkasVer(nama) return "dlc_" .. nama .. "_ver" end
 
+local dipasang = {}                             -- paket yang sudah diberikan ke engine sejak game dijalankan
 local function tambahPaket(nama)                    -- daftarkan paket baru (dari server atau dlc_daftar.txt); true kalau baru
   if st[nama] then return false end
   if #DAFTAR >= 40 then return false end
   DAFTAR[#DAFTAR + 1] = nama
-  st[nama] = { lokal = native.readfile(berkasVer(nama)), mount = false, coba = 0, tCoba = -100000, lastCek = -100000 }
+  st[nama] = { lokal = native.readfile(berkasVer(nama)), mount = dipasang[nama] == true, coba = 0, tCoba = -100000, lastCek = -100000 }
   return true
 end
 
@@ -170,7 +171,7 @@ local function pasang(nama)
     if s.coba >= 12 then s.mount = true; UNDUH_DLC.sibuk = nil; native.notify("dlc " .. nama .. ": gagal dipasang (" .. tostring(pesan) .. ")") end
     return
   end
-  s.mount = true
+  s.mount, dipasang[nama] = true, true
   log("roleplay unduh_dlc: memproses pack " .. nama .. " (kalau game mati setelah baris ini: periksa format dlc.rpf)")
   local ok2, pesan2 = native.dlc_proses()
   log("roleplay unduh_dlc: proses -> " .. tostring(ok2) .. " | " .. tostring(pesan2))
@@ -205,17 +206,74 @@ local function sedangUnduh(kecuali)
   for _, n in ipairs(DAFTAR) do if n ~= kecuali and st[n].unduh then return n end end
 end
 
+---------------------------------------------------------------- paket yang dihapus dari server
+-- Paket yang belum dipasang langsung dihapus. Paket yang sedang terpasang TIDAK boleh dihapus selagi game jalan (engine masih
+-- membacanya), jadi dicatat di dlc_hapus.txt dan dihapus saat game dijalankan berikutnya, sebelum sempat dipasang.
+local function bacaHapus()
+  local t = {}
+  for n in (native.readfile("dlc_hapus") or ""):gmatch("[%w_%-]+") do t[n] = true end
+  return t
+end
+local function simpanHapus(t)
+  local a = {}
+  for n in pairs(t) do a[#a + 1] = n end
+  native.writefile("dlc_hapus", table.concat(a, "\n"))
+end
+local function hapusFile(nama)
+  if not native.dlc_hapus or not native.dlc_hapus(nama) then return false end
+  native.writefile(berkasVer(nama), "-")
+  log("roleplay unduh_dlc: file paket " .. nama .. " dihapus dari PS4")
+  return true
+end
+local function buangPaket(nama)
+  for i = #DAFTAR, 1, -1 do if DAFTAR[i] == nama then table.remove(DAFTAR, i) end end
+  st[nama] = nil
+  if UNDUH_DLC.sibuk == nama then UNDUH_DLC.sibuk = nil end
+  UNDUH_DLC.terpasang[nama] = nil
+  UNDUH_DLC.versi = UNDUH_DLC.versi + 1
+  simpanDaftar()
+  if dipasang[nama] or not hapusFile(nama) then
+    local t = bacaHapus(); t[nama] = true; simpanHapus(t)
+    native.notify("dlc " .. nama .. " dihapus dari server, hilang setelah game dijalankan ulang")
+  else
+    native.notify("dlc " .. nama .. " dihapus")
+  end
+end
+-- dipanggil sekali saat script mulai
+local function hapusTertunda()
+  local sisa = {}
+  for nama in pairs(bacaHapus()) do
+    if not hapusFile(nama) then sisa[nama] = true end
+  end
+  simpanHapus(sisa)
+end
+
 -- daftar paket dari server: satu baris per paket "nama dict grup" ("-" = kosong)
 local function terimaDaftar(isi)
-  local baru = false
+  local baru, ada = false, {}
   for nama, dict, grup in isi:gmatch("([%w_%-]+) ([%w_%-]+) ([%w_%-]+)") do
     if not nama:match("^[_%-]") then
       if dict ~= "-" then DICT_UJI[nama] = dict end
       if grup ~= "-" then GRUP_AKTIF[nama] = grup end
+      ada[nama] = true
+      local t = bacaHapus()
+      if t[nama] then t[nama] = nil; simpanHapus(t) end          -- ditaruh lagi di server: batal dihapus
       if tambahPaket(nama) then baru = true; log("roleplay unduh_dlc: paket baru di server: " .. nama) end
     end
   end
   if baru then simpanDaftar() end
+  -- tidak ada di 2 daftar berturut-turut (~30 detik) = dihapus dari server. Daftar yang nyaris penuh bisa terpotong: abaikan.
+  if MODE ~= "runtime" or #isi > 950 then return end
+  local hilang = {}
+  for _, nama in ipairs(DAFTAR) do
+    local s = st[nama]
+    if ada[nama] then s.hilang = 0
+    else
+      s.hilang = (s.hilang or 0) + 1
+      if s.hilang >= 2 then hilang[#hilang + 1] = nama end
+    end
+  end
+  for _, nama in ipairs(hilang) do buangPaket(nama) end
 end
 
 -- selesai() dibungkus pcall: kalau galat (memori habis / batas instruksi), tercatat di log, dan loop utama mencoba lagi
@@ -274,6 +332,7 @@ CreateThread(function()
   log("roleplay unduh_dlc: script jalan")
   local awal = DAFTAR
   DAFTAR = {}
+  hapusTertunda()
   for _, nama in ipairs(awal) do tambahPaket(nama) end
   for nama in (native.readfile("dlc_daftar") or ""):gmatch("[%w_%-]+") do tambahPaket(nama) end
   local lastDaftar = -100000
