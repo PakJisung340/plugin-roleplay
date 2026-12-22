@@ -881,7 +881,7 @@ local function updateRemote(now)
   end
 end
 
----------------------------------------------------------------- layar pilihan mode
+---------------------------------------------------------------- teks dan tombol layar
 local function text(str, x, y, scale, shade)
   N.SET_TEXT_FONT(4)
   N.SET_TEXT_SCALE(scale, scale)
@@ -901,34 +901,16 @@ local function button(x, w, label, on)
   text(label, x, 0.929, 0.42, fg)
 end
 
--- tampil sejak script pertama jalan (termasuk saat loading screen masih ada);
--- return true kalau Roleplay
-local function chooseMode()
-  local sel, readyAt, seenLoading = 2, nil, false
-  while true do
-    local loading = N.GET_IS_LOADING_SCREEN_ACTIVE()
-    if loading and not seenLoading then seenLoading = true; log("roleplay: menu digambar saat loading screen") end
-    N.DISABLE_ALL_CONTROL_ACTIONS(0)
-    N.HIDE_HUD_AND_RADAR_THIS_FRAME()
-    if not loading then
-      if not readyAt then
-        readyAt = GetGameTimer()
-        log("roleplay: loading selesai, menunggu pilihan")
-        N.FREEZE_ENTITY_POSITION(N.PLAYER_PED_ID(), true)
-      end
-    end
-    button(0.805, 0.11, "ROLEPLAY", sel == 1)
-    button(0.920, 0.11, "STORY MODE", sel == 2)
-    if N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 174) then sel = 1 end
-    if N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 175) then sel = 2 end
-    if N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 201) and (loading or (readyAt and GetGameTimer() - readyAt > 800)) then break end
-    Wait(0)
+-- roleplay masuk otomatis: tunggu loading screen selesai dan ped pemain sudah ada
+local function tungguDunia()
+  local function belum()
+    local ada = N.DOES_ENTITY_EXIST(N.PLAYER_PED_ID())
+    return N.GET_IS_LOADING_SCREEN_ACTIVE() or not ada or ada == 0
   end
-  -- kalau dipilih saat loading, tunggu loading selesai dulu
-  while N.GET_IS_LOADING_SCREEN_ACTIVE() do Wait(0) end
-  N.FREEZE_ENTITY_POSITION(N.PLAYER_PED_ID(), false)
-  log("roleplay: dipilih " .. (sel == 1 and "Roleplay" or "Story Mode"))
-  return sel == 1
+  while belum() do Wait(0) end
+  local t = GetGameTimer()
+  while GetGameTimer() - t < 1000 do Wait(0) end   -- beri waktu dunia tenang dulu
+  log("roleplay: loading selesai, masuk otomatis")
 end
 
 local function chooseGender()
@@ -2228,7 +2210,7 @@ end
 ---------------------------------------------------------------- utama
 CreateThread(function()
   log("roleplay: script jalan")
-  if not chooseMode() then return end      -- Story Mode: roleplay tidak aktif
+  tungguDunia()
   layarMuat("Menghubungkan ke server...")  -- layar hitam + loading sampai terhubung
   local kena = BLOKIR_MOD and modulTerlarang()
   if kena then
@@ -2262,7 +2244,7 @@ CreateThread(function()
     layarSelesai()
     if alasan == "konsol" then
       log("roleplay: gagal, ID konsol tidak terbaca (bukan salah relay)")
-      native.notify("roleplay: ID konsol tidak terbaca\n(relay aman) coba pilih Roleplay lagi\nkamu tetap di story mode")
+      native.notify("roleplay: ID konsol tidak terbaca\n(relay aman) buka ulang game untuk mencoba lagi\nkamu tetap di story mode")
     else
       log("roleplay: server mati, tetap di story mode")
       native.notify("roleplay: server mati\nkamu tetap di story mode")
@@ -2274,8 +2256,9 @@ CreateThread(function()
   if not online then
     native.udp_close()
     layarSelesai()
-    log("roleplay: server mati, tetap di story mode")
-    native.notify("roleplay: server mati\nkamu tetap di story mode")
+    local sebab = dikick and "masih dalam masa kick" or "server mati"
+    log("roleplay: " .. sebab .. ", tetap di story mode")
+    native.notify("roleplay: " .. sebab .. "\nkamu tetap di story mode")
     return
   end
   curMale, curSkin = male, skin
