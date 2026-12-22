@@ -1227,7 +1227,7 @@ local function frame()
     updateVoice()
     alcoholTick()
 
-    if hudShown and not truthy(N.IS_PAUSE_MENU_ACTIVE()) then
+    if hudShown and not truthy(N.IS_PAUSE_MENU_ACTIVE()) and not (PAUSEMENU and PAUSEMENU.terbuka()) then
         drawHud(ped, inVeh, veh)
     end
 end
