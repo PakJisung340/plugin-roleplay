@@ -492,7 +492,6 @@ end
 local function bulat(v) return math.floor(v * 10 + 0.5) end
 
 ---------------------------------------------------------------- duty
-local diseret = false
 local borgol, borgolSampai = false, 0
 local muatan = nil          -- mechanic: kendaraan yang sedang dinaikkan ke flatbed
 
@@ -560,7 +559,7 @@ local function cariBarang(kode)
 end
 
 local function lepasBorgol()
-  diseret = false
+  if SERET then SERET.lepasDiri() end
   if not borgol then return end
   borgol = false
   N.STOP_ANIM_TASK(me(), "mp_arresting", "idle", 1.0)
@@ -620,8 +619,8 @@ local function masukMobil()
   if not ada(v) then lapor("tidak ada kendaraan di dekatmu"); return end
   local k = kursiKosong(v)
   if not k then lapor("kendaraan penuh"); return end
+  if SERET then SERET.lepasDiri() end
   N.SET_PED_INTO_VEHICLE(ped, v, k)
-  diseret = false
 end
 
 local function keluarMobil()
@@ -723,8 +722,7 @@ function JOB.pesan(isi, dari)
       lepasBorgol()
     end
   elseif cmd == "seret" then
-    if t[2] == "1" and borgol then diseret = true; lapor("kamu diseret polisi")
-    else diseret = false end
+    if SERET then SERET.pesan(t, dari) end
   elseif cmd == "cekid" then
     kabarkan("idinfo " .. state.job .. " " .. (ROLEPLAY.nama() or "Warga"))
   elseif cmd == "idinfo" then
@@ -1099,8 +1097,8 @@ function menuWarga()
   item[#item + 1] = { "Cek kartu ID", function() kePemainDekat("cekid", 6.0) end }
   item[#item + 1] = { "Borgol", function() if kePemainDekat("borgol 1", 6.0) then lapor("borgol dipasang") end end }
   item[#item + 1] = { "Lepas borgol", function() kePemainDekat("borgol 0", 6.0) end }
-  item[#item + 1] = { "Seret", function() kePemainDekat("seret 1", 6.0) end }
-  item[#item + 1] = { "Berhenti seret", function() kabarkan("seret 0") end }
+  item[#item + 1] = { "Seret", function() if SERET then SERET.mulai() end end }
+  item[#item + 1] = { "Berhenti seret", function() if SERET then SERET.berhenti() end end }
   item[#item + 1] = { "Masukkan ke mobil", function() kePemainDekat("masuk_mobil", 8.0) end }
   item[#item + 1] = { "Keluarkan dari mobil", function() kePemainDekat("keluar_mobil", 8.0) end }
   for _, d in ipairs(DENDA) do
@@ -1734,7 +1732,6 @@ end)
 CreateThread(function()
   local gajiTerakhir = GetGameTimer()
   local cekPenumpang = 0
-  local seretAt = 0
   while true do
     if aktif() then
       local now = GetGameTimer()
@@ -1775,18 +1772,6 @@ CreateThread(function()
       for i = #buang, 1, -1 do                            -- entitas yang sudah waktunya dihapus
         local b = buang[i]
         if now >= b.at then hapusEntitas(b.e, b.fn); table.remove(buang, i) end
-      end
-
-      if borgol and diseret and now - seretAt >= 1000 then   -- polisi menyeret kita: ikut berjalan ke arahnya
-        seretAt = now
-        local r = ROLEPLAY.teman()
-        if not r or (r.veh ~= 0 and r.veh ~= -1) then diseret = false
-        else
-          local x, y, z = N.GET_ENTITY_COORDS(me(), true)
-          if jarak(x, y, z, r.x, r.y, r.z) > 2.5 then
-            N.TASK_GO_TO_COORD_ANY_MEANS(me(), r.x, r.y, r.z, 2.0, 0, false, 0, 0.0)
-          end
-        end
       end
 
       if #objek > 0 and now - pakuCek >= 200 then         -- paku ban memecahkan ban kendaraan yang melindasnya
