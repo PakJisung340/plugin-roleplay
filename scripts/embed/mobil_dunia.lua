@@ -184,10 +184,14 @@ end
 
 -- nil = belum bisa (model masih dimuat) / gagal; selain itu entitas mobilnya
 local function buatEntitas(plat, t)
-  local siap = modelSiap(t.model)
-  if not siap then return nil end
-  local v = N.CREATE_VEHICLE(t.model, t.x, t.y, t.z, t.h, false, false, false)
-  N.SET_MODEL_AS_NO_LONGER_NEEDED(t.model)
+  local v, tunggu
+  if ROLEPLAY.serahParkir then v, tunggu = ROLEPLAY.serahParkir(t.model, t.x, t.y, t.z) end   -- pakai salinan yang sudah ada
+  if tunggu then return nil end
+  if not v then
+    if not modelSiap(t.model) then return nil end
+    v = N.CREATE_VEHICLE(t.model, t.x, t.y, t.z, t.h, false, false, false)
+    N.SET_MODEL_AS_NO_LONGER_NEEDED(t.model)
+  end
   if not ada(v) then return nil end
   N.SET_ENTITY_AS_MISSION_ENTITY(v, true, true)
   N.SET_VEHICLE_ON_GROUND_PROPERLY(v, 5.0)
@@ -316,6 +320,17 @@ function DUNIA.cari(x, y, z, model)
     end
   end
   return hasil
+end
+
+-- pemain lain menyetir mobil di dekat (x,y,z): bayangan parkir yang sama diserahkan, tidak dibuat mobil kedua
+function DUNIA.ambil(model, x, y, z)
+  for _, d in pairs(dunia) do
+    if not d.auth and ada(d.e) and hash32(d.model) == hash32(model) and kosong(d.e) then
+      local vx, vy, vz = N.GET_ENTITY_COORDS(d.e, true)
+      local e = d.e
+      if dist(vx, vy, vz, x, y, z) < 6.0 and DUNIA.serahkan(e) then return e end
+    end
+  end
 end
 
 -- bayangan parkir yang baru dinaiki pemain lain diserahkan ke roleplay.lua sebagai mobil yang dia setir
