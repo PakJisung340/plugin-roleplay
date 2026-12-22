@@ -184,7 +184,7 @@ static int l_dlc_tambah(lua_State *l)
 }
 
 /* ---- unduhan DLC dari relay: native.dlc_simpan(nama, data, crc32hex) -> ok(bool), pesan ; native.dlc_ada(nama) -> bool ----
- * nama 1..32 karakter [A-Za-z0-9_-]. Data diperiksa CRC32-nya dulu; file baru ditulis kalau cocok (maks 16 MB). */
+ * nama 1..32 karakter [A-Za-z0-9_-]. Data diperiksa CRC32-nya dulu; file baru ditulis kalau cocok (maks 64 MB). */
 static uint32_t crc32_buf(const unsigned char *p, size_t n)
 {
     uint32_t c = 0xFFFFFFFFu; size_t i; int k;
@@ -215,7 +215,7 @@ static int l_dlc_simpan(lua_State *l)      /* native.dlc_simpan(nama, data, crc3
     int orbx = dlc_mode_orbx(l, 4);
     unsigned long want = strtoul(hex, NULL, 16);
     if (!nama_dlc_sah(nama)) { lua_pushboolean(l, 0); lua_pushstring(l, "nama tidak valid"); return 2; }
-    if (len < 16 || len > 16u * 1024u * 1024u) { lua_pushboolean(l, 0); lua_pushstring(l, "ukuran file tidak wajar"); return 2; }
+    if (len < 16 || len > 64u * 1024u * 1024u) { lua_pushboolean(l, 0); lua_pushstring(l, "ukuran file tidak wajar"); return 2; }
     if (crc32_buf((const unsigned char *)data, len) != (uint32_t)want) { lua_pushboolean(l, 0); lua_pushstring(l, "crc tidak cocok"); return 2; }
     if (plat_simpan_dlc(nama, data, len, orbx) != 0) { lua_pushboolean(l, 0); lua_pushstring(l, "gagal menulis file"); return 2; }
     if (orbx) {
@@ -248,7 +248,7 @@ static int l_dlc_tulis(lua_State *l)
     const char *nama = luaL_checkstring(l, 1);
     lua_Integer off = luaL_checkinteger(l, 2);
     const char *data = luaL_checklstring(l, 3, &len);
-    if (!nama_dlc_sah(nama) || off < 0 || off > 16 * 1024 * 1024 || len > 4096) { lua_pushboolean(l, 0); return 1; }
+    if (!nama_dlc_sah(nama) || off < 0 || off > 64 * 1024 * 1024 || len > 4096) { lua_pushboolean(l, 0); return 1; }
     lua_pushboolean(l, plat_dlc_tulis(nama, (size_t)off, data, len, dlc_mode_orbx(l, 4)) == 0);
     return 1;
 }
