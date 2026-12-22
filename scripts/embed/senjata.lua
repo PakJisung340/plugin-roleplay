@@ -322,7 +322,7 @@ end)
 -- 114 / 331 serang di kendaraan terbang, 257 serang 2. Kontrol mengemudi (gas, rem, klakson) tidak disentuh.
 local KONTROL_KENDARAAN = { 24, 25, 68, 69, 70, 91, 92, 114, 257, 331 }
 CreateThread(function()
-  local blok, notifAt = false, 0
+  local blok = false
   while true do
     local ped = N.PLAYER_PED_ID()
     if aktif() and ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) then
@@ -330,12 +330,6 @@ CreateThread(function()
       N.SET_PLAYER_CAN_DO_DRIVE_BY(N.PLAYER_ID(), false)
       N.DISABLE_PLAYER_FIRING(N.PLAYER_ID(), true)
       for _, c in ipairs(KONTROL_KENDARAAN) do N.DISABLE_CONTROL_ACTION(0, c, true) end
-      local now = GetGameTimer()
-      if now >= notifAt and (ya(N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 24)) or ya(N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 69))
-         or ya(N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 92))) then
-        notifAt = now + 4000
-        native.notify("tidak bisa menembak\ndi dalam kendaraan")
-      end
       Wait(0)
     else
       if blok then                                         -- turun dari kendaraan: drive-by dikembalikan seperti semula
