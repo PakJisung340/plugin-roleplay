@@ -23,7 +23,7 @@ local CEK_MS = 15000                            -- cek versi di server tiap segi
 local TICK_MS = 30                              -- jeda antar gelombang permintaan potongan
 local GELOMBANG = 6                             -- potongan diminta per gelombang (~ 200 potongan/detik)
 local TIMEOUT_MS = 20000                        -- unduhan tanpa kemajuan selama ini = dibatalkan, coba lagi nanti
-local MAKS_POTONG = 17000
+local MAKS_POTONG = 67200
 local FILE_POTONG = 1000                           -- ukuran potongan penuh dari relay.py (FILE_POTONG); offset tulis = nomor * ini
 local WINDOW = 48                                  -- potongan yang boleh "menggantung" (diminta, belum datang) sekaligus; tunnel UDP membuang paket kalau dibanjiri
 local RETRY_MS = 1500                              -- potongan yang belum datang segini lama diminta ulang
