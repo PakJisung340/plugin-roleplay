@@ -2306,7 +2306,7 @@ CreateThread(function()
   disableStory()
   mulaiTanpaPause()
   CreateThread(function() while aktif do savePos(); Wait(SIMPAN_MS) end end)
-  native.notify("roleplay: menunggu teman")
+  native.notify("Roleplay berhasil masuk server")
 
   if KOSONGKAN then
     CreateThread(function() emptyOnce(); ROLEPLAY.tTahan = -100000; while aktif do emptyFrame(); Wait(0) end; ROLEPLAY.aturNpcBesar(false) end)
