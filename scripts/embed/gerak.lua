@@ -371,7 +371,7 @@ function KERJA_SINKRON.mulai(spec)
     if tostring(spec.skenario):match("^[%w_%-]+$") and #spec.skenario <= 48 then kerjaSaya_ = "s:" .. spec.skenario end
   else
     local d, a, f = tostring(spec[1]), tostring(spec[2]), math.tointeger(tonumber(spec[3] or 49)) or 49
-    if d:match("^[%w_@%-]+$") and a:match("^[%w_@%-]+$") and #d <= 48 and #a <= 48 and f >= 0 and f <= 999 then
+    if d:match("^[%w_@%-]+$") and a:match("^[%w_@%-]+$") and #d <= 64 and #a <= 48 and f >= 0 and f <= 999 then
       kerjaSaya_ = string.format("a:%s:%s:%d", d, a, f)
     end
   end
@@ -421,12 +421,13 @@ function ANIMSYNC.hapus(p)
     end
   end)
 end
-function ANIMSYNC.pasang(ped, anim)
-  if anim ~= "cellphone_text_read_base" and anim ~= "cellphone_call_listen_base" then return end
+function ANIMSYNC.pasang(ped, anim, dict)
+  local tablet = dict == "amb@code_human_in_bus_passenger_idles@female@tablet@idle_a"   -- tablet menu pause (pausemenu.lua)
+  if not tablet and anim ~= "cellphone_text_read_base" and anim ~= "cellphone_call_listen_base" then return end
   if ANIMSYNC.prop[ped] then return end
   ANIMSYNC.prop[ped] = 0
   CreateThread(function()
-    local mdl = native.joaat("prop_npc_phone_02")
+    local mdl = native.joaat(tablet and "prop_cs_tablet" or "prop_npc_phone_02")
     N.REQUEST_MODEL(mdl)
     local t = GetGameTimer()
     while not ya(N.HAS_MODEL_LOADED(mdl)) and GetGameTimer() - t < 1000 do Wait(0) end
@@ -435,7 +436,7 @@ function ANIMSYNC.pasang(ped, anim)
     local x, y, z = N.GET_ENTITY_COORDS(ped, true)
     local p = N.CREATE_OBJECT(mdl, x, y, z + 0.2, false, false, false)
     if not p or p == 0 then ANIMSYNC.prop[ped] = nil return end
-    N.ATTACH_ENTITY_TO_ENTITY(p, ped, N.GET_PED_BONE_INDEX(ped, 28422), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, true, true, false, true, 1, true)
+    N.ATTACH_ENTITY_TO_ENTITY(p, ped, N.GET_PED_BONE_INDEX(ped, 28422), tablet and -0.05 or 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, true, true, false, true, 1, true)
     ANIMSYNC.prop[ped] = p
   end)
 end
@@ -723,7 +724,7 @@ local function mulaiKerja(ped, kj)
   if d then
     if not muatAnim(d) then return false end
     if RADIO and RADIO.animTeman(a) then RADIO.propPasang(ped) end
-    ANIMSYNC.pasang(ped, a)
+    ANIMSYNC.pasang(ped, a, d)
     N.TASK_PLAY_ANIM(ped, d, a, 8.0, -8.0, -1, tonumber(f), 0.0, false, false, false)
     return true
   end
