@@ -1151,6 +1151,7 @@ local function savePos()
   if KEMATIAN and KEMATIAN.sekarat then return end     -- jangan simpan posisi saat sekarat
   local ent = me
   if N.IS_PED_IN_ANY_VEHICLE(me, false) then ent = N.GET_VEHICLE_PED_IS_IN(me, false) end
+  if ROLEPLAY.spectate then return end      -- ped admin sedang menumpang di posisi pemain lain
   -- jangan simpan posisi di udara, nanti pemain muncul lalu jatuh
   if N.IS_ENTITY_IN_AIR(ent) or N.IS_PED_FALLING(me) then return end
   local x, y, z = N.GET_ENTITY_COORDS(me, true)
@@ -2552,7 +2553,7 @@ CreateThread(function()
     if resumed then afkSejak = now; afkPeringatan = false end   -- game sempat berhenti: bukan AFK
     if now - afkCek >= 200 then
       afkCek = now
-      if AFK_KECUALI_ADMIN and ROLEPLAY.admin then
+      if ROLEPLAY.spectate or (AFK_KECUALI_ADMIN and ROLEPLAY.admin) then
         afkSejak = now
       else
         local me = N.PLAYER_PED_ID()
