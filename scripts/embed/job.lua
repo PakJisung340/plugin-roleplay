@@ -694,6 +694,9 @@ function JOB.pesan(isi, dari)
     if INVENTORY then INVENTORY.terima(t[2], t[3], dari) end
   elseif cmd == "bank_tf" then                          -- teman mentransfer uang bank (bank.lua)
     if BANK then BANK.terima(t[2]) end
+  elseif cmd == "mobil_hapus" then                      -- kendaraan teman masuk garasi / dihapus: "mobil_hapus <model> <x> <y> <z>"
+    local m, x, y, z = tonumber(t[2]), tonumber(t[3]), tonumber(t[4]), tonumber(t[5])
+    if dari and m and x and y and z and ROLEPLAY.hapusParkir then ROLEPLAY.hapusParkir(dari, math.tointeger(m), x, y, z) end
   elseif cmd == "nomor" then                            -- teman membagikan nomor ponselnya: "nomor <nomor>|<nama>" (phone.lua)
     if PHONE and PHONE.terimaNomor then PHONE.terimaNomor(isi:sub(7), dari) end
   elseif cmd == "kartu" then                            -- teman menunjukkan KTP / SIM / lisensi senjata (lucky_menu.lua)
