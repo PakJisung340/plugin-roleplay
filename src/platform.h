@@ -30,6 +30,7 @@ int  plat_write_file(const char *path, const char *data, size_t len);
 /* Paket DLC hasil unduhan. orbx=0: ROLEPLAY_LOG_DIR/dlc/<nama>/dlc.rpf (dipasang PRX ini lewat dlc_tambah, tanpa Orbx);
  * orbx=1: /data/orbx/gta/rpf/dlc_addon/<nama>/dlc.rpf (dimuat Orbx v1.4 lewat dlclist.xml). 0 = sukses. nama sudah divalidasi pemanggil. */
 int  plat_simpan_dlc(const char *nama, const char *data, size_t len, int orbx);
+int  plat_dlc_hapus(const char *nama, int orbx);    /* hapus dlc.rpf + dlc.tmp; 0 = sukses */
 int  plat_ada_dlc(const char *nama, int orbx);      /* 1 kalau dlc.rpf ada */
 /* Unduhan bertahap (hemat RAM Lua): mulai = hapus dlc.tmp lama; tulis = tulis potongan di offset; tutup = periksa CRC32 + panjang, lalu dlc.tmp -> dlc.rpf.
  * mulai/tulis: 0 = sukses. tutup: 0 sukses, -1 tmp tidak terbuka, -2 ukuran tidak wajar, -3 crc tidak cocok, -4 gagal rename. *len_out = panjang file. */
