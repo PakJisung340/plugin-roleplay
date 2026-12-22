@@ -7,6 +7,7 @@
  * nama API libkernel standar (scePthreadCreate, sceKernelUsleep) dan libc.
  * Kalau compiler protes, sesuaikan di sini saja; file lain tidak bergantung SDK.
  */
+#include <unistd.h>
 #include "platform.h"
 
 #include <stdio.h>
@@ -460,6 +461,19 @@ int plat_dlc_tutup(const char *nama, uint32_t crc_want, int orbx, size_t *len_ou
     remove(dst);
     if (rename(tmp, dst) != 0) return -4;
     return 0;
+}
+
+/* Hapus dlc.rpf dan dlc.tmp milik satu paket. 0 = dlc.rpf sudah tidak ada. */
+int plat_dlc_hapus(const char *nama, int orbx)
+{
+    char dir[160], path[200];
+    dlc_dir_siap(nama, orbx, dir, sizeof dir);
+    snprintf(path, sizeof path, "%s/dlc.tmp", dir);
+    unlink(path);
+    snprintf(path, sizeof path, "%s/dlc.rpf", dir);
+    unlink(path);
+    rmdir(dir);
+    return plat_ada_dlc(nama, orbx) ? -1 : 0;
 }
 
 int plat_ada_dlc(const char *nama, int orbx)
