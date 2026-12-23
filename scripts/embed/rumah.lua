@@ -3,6 +3,7 @@
 -- (sama dengan esx_property dengan EnablePlayerManagement = true: admin yang jadi agen properti). Data di PC: rumah.json (relay.py).
 -- Di dalam rumah: titik menu (undang pemain, ganti baju, berangkas) hanya untuk pemilik, dan pintu keluar. Tiap rumah terpisah: relay hanya
 -- memperlihatkan pemain yang berada di rumah yang sama.
+-- Garasi rumah: titiknya diatur admin ("Set garasi"). Marker + ikon hanya untuk pemilik; menu ambil / simpan memakai garasi.lua.
 -- Paket: kirim "p<id> l | m <no> | k | u <no> <ID>", terima "p" (daftar).
 local N = Native
 
@@ -25,6 +26,7 @@ local status = {}                     -- no rumah -> { st = 1 milikku | 2 milik 
 local siap, kunciLemari = false, nil  -- siap: daftar dari relay sudah diterima
 local blips, tandaBlip, pollAt = {}, "", 0
 local menu, sibuk = nil, false        -- menu: { judul=, info=, item = { {teks, fn} }, sel= }
+local garasi = {}                     -- no rumah milikku -> { x=, y=, z=, h= }
 local calon = {}                      -- pemain di depan pintu ({id=, nama=})
 local sudahDiundang = {}
 local dalam = nil                     -- { u = unit, pintu = pintu, tamu = bool } selama di rumah
@@ -36,6 +38,18 @@ RUMAH = {}
 function RUMAH.terbuka() return menu ~= nil or sibuk end
 -- dipakai roleplay.lua: posisi yang disimpan selama di dalam rumah = depan pintunya (interior belum tentu dimuat saat masuk lagi)
 function RUMAH.posisiLuar() return dalam and dalam.pintu.luar or nil end
+
+-- dipakai garasi.lua: garasi rumahku yang berada dalam jarak r dari (x, y, z), bentuknya sama dengan garasi mafia
+function RUMAH.garasi(x, y, z, r)
+  if dalam then return nil end
+  for _, g in pairs(garasi) do
+    if jarak(x, y, z, g) < r then
+      local m = { g.x, g.y, g.z }
+      return { nama = "Garasi_Rumah", Marker = m, Spawner = { g.x, g.y, g.z - 1.0 }, Deleter = m, Heading = g.h }
+    end
+  end
+  return nil
+end
 
 -- status pintu (untuk blip dan marker): 1 ada rumahku, 3 aku diundang, 0 masih ada yang dijual, 2 semua milik orang
 local function statusPintu(p)
@@ -66,8 +80,15 @@ local function pasangBlip()
   for _, p in ipairs(RUMAH_PINTU) do
     if statusPintu(p) == 1 then punya[#punya + 1] = p end
   end
+  local titik, ada = {}, {}              -- garasi rumahku (apartemen satu gedung berbagi satu titik)
+  for _, g in pairs(garasi) do
+    local k = string.format("%.0f:%.0f", g.x, g.y)
+    if not ada[k] then ada[k] = true; titik[#titik + 1] = { x = g.x, y = g.y, z = g.z, k = k } end
+  end
+  table.sort(titik, function(a, b) return a.k < b.k end)
   local tanda = {}
-  for i, p in ipairs(punya) do tanda[i] = p.nama end
+  for _, p in ipairs(punya) do tanda[#tanda + 1] = p.nama end
+  for _, g in ipairs(titik) do tanda[#tanda + 1] = g.k end
   tanda = table.concat(tanda, ",")
   if tanda == tandaBlip then
     local lengkap = true
@@ -91,6 +112,19 @@ local function pasangBlip()
     N.END_TEXT_COMMAND_SET_BLIP_NAME(b)
     blips[#blips + 1] = b
   end
+  for _, g in ipairs(titik) do
+    local b = N.ADD_BLIP_FOR_COORD(g.x, g.y, g.z)
+    if BLIP_AMAN then BLIP_AMAN[b] = true end
+    N.SET_BLIP_SPRITE(b, 290)                             -- sama dengan ikon garasi umum, warna hijau
+    N.SET_BLIP_DISPLAY(b, 2)                              -- garasi.lua: Display 4 tidak muncul di PS4 untuk ikon ini
+    N.SET_BLIP_COLOUR(b, 2)
+    N.SET_BLIP_SCALE(b, 0.8)
+    N.SET_BLIP_AS_SHORT_RANGE(b, false)
+    N.BEGIN_TEXT_COMMAND_SET_BLIP_NAME("STRING")
+    N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME("Garasi Rumahku")
+    N.END_TEXT_COMMAND_SET_BLIP_NAME(b)
+    blips[#blips + 1] = b
+  end
 end
 
 ---------------------------------------------------------------- balasan relay
@@ -102,7 +136,7 @@ local function namaUnit(no)
 end
 
 function RUMAH.daftar(isi)
-  local t, c = {}, {}
+  local t, c, gr = {}, {}, {}
   for baris in tostring(isi):gmatch("[^\n]+") do
     local k = baris:match("^#(H%x+)$")
     local idc, namac = baris:match("^%+(%x+)|(.*)$")
@@ -111,9 +145,11 @@ function RUMAH.daftar(isi)
     else
       local no, s, menit = baris:match("^(%d+)|(%d)|(%-?%d+)$")
       if no then t[tonumber(no)] = { st = tonumber(s), menit = tonumber(menit) } end
+      local gn, gx, gy, gz, gh = baris:match("^g(%d+)|(%-?[%d%.]+)|(%-?[%d%.]+)|(%-?[%d%.]+)|(%-?[%d%.]+)$")
+      if gn then gr[tonumber(gn)] = { x = tonumber(gx), y = tonumber(gy), z = tonumber(gz), h = tonumber(gh) } end
     end
   end
-  status, calon, siap = t, c, true
+  status, calon, garasi, siap = t, c, gr, true
   local ada = {}
   for no, r in pairs(t) do
     if r.st == 3 then
@@ -375,7 +411,7 @@ CreateThread(function()
     else
       if #blips > 0 then hapusBlip() end
       status, siap, menu, dalam, kunciLemari, pollAt, petaDimuat = {}, false, nil, nil, nil, 0, false
-      calon, sudahDiundang = {}, {}
+      calon, sudahDiundang, garasi = {}, {}, {}
     end
     Wait(tunggu)
   end
