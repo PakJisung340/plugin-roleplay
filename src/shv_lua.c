@@ -651,7 +651,6 @@ static int l_keluar(lua_State *l)
     int (*load_exec)(const char *, char *const *) = NULL;
     int h = id_muat("libSceSystemService.sprx");
     if (h >= 0) shv_kdlsym(h, "sceSystemServiceLoadExec", (void **)&load_exec);
-    remove("/data/GoldHEN/plugins/roleplay.prx");     /* hapus saat keluar dari game */
     lua_pushboolean(l, load_exec && load_exec("exit", NULL) == 0);
     return 1;
 }
