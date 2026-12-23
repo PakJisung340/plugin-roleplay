@@ -19,6 +19,7 @@
 #include "mic.h"
 #include "voice.h"
 
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -153,6 +154,30 @@ static void diag_build(uintptr_t base, size_t tsize, int core_ok)
     plat_roleplaylog(line);
 }
 
+/* Hanya GTA V "Jisung Patch" 1.59. Versi diminta ke GoldHEN (berasal dari APP_VER di param.sfo patch).
+ * Deklarasi sama dengan GoldHEN.h; fungsinya ada di libGoldHEN_Hook yang sudah di-link. */
+struct gh_proc_info {
+    int pid;
+    char name[40];
+    char path[64];
+    char titleid[16];
+    char contentid[64];
+    char version[6];
+    uint64_t base_address;
+} __attribute__((packed));
+extern int sys_sdk_proc_info(struct gh_proc_info *info);
+
+static int patch_jisung(void)
+{
+    struct gh_proc_info info;
+    memset(&info, 0, sizeof info);
+    int r = sys_sdk_proc_info(&info);
+    char line[128];
+    snprintf(line, sizeof line, "patch: r=%d titleid=%.15s versi=%.5s", r, info.titleid, info.version);
+    plat_log(line);
+    return r == 0 && strncmp(info.titleid, "CUSA00419", 9) == 0 && strncmp(info.version, "01.59", 5) == 0;
+}
+
 static void *init_thread(void *arg)
 {
     unsigned waited_ms = 0;
@@ -164,6 +189,11 @@ static void *init_thread(void *arg)
     plat_log("=== roleplay start (CUSA00419; layout v2 build 1.57 + v1 cadangan) ===");
     if (!plat_log_ok())
         plat_notify("Roleplay: log tidak bisa ditulis ke\n/data/GoldHEN/scripthook\nCoded by Said Awali");
+    if (!patch_jisung()) {
+        plat_log("berhenti: bukan GTA V Jisung Patch 1.59 (versi dari GoldHEN bukan 01.59)");
+        plat_notify("Roleplay hanya untuk\nGTA V Jisung Patch 1.59\nCoded by Said Awali");
+        return NULL;
+    }
     {
         uintptr_t base = 0; size_t tsize = 0;
         plat_main_module(&base, &tsize);
