@@ -19,7 +19,8 @@
 --     diambil dari garasi mana pun.
 --   * Yang tersimpan: model, plat, warna, dan isi bensin. Mod dan kerusakan tidak disimpan (mobil keluar dalam
 --     keadaan mulus, seperti SetVehicleFixed di aslinya). Warna disimpan di field warna: 1 + primer*1000 + sekunder (0 = belum pernah disimpan).
---   * Garasi Private (esx_property), garasi job (polisi / ambulans), pesawat dan perahu tidak ikut.
+--   * Garasi rumah (rumah.lua) memakai menu yang sama dan isi garasi yang sama.
+--   * Garasi job (polisi / ambulans), pesawat dan perahu tidak ikut.
 --   * "Kick pemain curang" tidak ada: kendaraan yang bukan milik cukup ditolak dengan pesan.
 
 local N = Native
@@ -467,6 +468,14 @@ CreateThread(function()
               local m = dalamMobil and C.DeleteMarker or C.PointMarker
               gambarMarker(m, gm.Spawner)
               if jr < m.x then zona, data = dalamMobil and "simpan" or "ambil", gm end
+            end
+          end
+          local gr = RUMAH and RUMAH.garasi and RUMAH.garasi(x, y, z, C.DrawDistance)   -- garasi rumah: hanya pemiliknya
+          if gr then
+            local m = dalamMobil and C.DeleteMarker or C.PointMarker
+            gambarMarker(m, gr.Spawner)
+            if jarak3(x, y, z, gr.Marker[1], gr.Marker[2], gr.Marker[3]) < m.x then
+              zona, data = dalamMobil and "simpan" or "ambil", gr
             end
           end
           for _, g in ipairs(ASURANSI_LIST) do
