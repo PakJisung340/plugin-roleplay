@@ -1407,7 +1407,7 @@ local PINJAMAN_DUTY = { stungun = true, nightstick = true, flashlight = true, co
                         pumpshotgun = true, smg = true, carbinerifle = true }
 local SENJATA_CEK_MS, SENJATA_PELURU_MS, SENJATA_ULANG_MS = 1000, 5000, 30000
 
-local function onDuty() return JOB ~= nil and JOB.duty ~= nil and ya(JOB.duty()) end
+local function onDuty() return JOB ~= nil and JOB.duty ~= nil and ya(JOB.duty()) and JOB.job() == 1 end   -- pinjaman dinas hanya polisi
 
 -- { nama pendek = peluru } semua senjata milik pribadi yang dikenali (pinjaman duty tidak ikut)
 local function senjataDiBadan(ped)
