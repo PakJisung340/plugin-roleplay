@@ -90,7 +90,6 @@ local pesawat = false
 local senyap = false
 local sedangMengetik = false
 local tSinkronAwal = 0
-local TAWARAN_MS = 20000      -- lama spanduk "terima nomor" tampil saat ponsel tertutup
 local DERING_KELUAR_MS = 30000   -- tidak diangkat selama ini: telepon diputus
 local DERING_MASUK_MS = 35000    -- cadangan di sisi penerima kalau kabar putus dari server hilang
 local soundDering = nil
@@ -349,7 +348,10 @@ function PHONE.terima(isi)
       if nomor then data.nomor, data.bg, data.sinkronAt = nomor, tonumber(bg) or 1, GetGameTimer() end
     elseif t == "K" then
       local n, nama = v:match("^(%d+)|(.*)$")
-      if n then data.kontak[#data.kontak + 1] = { nomor = n, nama = nama } end
+      if n then
+        for i = #data.kontak, 1, -1 do if data.kontak[i].nomor == n then table.remove(data.kontak, i) end end
+        data.kontak[#data.kontak + 1] = { nomor = n, nama = nama }
+      end
     elseif t == "P" then
       local p = parsePesan(v)
       if p then data.pesan[#data.pesan + 1] = p end
@@ -445,13 +447,12 @@ function PHONE.terimaNomor(isi, dari)
   nama = bersih(nama, 16)
   if nama == "" then nama = "Warga" end
   for i = #masukNomor, 1, -1 do if masukNomor[i].nomor == nomor then table.remove(masukNomor, i) end end
-  local t = { nomor = nomor, nama = nama, dari = dari, sampai = GetGameTimer() + TAWARAN_MS }
+  local t = { nomor = nomor, nama = nama, dari = dari }
   masukNomor[#masukNomor + 1] = t
   while #masukNomor > 10 do table.remove(masukNomor, 1) end
-  lapor(nama .. " membagikan nomornya", "info")
+  lapor(nama .. " membagikan nomornya\nbuka ponsel > Kontak untuk menyimpan", "info")
   bunyi("Text_Arrive_Tone")
   if ui and (ui.layar == "home" or ui.layar == "kontak" or ui.layar == "bagi") then
-    t.sampai = 0                                             -- langsung tampilkan pilihan simpan di ponsel
     ui.tawaran = t
     keLayar("nomor_aksi")
     blokirSampai = GetGameTimer() + 600                      -- tombol X yang sedang ditekan tidak langsung menyimpan
@@ -739,6 +740,13 @@ local function tambahKontak()
   lapor("Kontak " .. nama .. " disimpan", "success")
 end
 
+local function kontakUrut()                -- salinan daftar kontak, urut abjad
+  local t = {}
+  for i, k in ipairs(data.kontak) do t[i] = k end
+  table.sort(t, function(a, b) return a.nama:lower() < b.nama:lower() end)
+  return t
+end
+
 local function kontak()
   judul("Kontak", #data.kontak .. " kontak")
   local items = { { judul = "+ Tambah kontak", warna = C.biru, aksi = tambahKontak } }
@@ -746,7 +754,7 @@ local function kontak()
   if #masukNomor > 0 then
     items[#items + 1] = { judul = "Nomor dibagikan", kanan = #masukNomor .. " baru", ikon = "ic_kontak", warna = C.hijau, aksi = function() keLayar("nomor_masuk") end }
   end
-  for _, k in ipairs(data.kontak) do
+  for _, k in ipairs(kontakUrut()) do
     items[#items + 1] = { judul = k.nama, sub = k.nomor, ikon = "ic_kontak", aksi = function() menuKontak(k) end }
   end
   gambarDaftar(items, 108, 76, 9)
@@ -761,10 +769,7 @@ local function kontakAksi()
   judul(k.nama, k.nomor)
   local items = {
     { judul = "Telepon", ikon = "ic_telepon", aksi = function() mulaiTelepon(k.nomor, k.nama) end },
-    { judul = "Kirim pesan", ikon = "ic_pesan", aksi = function()
-        local teks = ketik(false, 90)
-        if teks then PHONE.kirimSms(k.nomor, teks) end
-      end },
+    { judul = "Kirim pesan", ikon = "ic_pesan", aksi = function() ui.lawan = k.nomor; keLayar("thread") end },
     { judul = "Hapus kontak", warna = C.merah, aksi = function()
         for i, x in ipairs(data.kontak) do if x.nomor == k.nomor then table.remove(data.kontak, i); break end end
         kirim("k- " .. k.nomor)
@@ -877,6 +882,7 @@ local function layarNomorAksi()
     hapusTawaran(t); ui.tawaran = nil
     ui.kontakPilih = { nomor = t.nomor, nama = t.nama }
     ui.layar, ui.sel, ui.off = "kontak_aksi", 1, 0
+    ui.riwayat = { { layar = "home", sel = 1, off = 0 }, { layar = "kontak", sel = 1, off = 0 } }
   end
   local items = {
     { judul = "Simpan kontak", ikon = "ic_kontak", aksi = function()
@@ -918,12 +924,7 @@ end
 
 local function pesan()
   judul("Pesan", belumDibaca() > 0 and (belumDibaca() .. " baru") or nil)
-  local items = { { judul = "+ Pesan baru", warna = C.biru, aksi = function()
-      local nomor = ketik(true, 12)
-      if not nomor then return end
-      ui.lawan = nomor
-      keLayar("thread")
-    end } }
+  local items = { { judul = "+ Pesan baru", warna = C.biru, aksi = function() keLayar("pilih_kontak") end } }
   for _, c in ipairs(percakapan()) do
     items[#items + 1] = {
       judul = namaKontak(c.lawan), sub = (c.akhir.arah == "o" and "Kamu: " or "") .. c.akhir.teks, ikon = "ic_pesan",
@@ -933,6 +934,25 @@ local function pesan()
   end
   gambarDaftar(items, 108, 76, 9)
   petunjuk("X buka    O kembali    L1/R1 halaman")
+  navDaftar(items, 9)
+  if tekan(202) then kembali() end
+end
+
+-- "Pesan baru": pilih penerima dari daftar kontak, lalu masuk ke obrolannya (O dari obrolan kembali ke daftar Pesan)
+local function pilihKontak()
+  judul("Kepada", #data.kontak .. " kontak")
+  local function buka(nomor) ui.lawan = nomor; ui.layar, ui.sel, ui.off = "thread", 1, 0 end
+  local items = {}
+  for _, k in ipairs(kontakUrut()) do
+    items[#items + 1] = { judul = k.nama, sub = k.nomor, ikon = "ic_kontak", aksi = function() buka(k.nomor) end }
+  end
+  items[#items + 1] = { judul = "Ketik nomor lain", sub = #data.kontak == 0 and "daftar kontak masih kosong" or nil,
+                        warna = C.biru, aksi = function()
+      local nomor = ketik(true, 12)
+      if nomor then buka(nomor) end
+    end }
+  gambarDaftar(items, 108, 76, 9)
+  petunjuk("X pilih    O kembali    L1/R1 halaman")
   navDaftar(items, 9)
   if tekan(202) then kembali() end
 end
@@ -968,7 +988,7 @@ local function thread()
   end
   if #msgs == 0 then T("Belum ada pesan. Tekan X untuk menulis.", 215, 400, 16, C.abu, "tengah") end
   RR(14, 770, 402, 50, C.kartu)
-  T("X tulis pesan", 215, 795, 18, C.biru, "tengah")
+  T("X  Masukkan pesan...", 215, 795, 18, C.biru, "tengah")
   petunjuk("X tulis    O kembali    Atas/Bawah gulir")
   if tekan(172) then ui.geser = math.min((ui.geser or 0) + 1, math.max(0, #msgs - 1)) end
   if tekan(173) then ui.geser = math.max((ui.geser or 0) - 1, 0) end
@@ -1476,6 +1496,7 @@ end
 ---------------------------------------------------------------- buka / tutup
 local LAYAR = {
   home = home, telepon = telepon, panggilan = layarPanggilan, kontak = kontak, kontak_aksi = kontakAksi, pesan = pesan, thread = thread,
+  pilih_kontak = pilihKontak,
   bagi = layarBagi, nomor_masuk = layarNomorMasuk, nomor_aksi = layarNomorAksi,
   bank = bank, bank_kontak = bankKontak, twitter = function() feed("twitter") end, yellow = function() feed("yellow") end,
   kalkulator = kalkulator, gps = gps, setelan = setelan, kamera = kamera, galeri = galeri, foto = fotoDetail, layanan = layarLayanan,
@@ -1732,31 +1753,6 @@ CreateThread(function()
       end
     else
       Wait(100)
-    end
-  end
-end)
-
----------------------------------------------------------------- spanduk terima nomor (ponsel tertutup)
-CreateThread(function()
-  while true do
-    local t = masukNomor[#masukNomor]
-    if t and not ui and not panggil and aktif() and not sekarat() and GetGameTimer() < t.sampai and not menuLainTerbuka() then
-      Wait(0)
-      N.DRAW_RECT(0.5, 0.045, 0.46, 0.04, 30, 90, 170, 220)
-      N.SET_TEXT_FONT(4); N.SET_TEXT_SCALE(0.0, 0.34); N.SET_TEXT_COLOUR(255, 255, 255, 255); N.SET_TEXT_CENTRE(true)
-      N.BEGIN_TEXT_COMMAND_DISPLAY_TEXT("STRING")
-      N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(t.nama .. " (" .. t.nomor .. ")   L1 + X simpan   L1 + O tolak")
-      N.END_TEXT_COMMAND_DISPLAY_TEXT(0.5, 0.030, 0)
-      if tahan(205) and tekan(201) then
-        simpanKontak(t.nomor, t.nama); hapusTawaran(t)
-        lapor("Kontak " .. t.nama .. " disimpan", "success")
-        PHONE.buka("kontak_aksi")                            -- langsung bisa kirim pesan / telepon
-        if ui then ui.kontakPilih = { nomor = t.nomor, nama = t.nama } end
-      elseif tahan(205) and tekan(202) then
-        hapusTawaran(t)
-      end
-    else
-      Wait(200)
     end
   end
 end)
