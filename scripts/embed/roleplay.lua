@@ -592,7 +592,7 @@ local function receive(now, maxPkt)
     if not d then return end
     if d:sub(1, 6) == MAGIC then lastServer = now end   -- balasan apa pun = server hidup
     -- ping server: selisih kirim "L" sampai balasan pertama yang bukan posisi teman
-    if pingKirim and d:sub(1, 6) == MAGIC and d:sub(1, 7) ~= MAGIC .. "S" and d:sub(1, 7) ~= MAGIC .. "P" and d:sub(1, 7) ~= MAGIC .. "V" and d:sub(1, 7) ~= MAGIC .. "G" and d:sub(1, 7) ~= MAGIC .. "R" and d:sub(1, 7) ~= MAGIC .. "f" and d:sub(1, 7) ~= MAGIC .. "B" and d:sub(1, 7) ~= MAGIC .. "T" and d:sub(1, 7) ~= MAGIC .. "U" and d:sub(1, 7) ~= MAGIC .. "d" and d:sub(1, 7) ~= MAGIC .. "k" and d:sub(1, 7) ~= MAGIC .. "b" and d:sub(1, 7) ~= MAGIC .. "h" and d:sub(1, 7) ~= MAGIC .. "t" and d:sub(1, 7) ~= MAGIC .. "s" and d:sub(1, 7) ~= MAGIC .. "r" and d:sub(1, 7) ~= MAGIC .. "w" then
+    if pingKirim and d:sub(1, 6) == MAGIC and d:sub(1, 7) ~= MAGIC .. "S" and d:sub(1, 7) ~= MAGIC .. "P" and d:sub(1, 7) ~= MAGIC .. "V" and d:sub(1, 7) ~= MAGIC .. "G" and d:sub(1, 7) ~= MAGIC .. "R" and d:sub(1, 7) ~= MAGIC .. "f" and d:sub(1, 7) ~= MAGIC .. "B" and d:sub(1, 7) ~= MAGIC .. "T" and d:sub(1, 7) ~= MAGIC .. "U" and d:sub(1, 7) ~= MAGIC .. "d" and d:sub(1, 7) ~= MAGIC .. "k" and d:sub(1, 7) ~= MAGIC .. "b" and d:sub(1, 7) ~= MAGIC .. "h" and d:sub(1, 7) ~= MAGIC .. "t" and d:sub(1, 7) ~= MAGIC .. "s" and d:sub(1, 7) ~= MAGIC .. "r" and d:sub(1, 7) ~= MAGIC .. "w" and d:sub(1, 7) ~= MAGIC .. "m" then
       pingMs = now - pingKirim; pingKirim = nil
     end
     local jenis = d:sub(1, 7)
@@ -673,6 +673,11 @@ local function receive(now, maxPkt)
         if not ok then log("roleplay: DUNIA.snapshot error: " .. tostring(e)) end
       end
     end
+    if jenis == MAGIC .. "m" and MOTEL and MOTEL.daftar then            -- motel.lua: daftar kamar
+      local isiMotel = kumpulPotong("m", d:sub(8))
+      if isiMotel then pcall(MOTEL.daftar, isiMotel) end
+    end
+    if jenis == MAGIC .. "n" and MOTEL and MOTEL.hasil then pcall(MOTEL.hasil, d:sub(8)) end   -- motel.lua: hasil sewa
     if jenis == MAGIC .. "b" and INVENTORY and INVENTORY.bagasiPaket then            -- bagasi kendaraan: balasan / dorongan dari relay
       local ok, e = pcall(INVENTORY.bagasiPaket, d:sub(8))
       if not ok then log("roleplay: INVENTORY.bagasiPaket error: " .. tostring(e)) end
@@ -2020,6 +2025,7 @@ function ROLEPLAY.kirimKondisi(payload) if aktif and idPemain then native.udp_se
 -- perintah bagasi kendaraan ke relay (inventory.lua): "v|c <kunci> <seq>" atau "s|t <kunci> <kode> <jumlah> <seq>"
 function ROLEPLAY.kirimBagasi(payload) if aktif and idPemain then native.udp_send(MAGIC .. "b" .. idPemain .. " " .. payload) end end
 -- perintah society ke relay (job.lua): "m <job>", "d <job> <jumlah>", "w <job> <jumlah>", "l <job> <halaman>", "o <job>", "s <job> <id> <grade>"
+function ROLEPLAY.kirimMotel(payload) if aktif and idPemain then native.udp_send(MAGIC .. "m" .. idPemain .. " " .. payload) end end
 function ROLEPLAY.kirimRadio(payload) if aktif and idPemain then native.udp_send(MAGIC .. "r" .. idPemain .. " " .. payload) end end
 function ROLEPLAY.kirimSociety(payload) if aktif and idPemain then native.udp_send(MAGIC .. "s" .. idPemain .. " " .. payload) end end
 -- perintah ponsel ke relay (phone.lua): "n", "m <nomor>|<teks>", "c <nomor>", ... (lihat phone_server.py)
