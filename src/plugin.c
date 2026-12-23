@@ -18,7 +18,6 @@
 #include "shv_lua.h"
 #include "mic.h"
 #include "voice.h"
-#include "tiket.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -257,11 +256,6 @@ int attr_public plugin_load(int argc, const char *argv[])
 {
     (void)argc; (void)argv;
     if (__sync_lock_test_and_set(&g_started, 1)) return 0;   /* cegah thread init ganda */
-    if (!tiket_sah()) {                                       /* tidak dibuka lewat launcher: diam saja */
-        plat_log("berhenti: tidak ada tiket dari launcher");
-        plat_notify("Roleplay hanya bisa dibuka\nlewat launcher JISUNG PATCH");
-        return 0;
-    }
     return plat_start_thread(init_thread, NULL) == 0 ? 0 : -1;
 }
 
