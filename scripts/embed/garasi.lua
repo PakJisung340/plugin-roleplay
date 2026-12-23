@@ -460,6 +460,15 @@ CreateThread(function()
               if jr2 < C.DeleteMarker.x then zona, data = "simpan", g end
             end
           end
+          local gm = JOB and JOB.garasiMafia and JOB.garasiMafia()     -- garasi mafia: kendaraan pribadi, hanya anggota
+          if gm then
+            local jr = jarak3(x, y, z, gm.Marker[1], gm.Marker[2], gm.Marker[3])
+            if jr < C.DrawDistance then
+              local m = dalamMobil and C.DeleteMarker or C.PointMarker
+              gambarMarker(m, gm.Spawner)
+              if jr < m.x then zona, data = dalamMobil and "simpan" or "ambil", gm end
+            end
+          end
           for _, g in ipairs(ASURANSI_LIST) do
             local jr = jarak3(x, y, z, g.Marker[1], g.Marker[2], g.Marker[3])
             if jr < C.DrawDistance and not dalamMobil then
