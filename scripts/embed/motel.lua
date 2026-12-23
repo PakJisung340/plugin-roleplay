@@ -57,9 +57,10 @@ local function pasangBlip()
     local b = N.ADD_BLIP_FOR_COORD(m.x, m.y, m.z)
     if BLIP_AMAN then BLIP_AMAN[b] = true end
     N.SET_BLIP_SPRITE(b, 475)
+    N.SET_BLIP_DISPLAY(b, 4)                      -- tampil di peta dan radar untuk semua pemain
     N.SET_BLIP_COLOUR(b, m.status == 1 and 2 or (m.status == 2 and 1 or 3))
     N.SET_BLIP_SCALE(b, 0.8)
-    N.SET_BLIP_AS_SHORT_RANGE(b, m.status ~= 1)
+    N.SET_BLIP_AS_SHORT_RANGE(b, false)
     N.BEGIN_TEXT_COMMAND_SET_BLIP_NAME("STRING")
     N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(m.status == 1 and "Kamar motelku" or "Motel")
     N.END_TEXT_COMMAND_SET_BLIP_NAME(b)
@@ -198,9 +199,7 @@ local function menuPintu()
   local m = cari(menu.no)
   if not m or m.status == 2 then menu = nil; return end
   local pilihan = m.status == 1
-    and { { "Masuk kamar", function() jalankan(function() masuk(m) end) end },
-          { "Perpanjang 1 minggu (" .. uang(HARGA) .. ")", function() sewa(m.no) end },
-          { "Berhenti sewa (uang tidak kembali)", function() kirim("b " .. m.no); pollAt = GetGameTimer() + 600 end } }
+    and { { "Masuk kamar", function() jalankan(function() masuk(m) end) end } }
     or { { "Sewa 1 minggu (" .. uang(HARGA) .. ")", function() sewa(m.no) end } }
   N.DISABLE_ALL_CONTROL_ACTIONS(0)
   if tekan(172) then menu.sel = menu.sel - 1 end
