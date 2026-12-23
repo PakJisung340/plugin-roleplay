@@ -93,6 +93,14 @@ local JOBS = {
   { id = 12, nama = "Penjahit",        bebas = true, gaji = 0, sprite = 366, warna = 4, blip = "Ruang Ganti Penjahit",
     base = { x = 706.73, y = -960.9, z = 29.39 } },
 }
+-- Job 13-17 = MAFIA. Nama dan markas dikirim relay.py (diatur admin lewat admin_gui.py tab Mafia); "aktif" false = slot belum dibuat.
+for id = 13, 17 do
+  JOBS[id] = { id = id, nama = "Mafia " .. (id - 12), mafia = true, aktif = false, gaji = 200, sprite = 84, warna = 40,
+    armada = { { "schafter3", "Sedan" }, { "btype", "Roosevelt" }, { "sandking", "4x4" }, { "burrito3", "Van" }, { "mesa", "Mesa" } } }
+  TITIK = TITIK or {}
+  TITIK[id] = { stasiun = {}, grade = { { "soldato", "Soldato" }, { "capo", "Capo" }, { "consigliere", "Consigliere" },
+                                        { "underboss", "Underboss" }, { "boss", "Bos" } } }
+end
 
 -- armory polisi (seperti Config.AuthorizedWeapons di lucky_polisi): { kode, nama, peluru }
 local ARSENAL = {
@@ -500,6 +508,8 @@ local function dutyOff()
   state.duty = false
   if state.job == 1 then
     for _, w in ipairs(ARSENAL) do N.REMOVE_WEAPON_FROM_PED(me(), native.joaat(w[1])) end
+  elseif JOB.mafia(state.job) then
+    for _, w in ipairs(JOB.SENJATA_MAFIA) do N.REMOVE_WEAPON_FROM_PED(me(), native.joaat(w[1])) end
   end
   if ada(muatan) then N.DETACH_ENTITY(muatan, true, true) end
   muatan = nil
@@ -522,6 +532,8 @@ function JOB.menuTerbuka() return menu ~= nil end   -- dipakai inventory.lua sup
 function JOB.bebas(id) return JOBS[id] ~= nil and JOBS[id].bebas == true end     -- job bebas (6-12): dipakai pekerjaan.lua
 function JOB.jumlah() return #JOBS end
 function JOB.namaJob(id) return JOBS[id] and JOBS[id].nama or "?" end
+function JOB.mafia(id) return JOBS[id] ~= nil and JOBS[id].mafia == true end
+function JOB.tampil(id) return JOBS[id] ~= nil and (not JOBS[id].mafia or JOBS[id].aktif) end   -- slot mafia kosong disembunyikan
 
 -- dipanggil jisung_admin.lua: admin menetapkan job (0 = pengangguran)
 function JOB.setJob(id, dariAdmin, grade)
@@ -1016,6 +1028,35 @@ function menuArsenal()
   bukaMenu("ARMORY POLISI", item)
 end
 
+JOB.SENJATA_MAFIA = {
+  { "weapon_pistol", "Pistol", 120 }, { "weapon_appistol", "AP pistol", 120 }, { "weapon_revolver", "Revolver", 60 },
+  { "weapon_microsmg", "Micro SMG", 150 }, { "weapon_knife", "Pisau", 1 }, { "weapon_bat", "Tongkat bisbol", 1 },
+}
+
+function menuArsenalMafia()
+  local item = {}
+  for _, a in ipairs(JOB.SENJATA_MAFIA) do
+    item[#item + 1] = { a[2], function()
+      if not state.duty then lapor("nyalakan duty dulu"); return end
+      beriSenjata(a[1], a[3], a[2] .. " diambil")
+    end }
+  end
+  item[#item + 1] = { "Tutup", function() end }
+  bukaMenu("GUDANG SENJATA", item)
+end
+
+function menuMafia()
+  bukaMenu("MAFIA", {
+    { "Borgol / ikat", function() if kePemainDekat("borgol 1", 6.0) then lapor("sandera diikat") end end },
+    { "Lepas ikatan", function() kePemainDekat("borgol 0", 6.0) end },
+    { "Seret", function() if SERET then SERET.mulai() end end },
+    { "Berhenti seret", function() if SERET then SERET.berhenti() end end },
+    { "Masukkan ke mobil", function() kePemainDekat("masuk_mobil", 8.0) end },
+    { "Keluarkan dari mobil", function() kePemainDekat("keluar_mobil", 8.0) end },
+    { "Cek kartu ID", function() kePemainDekat("cekid", 6.0) end },
+    { "Tutup", function() end } })
+end
+
 function menuMarkas()
   local j = jobAktif()
   if not j then return end
@@ -1032,6 +1073,10 @@ function menuMarkas()
     item[#item + 1] = { "Simpan kendaraan", function()
       if ada(kendaraanKerja) then hapusKendaraan(); lapor("kendaraan disimpan") else lapor("tidak ada kendaraan kerja") end
     end }
+  end
+  if j.mafia then
+    item[#item + 1] = { "Gudang senjata", function() menuArsenalMafia() end }
+    item[#item + 1] = { "Boss menu", function() JOB.bukaBoss() end }
   end
   if j.id == 1 then
     item[#item + 1] = { "Armory", function() menuArsenal() end }
@@ -1186,6 +1231,10 @@ function menuUmum()
   if j then
     if bekerja(1) then item[#item + 1] = { "Menu polisi", function() menuPolisi() end } end
     if bekerja(2) then item[#item + 1] = { "Menu mekanik", function() menuMekanik(kendaraanTerdekat()) end } end
+    if j.mafia and state.duty then item[#item + 1] = { "Menu mafia", function() menuMafia() end } end
+    if j.mafia then item[#item + 1] = { state.duty and "Duty: ON (matikan)" or "Duty: OFF (nyalakan)", function()
+      if state.duty then dutyOff() else state.duty = true end
+    end } end
     if bekerja(3) then item[#item + 1] = { "Menu medis", function() menuMedis() end } end
     if not j.bebas and (not (TITIK and TITIK[j.id]) or state.grade == #TITIK[j.id].grade - 1) then      -- job bebas dipilih sendiri di Job Center; job whitelist: hanya boss yang merekrut (esx_society)
     item[#item + 1] = { "Rekrut teman jadi " .. j.nama, function()
@@ -1376,6 +1425,58 @@ function K.menuAksi(st)
 end
 
 ---------------------------------------------------------------- boss menu (esx_society:openBossMenu)
+function JOB.bukaBoss() K.menuBoss() end
+
+function JOB.bukaBrankas() menuBrankas() end
+
+function JOB.hapusBlipMafia()
+  for _, b in ipairs(JOB.blipMafia or {}) do hapusBlip(b) end
+  JOB.blipMafia, JOB.kunciBlipMafia = {}, nil
+end
+
+function JOB.segarBlipMafia()
+  local j = jobAktif()
+  local kunci = j and j.mafia and j.data and (j.id .. "|" .. j.data) or nil
+  local utuh = kunci == JOB.kunciBlipMafia
+  for _, b in ipairs(JOB.blipMafia or {}) do
+    if not ya(N.DOES_BLIP_EXIST(b)) then utuh = false end
+  end
+  if utuh then return end
+  JOB.hapusBlipMafia()
+  if not kunci then return end
+  local function pasang(p, sprite, warna, nama)
+    if p then JOB.blipMafia[#JOB.blipMafia + 1] = buatBlip(p.x, p.y, p.z, sprite, warna, nama) end
+  end
+  pasang(j.base, j.sprite, j.warna, "Markas " .. j.nama)
+  pasang(j.brankas, 108, 2, "Brankas " .. j.nama)
+  pasang(j.garasi, 357, 3, "Garasi " .. j.nama)
+  for _, p in ipairs(j.blipLain or {}) do pasang(p, p.sprite, p.warna, p.nama) end
+  JOB.kunciBlipMafia = kunci
+end
+
+function JOB.garasiMafia()          -- dipakai garasi.lua
+  local j = jobAktif()
+  local g = j and j.mafia and j.garasi
+  if not g then return nil end
+  local m = { g.x, g.y, g.z }
+  return { nama = "Garasi_" .. j.nama, Marker = m, Spawner = { g.x, g.y, g.z - 1.0 }, Deleter = m, Heading = g.h }
+end
+
+function menuBrankas()
+  local j = jobAktif()
+  if not (j and j.mafia) then return end
+  ROLEPLAY.kirimSociety("m " .. j.id)
+  local item = {
+    { "Barang & senjata", function()
+      if INVENTORY and INVENTORY.bukaBagasi then INVENTORY.bukaBagasi("0-F" .. j.id, "BRANKAS") end
+    end },
+    { "Setor uang", function() K.menuNominal(false) end },
+  }
+  if K.boss() then item[#item + 1] = { "Tarik uang", function() K.menuNominal(true) end } end
+  item[#item + 1] = { "Tutup", function() end }
+  bukaMenu("BRANKAS " .. j.nama:upper(), item)
+end
+
 function K.judulBoss() return "BOSS MENU - KAS " .. (K.kas[state.job] and rupiah(K.kas[state.job]) or "...") end
 
 function K.menuBoss()
@@ -1405,7 +1506,7 @@ function K.menuNominal(tarik)
       K.menuBoss()
     end }
   end
-  item[#item + 1] = { "Kembali", function() K.menuBoss() end }
+  item[#item + 1] = { "Kembali", function() if K.boss() then K.menuBoss() end end }
   bukaMenu(tarik and "JUMLAH YANG DITARIK" or "JUMLAH YANG DISETOR", item)
 end
 
@@ -1465,7 +1566,34 @@ end
 function JOB.terimaSociety(p)
   local c, sisa = p:match("^(%a) (.*)$")
   if not c then return end
-  if c == "m" then
+  if c == "k" then              -- "k 13|nama|markas|brankas|garasi|blip,blip" dari relay
+    local id, n, m, b, g, bl = sisa:match("^(%d+)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|(.*)$")
+    local j = JOBS[tonumber(id) or 0]
+    if not (j and j.mafia) then return end
+    local function titik(s)
+      local t = {}
+      for v in s:gmatch("%S+") do t[#t + 1] = tonumber(v) end
+      if #t >= 3 then return { x = t[1], y = t[2], z = t[3], h = t[4] or 0.0 } end
+    end
+    j.nama, j.aktif = n, true
+    j.base, j.brankas, j.garasi = titik(m), titik(b), titik(g)
+    j.blipLain = {}
+    for e in bl:gmatch("[^,]+") do
+      local s, w, x, y, z, nm = e:match("^(%d+) (%d+) (%S+) (%S+) (%S+) (.+)$")
+      if s then j.blipLain[#j.blipLain + 1] = { sprite = tonumber(s), warna = tonumber(w), x = tonumber(x), y = tonumber(y), z = tonumber(z), nama = nm } end
+    end
+    j.data = sisa
+  elseif c == "a" then           -- daftar mafia yang masih ada
+    local ada = {}
+    for id in sisa:gmatch("%d+") do ada[tonumber(id)] = true end
+    for id = 13, 17 do
+      if not ada[id] then
+        local j = JOBS[id]
+        j.aktif, j.base, j.brankas, j.garasi, j.blipLain, j.data = false, nil, nil, nil, nil, nil
+      end
+    end
+    JOB.segarBlipMafia()
+  elseif c == "m" then
     local job, uang = sisa:match("^(%d+) (%d+)$")
     job, uang = tonumber(job), tonumber(uang)
     if job then
@@ -1546,6 +1674,8 @@ local function titikDekat()
       end, 120, 255, 160 }
     end
   end
+  if j and j.mafia and j.base then daftar[#daftar + 1] = { j.base, "Markas " .. j.nama, menuMarkas, 200, 40, 40 } end
+  if j and j.mafia and j.brankas then daftar[#daftar + 1] = { j.brankas, "Brankas " .. j.nama, function() JOB.bukaBrankas() end, 60, 200, 90 } end
   for _, w in ipairs(WARUNG) do daftar[#daftar + 1] = { w, "Warung (beli makanan & minuman)", menuWarung, 90, 220, 90 } end
   local dekat
   for _, d in ipairs(daftar) do
@@ -1622,6 +1752,8 @@ local function tindakanLapangan()
   if bekerja(1) then
     if dekatTeman(3.0) or kendaraanTerdekat() then return "[D-pad Kanan] Menu polisi", menuPolisi end
   end
+  local jm = jobAktif()
+  if jm and jm.mafia and state.duty and dekatTeman(3.0) then return "[D-pad Kanan] Menu mafia", menuMafia end
   if bekerja(5) then
     if dekatTeman(3.0) then return "[D-pad Kanan] Jual ke teman", menuJual end
   end
@@ -1726,6 +1858,7 @@ CreateThread(function()
       pasangBlip()
       hapusBlip(blipPasien); blipPasien = nil
       hapusBlip(blipPedagang); blipPedagang = nil
+      JOB.hapusBlipMafia()
     end
     Wait(0)
   end
