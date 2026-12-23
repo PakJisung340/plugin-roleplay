@@ -148,6 +148,11 @@ local function muatIkon(kode, tingkat)
 end
 
 ---------------------------------------------------------------- data
+-- nama pendek (mis. "pistol") -> { kode game, nama tampil }; dipakai senjata yang disimpan di bagasi
+local WP = {}
+for _, d in ipairs(SENJATA) do WP[(d[1]:lower():gsub("^weapon_", ""))] = d end
+local BERAT_SENJATA_BAGASI = 2.0   -- kg per senjata di bagasi (sama dengan relay.py)
+
 local ITEM = {}
 for _, it in ipairs(DAFTAR) do ITEM[it.kode] = it end
 
@@ -282,19 +287,28 @@ local function listBagasi(isi)
                         lapar = it.lapar, haus = it.haus, ref = it }
     end
   end
+  for _, w in ipairs(isi and isi.senjata or {}) do       -- senjata tampil paling depan, satu slot per senjata
+    table.insert(out, 1, { kode = WP[w.nama][1], nama = WP[w.nama][2], jenis = "senjata", pendek = w.nama,
+                           peluru = w.peluru, jml = w.peluru, berat = BERAT_SENJATA_BAGASI, ket = "Senjata" })
+  end
   return out
 end
 
 local function beratBagasi(isi)
   local b = 0.0
   for kode, n in pairs(isi or {}) do if ITEM[kode] then b = b + ITEM[kode].berat * n end end
+  if isi and isi.senjata then b = b + #isi.senjata * BERAT_SENJATA_BAGASI end
   return b
 end
 
 local function parseIsiBagasi(s)
-  local t = {}
+  local t = { senjata = {} }
   if s and s ~= "-" then
-    for k, n in s:gmatch("([a-z0-9]+)%.(%d+)") do t[k] = tonumber(n) end
+    for k, n in s:gmatch("([a-z0-9_]+)%.(%d+)") do
+      local nama = k:match("^wp_(.+)$")
+      if not nama then t[k] = tonumber(n)
+      elseif WP[nama] then t.senjata[#t.senjata + 1] = { nama = nama, peluru = tonumber(n) } end
+    end
   end
   return t
 end
@@ -314,6 +328,18 @@ local function tambahPaksa(kode, n)
   cacheAt = -10000
 end
 
+local function namaBarang(kode)
+  local wp = kode:match("^wp_(.+)$")
+  if wp then return WP[wp] and WP[wp][2] or wp end
+  return ITEM[kode] and ITEM[kode].nama or kode
+end
+
+-- batal simpan: barang / senjata kembali ke pemain (untuk senjata, n = jumlah peluru)
+local function kembalikanKeTas(kode, n)
+  local wp = kode:match("^wp_(.+)$")
+  if wp then INVENTORY.pasangSenjata(wp, n) else tambahPaksa(kode, n) end
+end
+
 -- s = simpan ke bagasi, t = ambil dari bagasi. Dikirim ulang (seq sama) sampai dibalas relay; lihat prosesBagasi.
 local function kirimOp(op, key, kode, n)
   local seq = seqBagasi()
@@ -330,8 +356,8 @@ local function prosesBagasi()
       if p.coba >= BAGASI_COBA_MAKS then
         bgsTunda[seq] = nil
         if p.op == "s" then
-          tambahPaksa(p.kode, p.n)
-          notif("server bagasi tidak merespons\n" .. (ITEM[p.kode] and ITEM[p.kode].nama or p.kode) .. " dikembalikan")
+          kembalikanKeTas(p.kode, p.n)
+          notif("server bagasi tidak merespons\n" .. namaBarang(p.kode) .. " dikembalikan")
         else
           notif("server bagasi tidak merespons")
         end
@@ -352,13 +378,24 @@ function INVENTORY.bagasiPaket(d)
   local p = bgsTunda[seq]
   if not p then return end
   bgsTunda[seq] = nil
-  local nama = ITEM[p.kode] and ITEM[p.kode].nama or p.kode
+  local nama = namaBarang(p.kode)
+  local wp = p.kode:match("^wp_(.+)$")
   if p.op == "s" then
     if hasil == "ok" then
-      notif("disimpan ke bagasi: " .. nama .. " x" .. p.n)
+      notif("disimpan ke bagasi: " .. nama .. (wp and "" or (" x" .. p.n)))
     else
-      tambahPaksa(p.kode, p.n)
+      kembalikanKeTas(p.kode, p.n)
       notif((hasil == "penuh" and "bagasi penuh" or "bagasi menolak") .. "\n" .. nama .. " dikembalikan")
+    end
+  elseif wp then                                   -- ambil senjata: n = peluru (boleh 0)
+    if hasil ~= "ok" then
+      notif(nama .. " sudah tidak ada di bagasi")
+    elseif not sekarat() and INVENTORY.bolehTerimaSenjata(wp) then
+      INVENTORY.pasangSenjata(wp, n)
+      notif("diambil dari bagasi: " .. nama)
+    else
+      kirimOp("s", p.key, p.kode, n)
+      notif(nama .. " tidak bisa dibawa\ndikembalikan ke bagasi")
     end
   else
     if hasil == "ok" and n > 0 then
@@ -1171,9 +1208,16 @@ end
 ---------------------------------------------------------------- bagasi: aksi + input
 local function simpanKeBagasi(it, n)
   local b = bgs
-  if it.jenis ~= "makanan" then notif("hanya makanan dan bahan kerja\nyang bisa disimpan di bagasi"); return end
+  if it.jenis == "uang" then notif("uang tidak bisa disimpan di bagasi"); return end
   if not b.isi then notif("memuat bagasi..."); return end
   if next(bgsTunda) then notif("tunggu sebentar"); return end
+  if it.jenis == "senjata" then
+    if not INVENTORY.senjataPribadi(it.kode) then notif("senjata dinas (pinjaman armory)\ntidak bisa disimpan"); return end
+    if beratBagasi(b.isi) + BERAT_SENJATA_BAGASI > BAGASI_BERAT_MAKS + 0.0001 then notif("bagasi penuh"); return end
+    local nama, peluru = INVENTORY.lepasSenjata(it.kode)       -- lepas dulu; kembali kalau relay menolak
+    if nama then kirimOp("s", b.key, "wp_" .. nama, peluru) end
+    return
+  end
   local d = ITEM[it.kode]
   n = math.min(math.floor(n), stok[it.kode] or 0)
   if not d or n < 1 then return end
@@ -1186,6 +1230,14 @@ local function ambilDariBagasi(it, n)
   local b = bgs
   if not b.isi then notif("memuat bagasi..."); return end
   if next(bgsTunda) then notif("tunggu sebentar"); return end
+  if it.jenis == "senjata" then
+    if not INVENTORY.bolehTerimaSenjata(it.pendek) then
+      notif("tidak bisa diambil\nsudah punya senjata itu / sudah " .. INVENTORY.maksSenjata() .. " senjata")
+      return
+    end
+    kirimOp("t", b.key, "wp_" .. it.pendek, it.peluru)
+    return
+  end
   n = math.min(math.floor(n), b.isi[it.kode] or 0)
   if n < 1 then return end
   if not INVENTORY.muat(it.kode, n) then notif("inventory penuh"); return end
@@ -1213,7 +1265,7 @@ local function inputBagasi(daftar)
     end
     if tekan(175) and b.sel < nB and b.sel % KOL ~= 0 then b.sel = b.sel + 1 end
     local it = d[b.sel]
-    local maks = it and it.jml or 1
+    local maks = (it and it.jenis == "makanan") and it.jml or 1
     if tekan(TOMBOL_KURANG) then b.jml = b.jml - 1 end
     if tekan(TOMBOL_TAMBAH) then b.jml = b.jml + 1 end
     b.jml = math.max(1, math.min(maks, b.jml))
@@ -1241,7 +1293,7 @@ local function inputBagasi(daftar)
   if fokus0 ~= b.fokus or sel0 ~= sel1 then b.jml = 1 end      -- ganti pilihan: jumlah kembali ke 1
   if b.fokus == "kanan" then                                   -- isi bagasi bisa berkurang karena pemain lain
     local it = d[b.sel]
-    b.jml = math.max(1, math.min(it and it.jml or 1, b.jml))
+    b.jml = math.max(1, math.min((it and it.jenis == "makanan") and it.jml or 1, b.jml))
   end
 end
 
@@ -1254,8 +1306,8 @@ function INVENTORY.bukaBagasi(key, teksPlat)
   bgs = { key = key, platTeks = teksPlat or key, fokus = "kiri", sel = 1, jml = 1, baris = 0, daftar = {}, isi = nil, mulai = now, pollAt = now }
   terbuka, sel, bukaAt, barisAwal, cacheAt = true, 1, now, 0, -10000
   local daftar = daftarItem()
-  for i, it in ipairs(daftar) do                      -- mulai di barang pertama yang bisa disimpan (bukan uang / senjata)
-    if it.jenis == "makanan" then sel = i; break end
+  for i, it in ipairs(daftar) do                      -- mulai di barang pertama yang bisa disimpan (bukan uang)
+    if it.jenis ~= "uang" then sel = i; break end
   end
   jumlahBeri = minJumlah(daftar[sel])
   kirimBagasi(string.format("v %s %d", key, seqBagasi()))
@@ -1518,6 +1570,31 @@ local function kembalikanSenjata(i, peluru)
   cacheAt = -10000
 end
 
+-- boleh menerima (dari pemain lain / bagasi): belum punya senjata itu dan masih ada tempat
+function INVENTORY.bolehTerimaSenjata(nama)
+  local i = DARI_PENDEK[nama]
+  if not i or ya(N.HAS_PED_GOT_WEAPON(N.PLAYER_PED_ID(), HASH_SENJATA[i], false)) then return false end
+  return INVENTORY.bisaBawaSenjata(nama)
+end
+
+-- lepas senjata pribadi dari badan; hasil: nama pendek, peluru (nil kalau tidak bisa)
+function INVENTORY.lepasSenjata(kode)
+  local nama = namaSenjata(kode)
+  local i = DARI_PENDEK[nama]
+  if not i or not INVENTORY.senjataPribadi(kode) then return nil end
+  local ped, h = N.PLAYER_PED_ID(), HASH_SENJATA[i]
+  if not ya(N.HAS_PED_GOT_WEAPON(ped, h, false)) then notif("senjata sudah tidak ada"); return nil end
+  local peluru = math.max(0, math.min(9999, math.floor(tonumber(N.GET_AMMO_IN_PED_WEAPON(ped, h)) or 0)))
+  N.REMOVE_WEAPON_FROM_PED(ped, h)
+  cacheAt = -10000
+  return nama, peluru
+end
+
+function INVENTORY.pasangSenjata(nama, peluru)
+  local i = DARI_PENDEK[nama]
+  if i then kembalikanSenjata(i, peluru) end
+end
+
 -- pemberi: senjata dilepas dari badan dan dikirim ke target ({id=, label=}). true kalau terkirim.
 function INVENTORY.serahSenjata(it, target)
   local i = DARI_PENDEK[namaSenjata(it.kode)]
@@ -1538,8 +1615,8 @@ function INVENTORY.terimaSenjata(nama, n, dari, siapa)
   if not i then return end
   local peluru = math.max(0, math.min(9999, math.floor(tonumber(n) or 0)))
   local tampil = NAMA_TAMPIL[nama] or nama
-  if sekarat() or not (ROLEPLAY.siap and ROLEPLAY.siap()) or not INVENTORY.bisaBawaSenjata(nama) then
-    notif("tidak bisa membawa lebih dari " .. MAKS_SENJATA .. " senjata\n" .. tampil .. " ditolak")
+  if sekarat() or not (ROLEPLAY.siap and ROLEPLAY.siap()) or not INVENTORY.bolehTerimaSenjata(nama) then
+    notif("sudah punya senjata itu / sudah " .. MAKS_SENJATA .. " senjata\n" .. tampil .. " ditolak")
     ROLEPLAY.kirimJob("inv_penuh wp_" .. nama .. " " .. peluru)
     return
   end
