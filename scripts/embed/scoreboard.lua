@@ -129,14 +129,17 @@ local function gambar()
   local ids = {}
   local namaJob = {}
   local nJob = (JOB and JOB.jumlah and JOB.jumlah()) or 0
-  for i = 1, nJob do ids[#ids + 1] = i; namaJob[i] = JOB.namaJob(i) end
+  for i = 1, nJob do
+    if not (JOB.mafia and JOB.mafia(i)) then ids[#ids + 1] = i; namaJob[i] = JOB.namaJob(i) end     -- job mafia tidak ditampilkan
+  end
+  nJob = #ids
   if nJob > 0 then
     local hitung = hitungJob(pemain)
     local lebarSel = LEBAR / nJob
     for i = 1, nJob do
       local cx = kiri + lebarSel * (i - 0.5)
-      teks(namaJob[i], cx, yJob + 0.006, 0.30, 255, 255, 255, true)
-      teks(tostring(hitung[i] or 0), cx, yJob + 0.024, 0.40, 255, 255, 255, true)
+      teks(namaJob[ids[i]], cx, yJob + 0.006, 0.30, 255, 255, 255, true)
+      teks(tostring(hitung[ids[i]] or 0), cx, yJob + 0.024, 0.40, 255, 255, 255, true)
     end
   end
 
