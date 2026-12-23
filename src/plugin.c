@@ -268,7 +268,6 @@ int attr_public plugin_load(int argc, const char *argv[])
 int attr_public plugin_unload(int argc, const char *argv[])
 {
     (void)argc; (void)argv;
-    remove("/data/GoldHEN/plugins/roleplay.prx");
     mic_stop();
     voice_stop();
     shv_unhook_all();
