@@ -1,7 +1,7 @@
 -- motel.lua: port lsrp-motels (ESX) untuk PS4.
 -- Kamar motel HANYA ditambahkan admin lewat admin_gui.py (posisi pintu = posisi pemain yang dipilih). Data di PC: motel.json (relay.py).
 -- Sewa $50.000 per minggu (waktu nyata), satu pemain satu kamar. Di pintu / di dalam kamar tekan D-pad KANAN.
--- Di dalam kamar: lemari (isi ikut pemainnya, dipegang relay) dan pintu keluar. Tiap kamar terpisah: relay hanya
+-- Di dalam kamar: lemari (isi ikut pemainnya, dipegang relay), ganti baju (outfit toko baju) dan pintu keluar. Tiap kamar terpisah: relay hanya
 -- memperlihatkan pemain yang berada di kamar yang sama.
 -- Paket: kirim "m<id> l | m <no> | k | s <no> <seq> | b <no>", terima "m" (daftar) dan "n" (hasil sewa).
 local N = Native
@@ -9,6 +9,7 @@ local N = Native
 local HARGA = 50000                                   -- sama dengan relay.py: SEWA_HARGA
 local DALAM  = { x = 151.25, y = -1007.74, z = -99.00 }   -- Config lsrp-motels: roomLoc / roomExit
 local LEMARI = { x = 151.83, y = -1001.32, z = -99.00 }   -- Config lsrp-motels: Inventory
+local BAJU   = { x = 151.32, y = -1003.05, z = -99.00 }   -- Config lsrp-motels: Menu (dipakai untuk ganti baju)
 local BATAS = 26.0                                    -- lebih jauh dari ini dari pintu dalam = sudah tidak di kamar
 local MUAT_PETA_MP = true      -- interior motel milik peta online. Kalau game mati saat MASUK kamar, ubah jadi false
 local POLL_MS, POLL_DALAM_MS = 10000, 3000
@@ -224,6 +225,7 @@ end
 
 local function sibukLain()
   return (INVENTORY and INVENTORY.terbuka and INVENTORY.terbuka()) or (PHONE and PHONE.terbuka and PHONE.terbuka())
+    or (TOKO_BAJU and TOKO_BAJU.terbuka())
 end
 
 CreateThread(function()
@@ -257,9 +259,13 @@ CreateThread(function()
         elseif not sibukLain() then
           marker(DALAM, 200, 60, 60)
           marker(LEMARI, 60, 120, 220)
+          marker(BAJU, 60, 200, 90)
           if jarak(x, y, z, DALAM) < 1.3 then
             teks("D-pad KANAN: keluar kamar", 0.5, 0.9, 0.42)
             if AKSI and AKSI.tekan() then jalankan(function() keluar(true) end) end
+          elseif jarak(x, y, z, BAJU) < 0.9 then              -- jarak BAJU-LEMARI 1,8 m: dicek lebih dulu
+            teks("D-pad KANAN: ganti baju", 0.5, 0.9, 0.42)
+            if AKSI and AKSI.tekan() and TOKO_BAJU then TOKO_BAJU.lemariKamar() end
           elseif jarak(x, y, z, LEMARI) < 1.3 then
             teks("D-pad KANAN: buka lemari", 0.5, 0.9, 0.42)
             if AKSI and AKSI.tekan() and kunciLemari then INVENTORY.bukaBagasi(kunciLemari, "MOTEL") end
