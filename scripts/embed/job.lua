@@ -102,6 +102,9 @@ for id = 13, 17 do
                                         { "underboss", "Underboss" }, { "boss", "Bos" } } }
 end
 
+-- 18 = Supir Bus (port lucky_bis): job bebas tanpa duty; rute, penumpang, dan bayaran ada di bus.lua.
+JOBS[18] = { id = 18, nama = "Supir Bus", bebas = true, gaji = 0, sprite = 513, warna = 2, tanpaDuty = true }
+
 -- armory polisi (seperti Config.AuthorizedWeapons di lucky_polisi): { kode, nama, peluru }
 local ARSENAL = {
   { "weapon_stungun",      "Stun gun",       120 },
@@ -967,7 +970,7 @@ function menuJobCenter()
       item[#item + 1] = { j.nama .. tanda, function()
         if state.job == j.id then lapor("kamu sudah jadi " .. j.nama); return end
         ambilJob(j.id)
-        lapor("nyalakan duty di ruang ganti\n(lihat ikon di peta)")
+        lapor(j.tanpaDuty and j.id == 18 and "datangi terminal bus\n(lihat ikon di peta)" or "nyalakan duty di ruang ganti\n(lihat ikon di peta)")
       end }
     end
   end
@@ -1743,7 +1746,7 @@ local function titikDekat()
       for _, v in ipairs(st.heli or {}) do daftar[#daftar + 1] = { v.s, "Helipad", function() K.menuKendaraan(v.p, true) end, 120, 200, 255 } end
       for _, p in ipairs(st.simpan or {}) do daftar[#daftar + 1] = { p, "Simpan kendaraan", K.simpanKendaraan, 255, 90, 90 } end
     end
-  elseif j then
+  elseif j and j.base then
     daftar[2] = { j.base, "Markas " .. j.nama, menuMarkas, 255, 200, 60 }
     if j.heli then
       daftar[3] = { j.heli.ambil, "Helipad", function()
