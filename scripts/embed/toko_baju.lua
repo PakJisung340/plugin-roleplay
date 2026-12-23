@@ -368,6 +368,27 @@ local function bukaToko()
   sibuk = false
 end
 
+---------------------------------------------------------------- lemari pakaian di kamar motel (motel.lua)
+-- Sama dengan "Player Clothing" lsrp-motels: pakai outfit / hapus outfit. Outfit-nya sama dengan lemari toko baju.
+function TOKO_BAJU.lemariKamar()
+  if sibuk then return end
+  if not (ROLEPLAY.siap and ROLEPLAY.siap() and ROLEPLAY.pakaian and ROLEPLAY.pakaian()) then lapor("Karakter belum siap") return end
+  if ROLEPLAY.berseragam and ROLEPLAY.berseragam() then lapor("Lepas seragam kerja dulu\nduty OFF di ruang ganti") return end
+  sibuk = true
+  CreateThread(function()
+    local ok, err = pcall(function()
+      while true do
+        local p = tanya("Lemari baju", { "Ganti baju", "Hapus outfit" })
+        if p == 1 then pakaiLemari()
+        elseif p == 2 then hapusLemari()
+        else return end
+      end
+    end)
+    if not ok then log("toko_baju: galat lemari kamar: " .. tostring(err)) end
+    sibuk = false
+  end)
+end
+
 ---------------------------------------------------------------- loop utama
 CreateThread(function()
   log("toko_baju: script jalan")
