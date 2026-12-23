@@ -640,7 +640,7 @@ local function gambar(daftar)
 
   ---- panel kanan: rincian item terpilih
   local it = daftar[sel]
-  teks(toko and toko.judul or (bgs and (bgs.key:sub(1, 3) == "0-F" and "BRANKAS MAFIA" or bgs.key:sub(1, 3) == "0-M" and "LEMARI MOTEL" or ("BAGASI  " .. bgs.platTeks)) or "RINCIAN"), kanan, LABEL_Y, 0.55, 255)
+  teks(toko and toko.judul or (bgs and (bgs.key:sub(1, 3) == "0-F" and "BRANKAS MAFIA" or bgs.key:sub(1, 3) == "0-M" and "LEMARI MOTEL" or bgs.key:sub(1, 3) == "0-H" and "BERANGKAS RUMAH" or ("BAGASI  " .. bgs.platTeks)) or "RINCIAN"), kanan, LABEL_Y, 0.55, 255)
   if toko then
     teks("UANGMU  " .. rupiah(uangSaya()), kanan, BAR_Y + 0.004, 0.30, 120, 220, 120)
   elseif bgs then
