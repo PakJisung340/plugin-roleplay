@@ -124,7 +124,8 @@ static void *mic_thread(void *arg)
             if (p_user(&user) == 0) pad = p_pad_handle(user, 0, 0);
             if (pad < 0) { plat_sleep_ms(1000); continue; }
         }
-        int tekan = g_aktif && p_pad_read(pad, &d) == 0 && ditekan(&d);
+        /* jangan pakai && ke ditekan(): hasilnya jadi 0/1 saja, nilai 2 (radio) hilang */
+        int tekan = (g_aktif && p_pad_read(pad, &d) == 0) ? ditekan(&d) : 0;
 
         if (tekan) voice_set_radio(tekan == 2);
         if (tekan && !g_ptt) {                       /* mulai bicara */
