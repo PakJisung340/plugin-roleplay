@@ -1802,10 +1802,11 @@ end
 -- Build lama (sebelum fitur ini ada) tidak mengirim "E" sama sekali, jadi server tidak akan melayaninya.
 -- return true | false, "lama" + build minimal | false, "server" (tidak membalas)
 local function cekBuild()
-  local kind, isi = ask(MAGIC .. "E" .. BUILD, "E")
+  local kind, isi = ask(MAGIC .. "E" .. BUILD .. " " .. (native.tiket and native.tiket() or ""), "E")
   if not kind then return false, "server" end
   local ok, min = isi:match("^(%d)%s*(%d*)")
   if ok == "1" then return true, nil, nil, isi:match("^%d%s+%d*%s+(%x+)") end    -- balasan relay: "1 <min> <ID sesi relay>"
+  if ok == "2" then return false, "launcher" end      -- tiket tidak terdaftar di server
   return false, "lama", tonumber(min)
 end
 
@@ -2527,7 +2528,7 @@ CreateThread(function()
   local bOk, bAlasan, bMin, bSesi
   for coba = 1, 3 do                        -- jaringan bisa belum siap sesaat setelah game dibuka
     bOk, bAlasan, bMin, bSesi = cekBuild()
-    if bOk or bAlasan == "lama" then break end
+    if bOk or bAlasan == "lama" or bAlasan == "launcher" then break end
     log("roleplay: server belum membalas, percobaan " .. coba .. "/3")
   end
   ROLEPLAY._sesi = bSesi                    -- nil = relay lama (tanpa ID sesi): lokasi terakhir tidak pernah ditawarkan
@@ -2537,6 +2538,8 @@ CreateThread(function()
     if bAlasan == "lama" then
       log("roleplay: ditolak, build " .. BUILD .. " terlalu lama (minimal " .. tostring(bMin) .. ")")
       ROLEPLAY.keluarGame("build kamu sudah lama (" .. BUILD .. ")\nwajib update ke build " .. tostring(bMin or "terbaru") .. " atau lebih baru")
+    elseif bAlasan == "launcher" then
+      ROLEPLAY.keluarGame("masuk lewat launcher JISUNG PATCH")
     else
       ROLEPLAY.keluarGame("server mati")
     end
