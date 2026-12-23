@@ -1,6 +1,6 @@
 -- motel.lua: port lsrp-motels (ESX) untuk PS4.
 -- Kamar motel HANYA ditambahkan admin lewat admin_gui.py (posisi pintu = posisi pemain yang dipilih). Data di PC: motel.json (relay.py).
--- Sewa $50.000 per minggu HANYA lewat admin. Semua marker kamar terlihat; kalau sudah menyewa, hanya marker kamarku.
+-- Sewa Rp 50.000 per minggu HANYA lewat admin. Semua marker kamar terlihat; kalau sudah menyewa, hanya marker kamarku.
 -- Di dalam kamar: lemari (isi ikut pemainnya, dipegang relay), ganti baju (outfit toko baju) dan pintu keluar. Tiap kamar terpisah: relay hanya
 -- memperlihatkan pemain yang berada di kamar yang sama.
 -- Paket: kirim "m<id> l | m <no> | k | b <no>", terima "m" (daftar).
@@ -22,7 +22,7 @@ local function sekarat() return KEMATIAN ~= nil and KEMATIAN.sekarat end
 local function lapor(s) native.notify(s) end
 local function tekan(c) return ya(N.IS_DISABLED_CONTROL_JUST_PRESSED(0, c)) end
 local function jarak(x, y, z, p) return math.sqrt((x - p.x) ^ 2 + (y - p.y) ^ 2 + (z - p.z) ^ 2) end
-local function uang(n) return "$" .. tostring(math.floor(n)) end
+local function uang(n) return "Rp " .. tostring(math.floor(n)) end
 
 local daftar, kunciLemari = {}, nil      -- daftar: { {no=, x=, y=, z=, status=0|1|2, menit=, nama=}, ... }
 local blips, pollAt = {}, 0
@@ -327,7 +327,7 @@ CreateThread(function()
             teks(dekat.nama .. ": disewa orang lain", 0.5, 0.9, 0.42)
           else
             teks(dekat.nama, 0.5, 0.86, 0.42)
-            teks("Sewa kamar 1 minggu $50.000 - hubungi admin", 0.5, 0.9, 0.42)
+            teks("Sewa kamar 1 minggu Rp 50.000 - hubungi admin", 0.5, 0.9, 0.42)
           end
         end
       end
