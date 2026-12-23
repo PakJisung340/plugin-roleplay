@@ -21,6 +21,7 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <GoldHEN.h>
 #include <string.h>
 
 #if defined(__has_include)
@@ -155,21 +156,10 @@ static void diag_build(uintptr_t base, size_t tsize, int core_ok)
 }
 
 /* Hanya GTA V "Jisung Patch" 1.59. Versi diminta ke GoldHEN (berasal dari APP_VER di param.sfo patch).
- * Deklarasi sama dengan GoldHEN.h; fungsinya ada di libGoldHEN_Hook yang sudah di-link. */
-struct gh_proc_info {
-    int pid;
-    char name[40];
-    char path[64];
-    char titleid[16];
-    char contentid[64];
-    char version[6];
-    uint64_t base_address;
-} __attribute__((packed));
-extern int sys_sdk_proc_info(struct gh_proc_info *info);
-
+ * struct proc_info dan sys_sdk_proc_info() berasal dari GoldHEN.h (libGoldHEN_Hook). */
 static int patch_jisung(void)
 {
-    struct gh_proc_info info;
+    struct proc_info info;
     memset(&info, 0, sizeof info);
     int r = sys_sdk_proc_info(&info);
     char line[128];
