@@ -27,6 +27,8 @@ sim.lua
 vehicleshop.lua
 garasi.lua
 motel.lua
+rumah_data.lua
+rumah.lua
 mobil_dunia.lua
 bensin.lua
 pvp.lua
