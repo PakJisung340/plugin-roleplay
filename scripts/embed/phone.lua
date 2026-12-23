@@ -1711,7 +1711,7 @@ local MENU_LAIN = {
   { "INVENTORY", "terbuka" }, { "LUCKY_MENU", "terbuka" }, { "BANK", "terbuka" }, { "GARASI", "terbuka" },
   { "JISUNG_ADMIN", "terbuka" }, { "JOB", "menuTerbuka" }, { "SIM", "terbuka" }, { "TATO", "terbuka" },
   { "TOKO_BAJU", "terbuka" }, { "BARBERSHOP", "terbuka" }, { "TOKO_SENJATA", "terbuka" }, { "VEHICLESHOP", "terbuka" }, { "SCOREBOARD", "terbuka" },
-  { "OBROLAN", "sibuk" }, { "MOTEL", "terbuka" }, { "KUIS_RP", "aktif" }, { "RADIO", "terbuka" },
+  { "OBROLAN", "sibuk" }, { "MOTEL", "terbuka" }, { "RUMAH", "terbuka" }, { "KUIS_RP", "aktif" }, { "RADIO", "terbuka" },
 }
 
 local menuTerakhirAt = -100000       -- terakhir kali ada menu lain terbuka (menu yang baru tertutup masih memblokir sebentar)
