@@ -147,7 +147,7 @@ local bicara, cekBicara, kerjaLama = false, 0, nil
 
 -- menu lain memakai D-pad kiri untuk navigasi: selama terbuka, tombol radio dimatikan
 local MENU = { "INVENTORY", "PHONE", "BANK", "JOB", "OBROLAN", "LUCKY_MENU", "JISUNG_ADMIN", "VEHICLESHOP", "GARASI",
-               "SIM", "TATO", "BARBERSHOP", "TOKO_BAJU", "TOKO_SENJATA" }
+               "SIM", "TATO", "BARBERSHOP", "TOKO_BAJU", "TOKO_SENJATA", "MOTEL" }
 local function adaMenu()
   for _, nama in ipairs(MENU) do
     local m = _G[nama]
