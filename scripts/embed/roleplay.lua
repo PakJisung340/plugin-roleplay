@@ -677,6 +677,10 @@ local function receive(now, maxPkt)
       local isiMotel = kumpulPotong("m", d:sub(8))
       if isiMotel then pcall(MOTEL.daftar, isiMotel) end
     end
+    if jenis == MAGIC .. "p" and RUMAH and RUMAH.daftar then            -- rumah.lua: kepemilikan rumah
+      local isiRumah = kumpulPotong("p", d:sub(8))
+      if isiRumah then pcall(RUMAH.daftar, isiRumah) end
+    end
     if jenis == MAGIC .. "n" and MOTEL and MOTEL.hasil then pcall(MOTEL.hasil, d:sub(8)) end   -- motel.lua: hasil sewa
     if jenis == MAGIC .. "b" and INVENTORY and INVENTORY.bagasiPaket then            -- bagasi kendaraan: balasan / dorongan dari relay
       local ok, e = pcall(INVENTORY.bagasiPaket, d:sub(8))
@@ -1228,6 +1232,8 @@ local function savePos()
   -- jangan simpan posisi di udara, nanti pemain muncul lalu jatuh
   if N.IS_ENTITY_IN_AIR(ent) or N.IS_PED_FALLING(me) then return end
   local x, y, z = N.GET_ENTITY_COORDS(me, true)
+  local luar = RUMAH and RUMAH.posisiLuar()    -- di dalam rumah: simpan posisi depan pintunya
+  if luar then x, y, z = luar.x, luar.y, luar.z + 1.0 end
   local data = string.format("%.2f %.2f %.2f %.1f", x, y, z, N.GET_ENTITY_HEADING(me))
   if ROLEPLAY._sesi then data = data .. " " .. ROLEPLAY._sesi end    -- ID sesi relay: lokasi terakhir hanya berlaku selama relay yang sama hidup
   if data ~= posTersimpan and native.writefile(FILE_POS, data) then posTersimpan = data end
@@ -2026,6 +2032,7 @@ function ROLEPLAY.kirimKondisi(payload) if aktif and idPemain then native.udp_se
 function ROLEPLAY.kirimBagasi(payload) if aktif and idPemain then native.udp_send(MAGIC .. "b" .. idPemain .. " " .. payload) end end
 -- perintah society ke relay (job.lua): "m <job>", "d <job> <jumlah>", "w <job> <jumlah>", "l <job> <halaman>", "o <job>", "s <job> <id> <grade>"
 function ROLEPLAY.kirimMotel(payload) if aktif and idPemain then native.udp_send(MAGIC .. "m" .. idPemain .. " " .. payload) end end
+function ROLEPLAY.kirimRumah(payload) if aktif and idPemain then native.udp_send(MAGIC .. "p" .. idPemain .. " " .. payload) end end
 function ROLEPLAY.kirimRadio(payload) if aktif and idPemain then native.udp_send(MAGIC .. "r" .. idPemain .. " " .. payload) end end
 function ROLEPLAY.kirimSociety(payload) if aktif and idPemain then native.udp_send(MAGIC .. "s" .. idPemain .. " " .. payload) end end
 -- perintah ponsel ke relay (phone.lua): "n", "m <nomor>|<teks>", "c <nomor>", ... (lihat phone_server.py)
