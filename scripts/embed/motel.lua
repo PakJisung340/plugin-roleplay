@@ -1,15 +1,16 @@
 -- motel.lua: port lsrp-motels (ESX) untuk PS4.
 -- Kamar motel HANYA ditambahkan admin lewat admin_gui.py (posisi pintu = posisi pemain yang dipilih). Data di PC: motel.json (relay.py).
--- Sewa $50.000 per minggu (waktu nyata), satu pemain satu kamar. Di pintu / di dalam kamar tekan D-pad KANAN.
+-- Sewa $50.000 per minggu HANYA lewat admin. Semua marker kamar terlihat; kalau sudah menyewa, hanya marker kamarku.
 -- Di dalam kamar: lemari (isi ikut pemainnya, dipegang relay), ganti baju (outfit toko baju) dan pintu keluar. Tiap kamar terpisah: relay hanya
 -- memperlihatkan pemain yang berada di kamar yang sama.
--- Paket: kirim "m<id> l | m <no> | k | s <no> <seq> | b <no>", terima "m" (daftar) dan "n" (hasil sewa).
+-- Paket: kirim "m<id> l | m <no> | k | b <no>", terima "m" (daftar).
 local N = Native
 
 local HARGA = 50000                                   -- sama dengan relay.py: SEWA_HARGA
 local DALAM  = { x = 151.25, y = -1007.74, z = -99.00 }   -- Config lsrp-motels: roomLoc / roomExit
 local LEMARI = { x = 151.83, y = -1001.32, z = -99.00 }   -- Config lsrp-motels: Inventory
 local BAJU   = { x = 151.32, y = -1003.05, z = -99.00 }   -- Config lsrp-motels: Menu (dipakai untuk ganti baju)
+local BLIP_TETAP = { x = 324.55, y = -212.44, z = 54.15 }   -- Pink Cage (Config lsrp-motels): ikon selalu ada
 local BATAS = 26.0                                    -- lebih jauh dari ini dari pintu dalam = sudah tidak di kamar
 local MUAT_PETA_MP = true      -- interior motel milik peta online. Kalau game mati saat MASUK kamar, ubah jadi false
 local POLL_MS, POLL_DALAM_MS = 10000, 3000
@@ -26,7 +27,6 @@ local daftar, kunciLemari = {}, nil      -- daftar: { {no=, x=, y=, z=, status=0
 local blips, pollAt = {}, 0
 local menu, sibuk = nil, false           -- menu: { no=, sel= }
 local dalam = nil                        -- { no=, nama=, pintu={x,y,z} } selama di kamar
-local tunggu, seq = nil, 0               -- sewa yang menunggu balasan: { seq=, no=, kirimAt=, coba=, pesan= }
 
 local function kirim(p) if ROLEPLAY and ROLEPLAY.kirimMotel then ROLEPLAY.kirimMotel(p) end end
 local function cari(no) for _, m in ipairs(daftar) do if m.no == no then return m end end end
@@ -48,7 +48,7 @@ end
 
 -- Satu ikon per motel (kamar berjarak <= 60 m digabung) supaya peta tidak penuh. Kamar milikku punya ikon sendiri.
 local function kelompok()
-  local t = {}
+  local t = { { x = BLIP_TETAP.x, y = BLIP_TETAP.y, z = BLIP_TETAP.z, status = 0 } }
   for _, m in ipairs(daftar) do
     local g
     if m.status ~= 1 then
@@ -67,7 +67,13 @@ local function pasangBlip()
   local t = {}
   for _, m in ipairs(ikon) do t[#t + 1] = string.format("%.0f:%.0f:%d", m.x, m.y, m.status) end
   t = table.concat(t, ",")
-  if t == tandaBlip then return end
+  if t == tandaBlip then
+    local lengkap = true
+    for _, b in ipairs(blips) do
+      if ya(N.DOES_BLIP_EXIST(b)) then N.SET_BLIP_DISPLAY(b, 4); N.SET_BLIP_ALPHA(b, 255) else lengkap = false end
+    end
+    if lengkap then return end
+  end
   hapusBlip()
   tandaBlip = t
   for _, m in ipairs(ikon) do
@@ -100,44 +106,6 @@ function MOTEL.daftar(isi)
     end
   end
   daftar = t
-end
-
-local PESAN_HASIL = { terisi = "kamar sudah disewa orang lain", punya = "kamu sudah menyewa kamar lain",
-                      maks = "sewa sudah dibayar sampai 4 minggu", tolak = "kamar tidak tersedia" }
-
-function MOTEL.hasil(d)
-  local s, hasil = tostring(d):match("^(%d+) (%a+)")
-  if not (tunggu and tonumber(s) == tunggu.seq) then return end
-  tunggu = nil
-  if hasil == "ok" then lapor("sewa motel dibayar " .. uang(HARGA) .. "\nberlaku 1 minggu")
-  else
-    if JOB and JOB.tambahUang then JOB.tambahUang(HARGA) end
-    lapor((PESAN_HASIL[hasil] or "sewa ditolak") .. "\nuang dikembalikan")
-  end
-  pollAt = 0
-end
-
-local function sewa(no)
-  if tunggu then lapor("tunggu sebentar"); return end
-  if not (JOB and JOB.uang and JOB.uang() >= HARGA) then lapor("uang tunai tidak cukup\nsewa " .. uang(HARGA) .. " per minggu"); return end
-  if JOB.kurangUang(HARGA) ~= HARGA then return end
-  if seq == 0 then seq = GetGameTimer() % 100000000 end
-  seq = seq + 1
-  local pesan = string.format("s %d %d", no, seq)
-  tunggu = { seq = seq, no = no, kirimAt = GetGameTimer(), coba = 1, pesan = pesan }
-  kirim(pesan)
-end
-
-local function prosesSewa(now)
-  if not tunggu or now - tunggu.kirimAt < 1500 then return end
-  if tunggu.coba >= 5 then
-    tunggu = nil
-    if JOB and JOB.tambahUang then JOB.tambahUang(HARGA) end
-    lapor("server motel tidak merespons\nuang dikembalikan")
-  else
-    tunggu.coba, tunggu.kirimAt = tunggu.coba + 1, now
-    kirim(tunggu.pesan)
-  end
 end
 
 ---------------------------------------------------------------- masuk / keluar kamar
@@ -215,9 +183,8 @@ local function sisa(menit) return string.format("%d hari %d jam", menit // 1440,
 local function menuPintu()
   local m = cari(menu.no)
   if not m or m.status == 2 then menu = nil; return end
-  local pilihan = m.status == 1
-    and { { "Masuk kamar", function() jalankan(function() masuk(m) end) end } }
-    or { { "Sewa 1 minggu (" .. uang(HARGA) .. ")", function() sewa(m.no) end } }
+  if m.status ~= 1 then menu = nil; return end
+  local pilihan = { { "Masuk kamar", function() jalankan(function() masuk(m) end) end } }
   N.DISABLE_ALL_CONTROL_ACTIONS(0)
   if tekan(172) then menu.sel = menu.sel - 1 end
   if tekan(173) then menu.sel = menu.sel + 1 end
@@ -225,7 +192,7 @@ local function menuPintu()
   N.DRAW_RECT(0.5, 0.42, 0.34, 0.10 + 0.045 * #pilihan, 0, 0, 0, 190)
   local y = 0.42 - (0.10 + 0.045 * #pilihan) / 2
   teks(m.nama, 0.5, y + 0.008, 0.48)
-  teks(m.status == 1 and ("sisa " .. sisa(m.menit)) or "kosong", 0.5, y + 0.045, 0.32, 180, 180, 180)
+  teks("sisa " .. sisa(m.menit), 0.5, y + 0.045, 0.32, 180, 180, 180)
   for i, p in ipairs(pilihan) do
     local yy = y + 0.042 + i * 0.045
     if i == menu.sel then N.DRAW_RECT(0.5, yy + 0.017, 0.33, 0.042, 70, 104, 135, 255) end
@@ -254,9 +221,7 @@ CreateThread(function()
         if dalam then kirim("m " .. dalam.no) end
         kirim("l")
       end
-      prosesSewa(now)
       pasangBlip()
-      if tunggu then tunggulama = 0 end
       local ped = N.PLAYER_PED_ID()
       local x, y, z = N.GET_ENTITY_COORDS(ped, true)
       if sekarat() then
@@ -292,24 +257,32 @@ CreateThread(function()
         local m = cari(menu.no)
         if not m or jarak(x, y, z, m) > 3.0 then menu = nil else menuPintu() end
       elseif not ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) then
+        local punya = false
+        for _, m in ipairs(daftar) do if m.status == 1 then punya = true end end
+        local dekat, dDekat = nil, 1.3                        -- teks hanya untuk pintu terdekat (jarak pintu ~2 m)
         for _, m in ipairs(daftar) do
           local d = jarak(x, y, z, m)
-          if d < 25.0 then
+          if d < 25.0 and (not punya or m.status == 1) then
             tunggulama = 0
             if m.status == 1 then marker(m, 60, 200, 90) elseif m.status == 2 then marker(m, 200, 60, 60) else marker(m, 60, 120, 220) end
-            if d < 1.3 and not sibukLain() then
-              if m.status == 2 then teks(m.nama .. ": disewa orang lain", 0.5, 0.9, 0.42)
-              else
-                teks("D-pad KANAN: " .. m.nama, 0.5, 0.9, 0.42)
-                if AKSI and AKSI.tekan() then menu = { no = m.no, sel = 1 } end
-              end
-            end
+            if d < dDekat then dekat, dDekat = m, d end
+          end
+        end
+        if dekat and not sibukLain() then
+          if dekat.status == 1 then
+            teks("D-pad KANAN: " .. dekat.nama, 0.5, 0.9, 0.42)
+            if AKSI and AKSI.tekan() then menu = { no = dekat.no, sel = 1 } end
+          elseif dekat.status == 2 then
+            teks(dekat.nama .. ": disewa orang lain", 0.5, 0.9, 0.42)
+          else
+            teks(dekat.nama, 0.5, 0.86, 0.42)
+            teks("Sewa kamar 1 minggu $50.000 - hubungi admin", 0.5, 0.9, 0.42)
           end
         end
       end
     else
       if #blips > 0 then hapusBlip() end
-      daftar, menu, dalam, tunggu, kunciLemari, pollAt, petaDimuat = {}, nil, nil, nil, nil, 0, false
+      daftar, menu, dalam, kunciLemari, pollAt, petaDimuat = {}, nil, nil, nil, 0, false
     end
     Wait(tunggulama)
   end
