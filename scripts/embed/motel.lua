@@ -46,14 +46,31 @@ local function hapusBlip()
   blips, tandaBlip = {}, ""
 end
 
-local function pasangBlip()
+-- Satu ikon per motel (kamar berjarak <= 60 m digabung) supaya peta tidak penuh. Kamar milikku punya ikon sendiri.
+local function kelompok()
   local t = {}
-  for _, m in ipairs(daftar) do t[#t + 1] = string.format("%d:%.0f:%.0f:%d", m.no, m.x, m.y, m.status) end
+  for _, m in ipairs(daftar) do
+    local g
+    if m.status ~= 1 then
+      for _, q in ipairs(t) do
+        if q.status ~= 1 and jarak(m.x, m.y, m.z, q) <= 60.0 then g = q; break end
+      end
+    end
+    if not g then t[#t + 1] = { x = m.x, y = m.y, z = m.z, status = m.status }
+    elseif m.status == 0 then g.status = 0 end          -- masih ada kamar kosong
+  end
+  return t
+end
+
+local function pasangBlip()
+  local ikon = kelompok()
+  local t = {}
+  for _, m in ipairs(ikon) do t[#t + 1] = string.format("%.0f:%.0f:%d", m.x, m.y, m.status) end
   t = table.concat(t, ",")
   if t == tandaBlip then return end
   hapusBlip()
   tandaBlip = t
-  for _, m in ipairs(daftar) do
+  for _, m in ipairs(ikon) do
     local b = N.ADD_BLIP_FOR_COORD(m.x, m.y, m.z)
     if BLIP_AMAN then BLIP_AMAN[b] = true end
     N.SET_BLIP_SPRITE(b, 475)
@@ -207,7 +224,7 @@ local function menuPintu()
   menu.sel = (menu.sel - 1) % #pilihan + 1
   N.DRAW_RECT(0.5, 0.42, 0.34, 0.10 + 0.045 * #pilihan, 0, 0, 0, 190)
   local y = 0.42 - (0.10 + 0.045 * #pilihan) / 2
-  teks(m.nama .. " - kamar " .. m.no, 0.5, y + 0.008, 0.48)
+  teks(m.nama, 0.5, y + 0.008, 0.48)
   teks(m.status == 1 and ("sisa " .. sisa(m.menit)) or "kosong", 0.5, y + 0.045, 0.32, 180, 180, 180)
   for i, p in ipairs(pilihan) do
     local yy = y + 0.042 + i * 0.045
@@ -281,9 +298,9 @@ CreateThread(function()
             tunggulama = 0
             if m.status == 1 then marker(m, 60, 200, 90) elseif m.status == 2 then marker(m, 200, 60, 60) else marker(m, 60, 120, 220) end
             if d < 1.3 and not sibukLain() then
-              if m.status == 2 then teks(m.nama .. " " .. m.no .. ": disewa orang lain", 0.5, 0.9, 0.42)
+              if m.status == 2 then teks(m.nama .. ": disewa orang lain", 0.5, 0.9, 0.42)
               else
-                teks("D-pad KANAN: " .. m.nama .. " kamar " .. m.no, 0.5, 0.9, 0.42)
+                teks("D-pad KANAN: " .. m.nama, 0.5, 0.9, 0.42)
                 if AKSI and AKSI.tekan() then menu = { no = m.no, sel = 1 } end
               end
             end
