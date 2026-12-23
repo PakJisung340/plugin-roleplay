@@ -819,7 +819,7 @@ local function proses(S, ped, raw, P)
       local now = GetGameTimer()
       local dimobil = ya(N.IS_PED_IN_ANY_VEHICLE(ped, false))
       if dimobil then
-        if not (kj and kj:find("generic_radio_chatter", 1, true)) then kj = nil end   -- radio tetap tampil di kendaraan
+        if not (kj and kj:find("cellphone_text_to_call", 1, true)) then kj = nil end   -- radio tetap tampil di kendaraan
       end
       if dimobil then a, t, jg, sk, bg, sr, emo = 0, 0, 0, 0, 0, 0, nil; ml, mp, mr, mg, ms = 0, 0, 0, 0, 0 end
       if sk == 1 then bg, emo, kj = 0, nil, nil end          -- sekarat menang atas borgol / emote / animasi kerja
