@@ -509,7 +509,8 @@ local function dutyOff()
   if state.job == 1 then
     for _, w in ipairs(ARSENAL) do N.REMOVE_WEAPON_FROM_PED(me(), native.joaat(w[1])) end
   elseif JOB.mafia(state.job) then
-    for _, w in ipairs(JOB.SENJATA_MAFIA) do N.REMOVE_WEAPON_FROM_PED(me(), native.joaat(w[1])) end
+    for kode in pairs(JOB.pinjamanMafia) do N.REMOVE_WEAPON_FROM_PED(me(), native.joaat(kode)) end
+    JOB.pinjamanMafia = {}
   end
   if ada(muatan) then N.DETACH_ENTITY(muatan, true, true) end
   muatan = nil
@@ -1028,6 +1029,7 @@ function menuArsenal()
   bukaMenu("ARMORY POLISI", item)
 end
 
+JOB.pinjamanMafia = {}
 JOB.SENJATA_MAFIA = {
   { "weapon_pistol", "Pistol", 120 }, { "weapon_appistol", "AP pistol", 120 }, { "weapon_revolver", "Revolver", 60 },
   { "weapon_microsmg", "Micro SMG", 150 }, { "weapon_knife", "Pisau", 1 }, { "weapon_bat", "Tongkat bisbol", 1 },
@@ -1038,6 +1040,7 @@ function menuArsenalMafia()
   for _, a in ipairs(JOB.SENJATA_MAFIA) do
     item[#item + 1] = { a[2], function()
       if not state.duty then lapor("nyalakan duty dulu"); return end
+      if not ya(N.HAS_PED_GOT_WEAPON(me(), native.joaat(a[1]), false)) then JOB.pinjamanMafia[a[1]] = true end
       beriSenjata(a[1], a[3], a[2] .. " diambil")
     end }
   end
@@ -1429,6 +1432,79 @@ function JOB.bukaBoss() K.menuBoss() end
 
 function JOB.bukaBrankas() menuBrankas() end
 
+-- Black market (port esx_blackmarket): hanya job mafia. Ubah barang dan harga di sini. Dibayar uang tunai.
+JOB.PASAR_GELAP = {
+  pos = { x = 1915.44, y = 582.79, z = 175.37 },
+  barang = {},                                 -- hanya senjata yang dijual
+  senjata = {                                  -- per kategori: { kode, nama, harga, peluru }. Hanya pistol, SMG, dan senapan.
+    { "Pistol", {
+      { "weapon_pistol", "Pistol", 3000, 60 },
+      { "weapon_combatpistol", "Combat pistol", 4000, 60 },
+      { "weapon_appistol", "AP pistol", 12000, 90 },
+      { "weapon_pistol50", "Pistol .50", 8000, 60 },
+      { "weapon_heavypistol", "Heavy pistol", 9000, 60 },
+      { "weapon_snspistol", "SNS pistol", 5000, 60 },
+      { "weapon_vintagepistol", "Vintage pistol", 6000, 60 },
+      { "weapon_revolver", "Revolver", 10000, 60 },
+    } },
+    { "SMG", {
+      { "weapon_machinepistol", "Machine pistol", 15000, 90 },
+      { "weapon_microsmg", "Micro SMG", 16000, 150 },
+      { "weapon_minismg", "Mini SMG", 17000, 150 },
+      { "weapon_smg", "SMG", 20000, 150 },
+    } },
+    { "Senapan", {
+      { "weapon_assaultrifle", "Assault rifle", 30000, 120 },
+      { "weapon_carbinerifle", "Carbine rifle", 32000, 120 },
+      { "weapon_specialcarbine", "Special carbine", 35000, 120 },
+      { "weapon_compactrifle", "Compact rifle", 28000, 120 },
+      { "weapon_musket", "Musket", 12000, 30 },
+      { "weapon_heavysniper", "Heavy sniper", 100000, 20 },
+    } },
+  },
+}
+
+function JOB.bukaPasarGelap()
+  local j = jobAktif()
+  if not (j and j.mafia) then return end
+  local item = {}
+  for _, b in ipairs(JOB.PASAR_GELAP.barang) do
+    item[#item + 1] = { b.nama .. "  " .. rupiah(b.harga), function()
+      if state.uang < b.harga then lapor("uang tidak cukup")
+      elseif INVENTORY and INVENTORY.tambah(b.kode, 1) then
+        JOB.kurangUang(b.harga); lapor("membeli " .. b.nama)
+      else lapor("inventory penuh") end
+      JOB.bukaPasarGelap()
+    end }
+  end
+  for _, k in ipairs(JOB.PASAR_GELAP.senjata) do
+    item[#item + 1] = { k[1], function() JOB.pasarSenjata(k) end }
+  end
+  item[#item + 1] = { "Tutup", function() end }
+  bukaMenu("BLACK MARKET", item)
+end
+
+function JOB.pasarSenjata(k)          -- satu kategori senjata (dipisah supaya menu muat di layar)
+  local item = {}
+  for _, w in ipairs(k[2]) do
+    item[#item + 1] = { w[2] .. "  " .. rupiah(w[3]), function()
+      local punya = ya(N.HAS_PED_GOT_WEAPON(me(), native.joaat(w[1]), false))
+      if state.uang < w[3] then lapor("uang tidak cukup")
+      elseif punya and not JOB.pinjamanMafia[w[1]] then lapor("kamu sudah punya " .. w[2])
+      elseif not punya and INVENTORY and INVENTORY.bisaBawaSenjata and not INVENTORY.bisaBawaSenjata(w[1]) then lapor("inventory senjata penuh")
+      else
+        JOB.kurangUang(w[3])
+        JOB.pinjamanMafia[w[1]] = nil                -- dibeli = milik sendiri, tidak diambil lagi saat off duty
+        N.GIVE_WEAPON_TO_PED(me(), native.joaat(w[1]), w[4], false, false)
+        lapor("membeli " .. w[2])
+      end
+      JOB.pasarSenjata(k)
+    end }
+  end
+  item[#item + 1] = { "Kembali", function() JOB.bukaPasarGelap() end }
+  bukaMenu(k[1]:upper(), item)
+end
+
 function JOB.hapusBlipMafia()
   for _, b in ipairs(JOB.blipMafia or {}) do hapusBlip(b) end
   JOB.blipMafia, JOB.kunciBlipMafia = {}, nil
@@ -1450,6 +1526,7 @@ function JOB.segarBlipMafia()
   pasang(j.base, j.sprite, j.warna, "Markas " .. j.nama)
   pasang(j.brankas, 108, 2, "Brankas " .. j.nama)
   pasang(j.garasi, 357, 3, "Garasi " .. j.nama)
+  pasang(j.blackmarket, 84, 76, "Black Market")
   for _, p in ipairs(j.blipLain or {}) do pasang(p, p.sprite, p.warna, p.nama) end
   JOB.kunciBlipMafia = kunci
 end
@@ -1567,7 +1644,7 @@ function JOB.terimaSociety(p)
   local c, sisa = p:match("^(%a) (.*)$")
   if not c then return end
   if c == "k" then              -- "k 13|nama|markas|brankas|garasi|blip,blip" dari relay
-    local id, n, m, b, g, bl = sisa:match("^(%d+)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|(.*)$")
+    local id, n, m, b, g, bm, bl = sisa:match("^(%d+)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|(.*)$")
     local j = JOBS[tonumber(id) or 0]
     if not (j and j.mafia) then return end
     local function titik(s)
@@ -1577,6 +1654,7 @@ function JOB.terimaSociety(p)
     end
     j.nama, j.aktif = n, true
     j.base, j.brankas, j.garasi = titik(m), titik(b), titik(g)
+    j.blackmarket = titik(bm) or JOB.PASAR_GELAP.pos      -- belum diatur admin: lokasi bawaan esx_blackmarket
     j.blipLain = {}
     for e in bl:gmatch("[^,]+") do
       local s, w, x, y, z, nm = e:match("^(%d+) (%d+) (%S+) (%S+) (%S+) (.+)$")
@@ -1589,7 +1667,7 @@ function JOB.terimaSociety(p)
     for id = 13, 17 do
       if not ada[id] then
         local j = JOBS[id]
-        j.aktif, j.base, j.brankas, j.garasi, j.blipLain, j.data = false, nil, nil, nil, nil, nil
+        j.aktif, j.base, j.brankas, j.garasi, j.blackmarket, j.blipLain, j.data = false, nil, nil, nil, nil, nil, nil
       end
     end
     JOB.segarBlipMafia()
@@ -1676,6 +1754,7 @@ local function titikDekat()
   end
   if j and j.mafia and j.base then daftar[#daftar + 1] = { j.base, "Markas " .. j.nama, menuMarkas, 200, 40, 40 } end
   if j and j.mafia and j.brankas then daftar[#daftar + 1] = { j.brankas, "Brankas " .. j.nama, function() JOB.bukaBrankas() end, 60, 200, 90 } end
+  if j and j.mafia and j.blackmarket then daftar[#daftar + 1] = { j.blackmarket, "Black Market", function() JOB.bukaPasarGelap() end, 255, 0, 0 } end
   for _, w in ipairs(WARUNG) do daftar[#daftar + 1] = { w, "Warung (beli makanan & minuman)", menuWarung, 90, 220, 90 } end
   local dekat
   for _, d in ipairs(daftar) do
