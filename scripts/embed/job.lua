@@ -1825,6 +1825,18 @@ local function gambarHud()
     end
   end
   teks(label, HUD_KIRI + 20 * ux, cy - 0.0125, 0.36, 255, 255, 255, true)
+  -- nomor kantong (nomor ID di kota, sama dengan kolom ID di scoreboard): lingkaran di kiri ikon job
+  if GetGameTimer() >= (JOB.tNomor or 0) then
+    JOB.tNomor = GetGameTimer() + (ROLEPLAY.nomor() and 10000 or 2000)
+    ROLEPLAY.mintaPapan()                -- relay membalas dengan daftar pemain + nomorku
+  end
+  local nx = HUD_KIRI - 36 * ux
+  for k = -7, 7 do
+    local dy = (k + 0.5) * 2
+    local half = math.sqrt(math.max(0, 15 * 15 - dy * dy))
+    N.DRAW_RECT(nx, cy + dy * uy, half * 2 * ux, 2 * uy, 0, 0, 0, 166)
+  end
+  teks(tostring(ROLEPLAY.nomor() or "-"), nx, cy - 0.0125, 0.36, 255, 255, 255)
   if meter then teks("Argo " .. rupiah(meter.tarif), 0.5, 0.05, 0.55, 255, 220, 80) end
   if borgol then teks("Kamu diborgol", 0.5, 0.05, 0.55, 255, 90, 90) end
 end
