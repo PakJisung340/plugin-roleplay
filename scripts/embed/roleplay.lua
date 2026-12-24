@@ -1645,6 +1645,7 @@ local function encodeSkin(male, v)
   if statusNow then out[#out+1] = "lapar=" .. statusNow.lapar; out[#out+1] = "haus=" .. statusNow.haus end
   if jobNow then out[#out+1] = "job=" .. jobNow.job; out[#out+1] = "uang=" .. jobNow.uang; out[#out+1] = "grade=" .. (jobNow.grade or 0) end
   if bankNow then out[#out+1] = "bank=" .. bankNow end
+  if (ROLEPLAY.penjaraNow or 0) > 0 then out[#out+1] = "penjara=" .. ROLEPLAY.penjaraNow end   -- sisa menit (penjara.lua)
   if ROLEPLAY.simNow then out[#out+1] = "sim=" .. ROLEPLAY.simNow end     -- SIM (sim.lua), bitmask
   if ROLEPLAY._tatoNow and #ROLEPLAY._tatoNow > 0 then out[#out+1] = "tato=" .. table.concat(ROLEPLAY._tatoNow, ",") end   -- nomor tato (tato.lua), maks 20
   if ROLEPLAY.kuisNow then out[#out+1] = "kuis_rp=1" end                 -- sudah lulus kuesioner + starter pack (kuis_rp.lua)
@@ -1967,6 +1968,11 @@ function ROLEPLAY.simpanSIM(v)
   if not (aktif and curSkin and idPemain) then return end
   native.udp_send(MAGIC .. "W" .. idPemain .. "\n" .. encodeSkin(curMale, curSkin))
 end
+function ROLEPLAY.simpanPenjara(menit)
+  ROLEPLAY.penjaraNow = math.max(0, math.floor(menit))
+  if not (aktif and curSkin and idPemain) then return end
+  native.udp_send(MAGIC .. "W" .. idPemain .. "\n" .. encodeSkin(curMale, curSkin))
+end
 function ROLEPLAY.jobAwal() return jobAwal end
 function ROLEPLAY.bankAwal() return bankAwal end
 -- dipanggil bank.lua tiap saldo bank berubah: ikut tersimpan di database PC bersama data karakter
@@ -2080,6 +2086,7 @@ local function loadSkin(id)
     senjataNow = senjataAwal             -- supaya simpan karakter sebelum senjata dipulihkan tidak menghapus daftarnya
     bankAwal = bacaBank(data)
     ROLEPLAY.simNow = math.tointeger(tonumber(data:match("\nsim=(%d+)")))
+    ROLEPLAY.penjaraNow = math.tointeger(tonumber(data:match("\npenjara=(%d+)")))
     ROLEPLAY._tatoAwal = ROLEPLAY._bacaTato(data)
     ROLEPLAY._tatoNow = ROLEPLAY._tatoAwal   -- supaya simpan karakter sebelum tato.lua jalan tidak menghapus tato
     kendAwal = bacaKend(data)
@@ -2097,6 +2104,7 @@ local function loadSkin(id)
   lemariAwal, lemariNow = nil, nil
   ROLEPLAY._tatoAwal, ROLEPLAY._tatoNow = nil, nil
   ROLEPLAY.simNow = nil
+  ROLEPLAY.penjaraNow = nil
   izinAwal, izinNow = nil, nil           -- pemain baru: belum punya kartu ijin senjata
   ROLEPLAY.kuisNow = false               -- pemain baru: belum lulus kuesioner
   return true
