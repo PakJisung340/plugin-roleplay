@@ -1,13 +1,11 @@
 -- bus.lua: job Supir Bus (id 18), port lucky_bis (esx-blarglebus) ke plugin Roleplay.
 -- Ambil job di Job Center -> datangi terminal (ikon bus) -> D-pad KANAN mulai rute -> berhenti di tiap halte
 -- -> setelah halte terakhir kembali ke terminal untuk bayaran. Batalkan: D-pad KANAN di terminal (bayaran penumpang ditarik).
--- Penumpang NPC hanya terlihat di layar sopir.
+-- Tanpa NPC: penumpang hanya berupa hitungan (ongkos tetap dibayar per orang yang naik).
 
 local N = Native
 local ID_JOB, R_TERMINAL, R_HALTE = 18, 6.0, 8.0
 local MODEL_BUS = { "bus", "coach", "airbus" }
-local PED = { "a_m_y_business_01", "a_f_y_business_01", "a_m_m_business_01", "a_f_m_downtown_01",
-              "a_m_y_hipster_01", "a_f_y_tourist_01", "a_m_m_farmer_01", "a_f_y_hipster_02" }
 
 local RUTE = {
   { nama = "Rute Kantor Gubernur", kapasitas = 1, upah = 15000, perOrang = 1000,
@@ -231,9 +229,6 @@ local function selesaiRute()
   local t = tugas
   if not t then return end
   tugas = nil
-  for _, p in ipairs(t.penumpang) do hapus(p, "DELETE_PED") end
-  for _, p in ipairs(t.menunggu) do hapus(p, "DELETE_PED") end
-  for _, p in ipairs(t.turun) do hapus(p, "DELETE_PED") end
   hapus(t.bus, "DELETE_VEHICLE")
   hapusBlip(blipTujuan); blipTujuan = nil
 end
@@ -249,28 +244,9 @@ local function tunggu(t, ms, sampai)
   return tugas == t
 end
 
-local function siapkanPenumpang(t, h)
-  local kosong = t.rute.kapasitas - (h.turun == "none" and #t.penumpang or 0)
-  if t.nomor == #t.jalur.halte or kosong <= 0 then return end
-  for _ = 1, math.random(1, kosong) do
-    local m = muat(PED[math.random(#PED)])
-    if m then
-      local p = N.CREATE_PED(4, m, h.x + math.random() * 3 - 1.5, h.y + math.random() * 3 - 1.5, h.z - 0.5,
-        math.random(0, 359) + 0.0, false, false)
-      N.SET_MODEL_AS_NO_LONGER_NEEDED(m)
-      if ada(p) then
-        N.SET_ENTITY_AS_MISSION_ENTITY(p, true, true)        -- supaya tidak ikut disapu roleplay.lua
-        N.SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(p, true)
-        t.menunggu[#t.menunggu + 1] = p
-      end
-    end
-  end
-end
-
 local function keHalte(t, n)
   t.nomor = n
   local h = t.jalur.halte[n]
-  t.siap = false
   tujuan(h, h.nama or ("Halte " .. n))
 end
 
@@ -279,38 +255,13 @@ local function layaniHalte(t)
   local terakhir = t.nomor == #t.jalur.halte
   if not tunggu(t, 60000, function() return N.GET_ENTITY_SPEED(t.bus) < 0.5 end) then return end
   for _, d in ipairs(t.rute.pintu) do N.SET_VEHICLE_DOOR_OPEN(t.bus, d, false, false) end
-  -- turun
-  local jumlah = 0
-  if terakhir or h.turun == "all" then jumlah = #t.penumpang
-  elseif h.turun == "some" and #t.penumpang > 0 then local perlu = #t.menunggu - (t.rute.kapasitas - #t.penumpang)     -- beri tempat untuk yang menunggu
-    jumlah = math.random(math.min(math.max(1, perlu), #t.penumpang), #t.penumpang) end
-  for _ = 1, jumlah do
-    local p = table.remove(t.penumpang)
-    if ada(p) then N.TASK_LEAVE_VEHICLE(p, t.bus, 0); t.turun[#t.turun + 1] = p end
-  end
-  if jumlah > 0 and not tunggu(t, 5000) then return end
-  for _, p in ipairs(t.turun) do
-    if ada(p) then N.TASK_GO_STRAIGHT_TO_COORD(p, h.x + 8.0, h.y + 8.0, h.z, 1.0, 8000, 0.0, 0.5) end
-  end
-  -- naik
-  local naik = 0
-  local maks = N.GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS(t.bus) or 0
-  for _, p in ipairs(t.menunggu) do
-    local kursi
-    for k = 0, maks - 1 do
-      if ya(N.IS_VEHICLE_SEAT_FREE(t.bus, k)) then kursi = k; if k >= 1 then break end end
-    end
-    if kursi and ada(p) then
-      N.TASK_ENTER_VEHICLE(p, t.bus, 10000, kursi, 1.0, 1, 0)
-      if not tunggu(t, 10000, function() return ya(N.IS_PED_IN_VEHICLE(p, t.bus, false)) end) then return end
-      if not ya(N.IS_PED_IN_VEHICLE(p, t.bus, false)) then N.SET_PED_INTO_VEHICLE(p, t.bus, kursi) end
-      t.penumpang[#t.penumpang + 1] = p
-      naik = naik + 1
-    else
-      hapus(p, "DELETE_PED")
-    end
-  end
-  t.menunggu = {}
+  if not tunggu(t, 3000) then return end
+  -- turun lalu naik (hanya hitungan, tanpa NPC)
+  if terakhir or h.turun == "all" then t.penumpang = 0
+  elseif h.turun == "some" and t.penumpang > 0 then t.penumpang = t.penumpang - math.random(1, t.penumpang) end
+  local kosong = t.rute.kapasitas - t.penumpang
+  local naik = (not terakhir and kosong > 0) and math.random(1, kosong) or 0
+  t.penumpang = t.penumpang + naik
   N.SET_VEHICLE_DOORS_SHUT(t.bus, false)
   if naik > 0 then
     local uang = naik * t.rute.perOrang
@@ -338,7 +289,7 @@ local function mulaiRute(r)
   N.SET_VEHICLE_ON_GROUND_PROPERLY(v, 5.0)
   N.SET_VEHICLE_COLOURS(v, jalur.warna, jalur.warna)
   N.SET_PED_INTO_VEHICLE(me(), v, -1)
-  local t = { rute = r, jalur = jalur, bus = v, penumpang = {}, menunggu = {}, turun = {}, dibayar = 0, mulai = GetGameTimer() }
+  local t = { rute = r, jalur = jalur, bus = v, penumpang = 0, dibayar = 0, mulai = GetGameTimer() }
   tugas = t
   if DUNIA and DUNIA.daftarDinas then pcall(DUNIA.daftarDinas, v, { ganti = function(baru) t.bus = baru end }) end
   keHalte(t, 1)
@@ -389,12 +340,6 @@ local function langkah()
   end
 
   local h = t.jalur.halte[t.nomor]
-  if not t.siap and jarakKe(h) < 100.0 then
-    t.siap = true
-    for _, p in ipairs(t.turun) do hapus(p, "DELETE_PED") end
-    t.turun = {}
-    siapkanPenumpang(t, h)
-  end
   if lingkaran(h, R_HALTE) and diBus then layaniHalte(t) end
 end
 
