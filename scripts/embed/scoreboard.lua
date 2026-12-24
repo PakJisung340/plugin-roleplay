@@ -95,7 +95,8 @@ end
 local function hitungJob(pemain)
   local hitung = {}
   for _, p in ipairs(pemain) do
-    if p.duty and p.job and p.job > 0 then hitung[p.job] = (hitung[p.job] or 0) + 1 end
+    -- Reporter (10) dan Supir Bus (18) tidak punya tombol duty: dihitung selama memakai job itu
+    if p.job and p.job > 0 and (p.duty or p.job == 10 or p.job == 18) then hitung[p.job] = (hitung[p.job] or 0) + 1 end
   end
   return hitung
 end
