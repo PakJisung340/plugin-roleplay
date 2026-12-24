@@ -1338,6 +1338,8 @@ local PINTU_TOKO = {
   "prop_com_ls_door_01", "v_ilev_carmod3door", "prop_id2_11_gdoor", "v_ilev_spraydoor", "lr_prop_supermod_door_01",
   -- car dealer (Premium Deluxe Motorsport): pintu depan kiri dan kanan
   "v_ilev_csr_door_l", "v_ilev_csr_door_r",
+  -- peleburan penambang (v_foundry)
+  "prop_ron_door_01",
 }
 
 -- Pintu MLO buatan sendiri (car dealer dll.) memakai nama model yang tidak ada di daftar atas.
@@ -1350,6 +1352,7 @@ local PINTU_KUSTOM = {
 }
 local AREA_PINTU_AUTO = {            -- { x, y, z, radius meter }
   { -33.7, -1102.0, 25.4, 80.0 },    -- car dealer (sama dengan vehicleshop.lua: ShopEntering)
+  { 1109.14, -2007.87, 30.0, 60.0 },   -- peleburan penambang (pekerjaan.lua)
 }
 local function truthy_ya(v) return v == true or (type(v) == "number" and v ~= 0) end
 local pintuTercatat = {}
