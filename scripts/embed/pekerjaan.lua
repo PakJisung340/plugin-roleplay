@@ -444,7 +444,6 @@ local function siapkanSemuaIpl()
       Wait(500)                       -- jeda antar grup supaya streaming tidak menumpuk
       jejak("ipl mulai: " .. g.nama)
       pcall(function()
-        if g.mp then jejak("  ON_ENTER_MP"); N.ON_ENTER_MP() end
         for _, n in ipairs(g.hapus or {}) do jejak("  REMOVE_IPL " .. n); N.REMOVE_IPL(n) end
         for _, n in ipairs(g.muat or {}) do jejak("  REQUEST_IPL " .. n); N.REQUEST_IPL(n) end
         if g.mp then            -- tunggu IPL aktif sebelum interiornya ditahan (maks 5 detik)
