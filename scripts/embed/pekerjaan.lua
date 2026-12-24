@@ -875,8 +875,9 @@ end)
 -- Kantor polisi Mission Row: pola sama dengan v_foundry (hanya saat dekat, tanpa ON_ENTER_MP).
 local POLISI = { x = 441.0, y = -982.0, z = 30.7 }
 local POLISI_IPL = "hei_dt1_19_interior_0_heist_police_dlc_milo_"
-local BUTUH_MRPD = true          -- false = tes interior bawaan tanpa DLC mrpd
+local BUTUH_MRPD = false         -- false = tes interior bawaan tanpa DLC mrpd
 local polisiId = nil
+log("roleplay polisi: script siap v2, BUTUH_MRPD=" .. tostring(BUTUH_MRPD))
 CreateThread(function()
   while true do
     if aktif() and (not BUTUH_MRPD or (UNDUH_DLC and UNDUH_DLC.terpasang.mrpd)) then
@@ -897,6 +898,10 @@ CreateThread(function()
           N.REFRESH_INTERIOR(id)
         end
         log("pekerjaan: interior polisi = " .. tostring(id))
+        local t = GetGameTimer()
+        while not ya(N.IS_IPL_ACTIVE(POLISI_IPL)) and GetGameTimer() - t < 5000 do Wait(0) end
+        log("roleplay polisi: interior=" .. tostring(id) .. " ipl_aktif=" .. tostring(ya(N.IS_IPL_ACTIVE(POLISI_IPL)))
+            .. " mrpd=" .. tostring(UNDUH_DLC ~= nil and UNDUH_DLC.terpasang.mrpd == true))
       end)
       if not ok then log("pekerjaan: polisi gagal: " .. tostring(err)) end
     end
