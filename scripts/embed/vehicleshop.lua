@@ -41,7 +41,7 @@ C.PlateNumbers               = 3
 C.PlateUseSpace              = true       -- bentuk plat: 'LLL NNN'
 -- true = plugin ikut memuat showroom bawaan GTA (IPL shr_int + interior 7170). Matikan (false) kalau kamu sudah
 -- memasang MLO car dealer sendiri di lokasi yang sama, supaya tidak dobel (pintu satu bisa dibuka, satunya terkunci).
-C.MuatInteriorBawaan         = false
+C.MuatInteriorBawaan         = true
 
 C.Zones = {
   ShopEntering    = { Pos = { x = -33.7, y = -1102.0, z = 25.4 }, Size = { x = 1.5, y = 1.5, z = 1.0 }, Type = 1 },
@@ -657,19 +657,32 @@ local function hapusBlip()
   blip = nil
 end
 
--- IPL showroom (shr_int) dan interiornya
-local interiorSiap = false
+-- IPL showroom (shr_int) dan interiornya. Dipanggil tiap putaran loop (dibatasi 3 detik): peta bisa berganti di tengah
+-- sesi (motel / rumah memanggil ON_ENTER_MP), jadi IPL dan lantainya dicek ulang, bukan dimuat sekali saja.
+local interiorCek, interiorId = 0, nil
 local function siapkanInterior()
-  if interiorSiap then return end
-  interiorSiap = true
-  if not C.MuatInteriorBawaan then return end     -- pakai MLO kamu sendiri, jangan tumpuk dengan showroom bawaan
-  pcall(function() N.REQUEST_IPL("shr_int") end)
-  pcall(function()
-    local id = 7170
-    N.LOAD_INTERIOR(id)
-    N.ENABLE_INTERIOR_PROP(id, "csr_beforeMission")
-    N.REFRESH_INTERIOR(id)
+  if not C.MuatInteriorBawaan or GetGameTimer() < interiorCek then return end
+  interiorCek = GetGameTimer() + 3000
+  local ok, err = pcall(function()
+    local baru = not ya(N.IS_IPL_ACTIVE("shr_int"))
+    if baru then
+      N.REMOVE_IPL("fakeint")           -- tampak depan palsu tanpa lantai
+      N.REQUEST_IPL("shr_int")
+    end
+    local p = C.Zones.ShopInside.Pos
+    local id = N.GET_INTERIOR_AT_COORDS(p.x, p.y, p.z + 1.0)
+    if not id or id == 0 then id = 7170 end
+    if not ya(N.IS_VALID_INTERIOR(id)) then return end
+    if baru or id ~= interiorId then
+      interiorId = id
+      N.PIN_INTERIOR_IN_MEMORY(id)
+      N.ACTIVATE_INTERIOR_ENTITY_SET(id, "csr_beforeMission")
+      N.ACTIVATE_INTERIOR_ENTITY_SET(id, "shutter_open")
+      N.REFRESH_INTERIOR(id)
+      log("vehicleshop: interior showroom = " .. tostring(id))
+    end
   end)
+  if not ok then log("vehicleshop: interior gagal: " .. tostring(err)) end
 end
 
 VEHICLESHOP = {}
@@ -779,10 +792,10 @@ CreateThread(function()
         end
         termuat = true
         pasangBlip()
-        siapkanInterior()
         log("vehicleshop: dimuat " .. #milik .. " kendaraan milik")
       end
       pasangBlip()
+      siapkanInterior()
 
       if sekarat() then
         if sedangBelanja or menu then tutupSemua() end
