@@ -220,6 +220,12 @@ local function munculkan(k, titik)
   N.SET_VEHICLE_DEFORMATION_FIXED(v)
   N.SET_VEHICLE_UNDRIVEABLE(v, false)
   N.SET_VEHICLE_ENGINE_ON(v, true, true, false)
+  local e, b, t = (k.rsk or ""):match("^(%d+),(%d+),(%d+)$")
+  if e then                                   -- pasang lagi kerusakan yang tersimpan
+    N.SET_VEHICLE_ENGINE_HEALTH(v, tonumber(e) + 0.0)
+    N.SET_VEHICLE_BODY_HEALTH(v, tonumber(b) + 0.0)
+    N.SET_VEHICLE_PETROL_TANK_HEALTH(v, tonumber(t) + 0.0)
+  end
   N.SET_PED_INTO_VEHICLE(me(), v, -1)
   diLuar()[k.plat] = v
   k.luar = 1                                  -- di luar garasi: tersimpan di database, supaya server mati -> Asuransi
@@ -232,6 +238,10 @@ local function simpanKeGarasi(v, k)
   local ped = me()
   -- ingat isi tangki (bensin.lua) supaya sama saat dikeluarkan lagi
   k.bbm = (BENSIN and BENSIN.dapat and BENSIN.dapat(v)) or k.bbm
+  -- ingat kerusakan (mesin, bodi, tangki) supaya keluar garasi tetap rusak
+  local function hp(x) return math.floor(math.max(0.0, math.min(1000.0, tonumber(x) or 1000.0)) + 0.5) end
+  local e, b, t = hp(N.GET_VEHICLE_ENGINE_HEALTH(v)), hp(N.GET_VEHICLE_BODY_HEALTH(v)), hp(N.GET_VEHICLE_PETROL_TANK_HEALTH(v))
+  k.rsk = (e < 1000 or b < 1000 or t < 1000) and (e .. "," .. b .. "," .. t) or nil
   -- ingat warna kendaraan supaya sama saat dikeluarkan lagi
   pcall(function()
     N.GET_VEHICLE_COLOURS(v, bufA, bufB)
@@ -305,23 +315,6 @@ local function menuAmbil(titik)
   bukaMenu({ judul = L.garage_cars, baris = baris })
 end
 
--- RepairVehicle: biaya simpan untuk mobil yang rusak
-local function menuRusak(v, k, biaya)
-  bukaMenu({
-    judul = L.damaged_vehicle,
-    baris = {
-      { label = L.return_vehicle .. " ($" .. grup(biaya) .. ")", fn = function()
-          if JOB.uang() < biaya then lapor(L.not_enough_money) return end
-          JOB.kurangUang(biaya)
-          lapor(L.you_paid .. grup(biaya))
-          N.SET_VEHICLE_FIXED(v)
-          simpanKeGarasi(v, k)
-        end },
-      { label = L.see_mechanic, fn = function() lapor(L.visit_mechanic) end },
-    },
-  })
-end
-
 -- StoreOwnedCarsMenu: hanya kendaraan pribadi yang boleh masuk garasi
 local function menuSimpan()
   local ped = me()
@@ -332,16 +325,9 @@ local function menuSimpan()
   local k = kendaraanPribadi(v)
   if not k then lapor(L.not_personal) return end          -- <== pembatasan: bukan kendaraan pribadi = ditolak
 
-  local mesin = tonumber(N.GET_VEHICLE_ENGINE_HEALTH(v)) or 1000.0
-  mesin = math.max(0.0, math.min(1000.0, mesin))
-  if mesin < 990 then
-    local biaya = math.floor((1000 - mesin) / 1000 * C.CarPoundPrice * (C.UseDamageMult and C.DamageMult or 1))
-    menuRusak(v, k, biaya)
-  else
-    sibuk = true
-    simpanKeGarasi(v, k)
-    sibuk = false
-  end
+  sibuk = true
+  simpanKeGarasi(v, k)                  -- rusak pun boleh disimpan; kerusakannya ikut tersimpan
+  sibuk = false
 end
 
 -- ReturnOwnedCarsMenu: kendaraan yang hilang / hancur diambil di asuransi
@@ -354,6 +340,7 @@ local function menuAsuransi(titik)
           sibuk = true
           local lama = diLuar()[k.plat]
           if lama then hapusKendaraan(lama) end              -- bangkai lama (kalau masih ada) dibersihkan dulu
+          k.rsk = nil                                     -- tebusan asuransi: kendaraan kembali utuh
           if munculkan(k, titik) then
             JOB.kurangUang(C.CarPoundPrice)
             lapor(L.you_paid .. grup(C.CarPoundPrice))
