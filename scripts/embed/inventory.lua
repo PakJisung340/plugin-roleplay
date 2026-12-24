@@ -94,6 +94,7 @@ end
 
 -- Ponsel: bukan bahan kerja. KOTAK di inventory membuka ponsel (phone.lua); D-pad atas juga membuka ponsel.
 for _, d in ipairs(DAFTAR) do
+  if d.kode == "dietrich" then d.nama, d.ket = "Lockpick", "Alat bobol untuk merampok" end
   if d.kode == "radio" then d.bahan, d.radio, d.ket = false, true, "Radio (KOTAK buka)" end
   if d.kode == "ponsel" then d.bahan, d.ponsel, d.ket = false, true, "Ponsel (KOTAK buka, atau D-pad atas)" end
 end
