@@ -21,6 +21,7 @@ kematian.lua
 job_titik.lua
 job.lua
 pekerjaan.lua
+bus.lua
 bank.lua
 phone.lua
 sim.lua
