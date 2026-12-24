@@ -433,9 +433,8 @@ local IPL_LOKASI = {
     muat = { "RC12B_HospitalInterior" }, pin = { { 308.5, -594.0, 43.3 } } },
   { nama = "Kamar mayat Pillbox", aktif = false,
     muat = { "coronertrash", "Coroner_Int_on" }, pin = { { 275.4, -1361.0, 24.5 } } },
-  { nama = "Kantor Polisi Mission Row (job Polisi)", aktif = false,
-    hapus = { "SP1_10_fake_interior" },
-    muat = { "SP1_10_real_interior" }, pin = { { 440.7, -983.0, 30.7 } } },
+  { nama = "Kantor Polisi Mission Row (job Polisi)", aktif = true, mp = true,   -- butuh DLC mrpd terpasang
+    muat = { "hei_dt1_19_interior_0_heist_police_dlc_milo_" }, pin = { { 441.0, -982.0, 30.7 } } },
 }
 
 local function siapkanSemuaIpl()
@@ -445,8 +444,16 @@ local function siapkanSemuaIpl()
       Wait(500)                       -- jeda antar grup supaya streaming tidak menumpuk
       jejak("ipl mulai: " .. g.nama)
       pcall(function()
+        if g.mp then jejak("  ON_ENTER_MP"); N.ON_ENTER_MP() end
         for _, n in ipairs(g.hapus or {}) do jejak("  REMOVE_IPL " .. n); N.REMOVE_IPL(n) end
         for _, n in ipairs(g.muat or {}) do jejak("  REQUEST_IPL " .. n); N.REQUEST_IPL(n) end
+        if g.mp then            -- tunggu IPL aktif sebelum interiornya ditahan (maks 5 detik)
+          for _, n in ipairs(g.muat or {}) do
+            local t = GetGameTimer()
+            while not ya(N.IS_IPL_ACTIVE(n)) and GetGameTimer() - t < 5000 do Wait(0) end
+            jejak("  IPL " .. n .. " aktif: " .. tostring(ya(N.IS_IPL_ACTIVE(n))))
+          end
+        end
       end)
       for _, c in ipairs(g.pin or {}) do
         jejak("  pin interior " .. c[1] .. "," .. c[2])
