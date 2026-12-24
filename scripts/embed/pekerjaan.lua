@@ -75,8 +75,8 @@ local ZONA_UMUM = {
 -- ganti angkanya di sini kalau mau pakaian khusus.
 local SERAGAM = {
   [1] = {  -- polisi: pria jbib 10 + lowr 008; texture jbib mengikuti pangkat (lihat seragamUntuk)
-    m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 10, torso_2 = 0, arms = 4, pants_1 = 8, pants_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0 },
-    f = { tshirt_1 = 35, tshirt_2 = 0, torso_1 = 48, torso_2 = 0, arms = 14, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0 },
+    m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 10, torso_2 = 0, arms = 4, pants_1 = 8, pants_2 = 0, shoes_1 = 25, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0 },
+    f = { tshirt_1 = 35, tshirt_2 = 0, torso_1 = 48, torso_2 = 0, arms = 14, shoes_1 = 25, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0 },
   },
   [2] = {  -- mechanic: baju bengkel terusan
     m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 65, torso_2 = 0, arms = 17, pants_1 = 38, pants_2 = 0, shoes_1 = 12, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1 },
