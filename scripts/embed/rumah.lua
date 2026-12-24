@@ -3,7 +3,7 @@
 -- (sama dengan esx_property dengan EnablePlayerManagement = true: admin yang jadi agen properti). Data di PC: rumah.json (relay.py).
 -- Di dalam rumah: titik menu (undang pemain, ganti baju, berangkas) hanya untuk pemilik, dan pintu keluar. Tiap rumah terpisah: relay hanya
 -- memperlihatkan pemain yang berada di rumah yang sama.
--- Garasi rumah: titiknya diatur admin ("Set garasi"). Marker + ikon hanya untuk pemilik; menu ambil / simpan memakai garasi.lua.
+-- Garasi rumah: titiknya diatur admin ("Set garasi"). Marker hanya untuk pemilik (tanpa ikon peta); menu ambil / simpan memakai garasi.lua.
 -- Paket: kirim "p<id> l | m <no> | k | u <no> <ID>", terima "p" (daftar).
 local N = Native
 
@@ -24,7 +24,7 @@ local HARGA_PERMANEN, HARGA_SEWA = "Rp 500.000", "Rp 100.000"
 
 local status = {}                     -- no rumah -> { st = 1 milikku | 2 milik orang | 3 diundang, menit = sisa (-1 = dibeli) }
 local siap, kunciLemari = false, nil  -- siap: daftar dari relay sudah diterima
-local blips, tandaBlip, pollAt = {}, "", 0
+local blips, pollAt = {}, 0
 local menu, sibuk = nil, false        -- menu: { judul=, info=, item = { {teks, fn} }, sel= }
 local garasi = {}                     -- no rumah milikku -> { x=, y=, z=, h= }
 local calon = {}                      -- pemain di depan pintu ({id=, nama=})
@@ -71,57 +71,40 @@ local function hapusBlip()
     end
     if BLIP_AMAN then BLIP_AMAN[b] = nil end
   end
-  blips, tandaBlip = {}, ""
+  blips = {}
 end
 
--- ikon hanya untuk rumah yang kubeli / kusewa; rumah lain dan undangan tidak tampil di peta
+-- ikon rumah sama untuk SEMUA pemain (penyewa / pemilik atau bukan), satu saja per area (pintu yang berdekatan digabung).
+-- Garasi rumah tanpa ikon di peta: cukup marker.
+local JARAK_AREA = 150.0
+
 local function pasangBlip()
-  local punya = {}
-  for _, p in ipairs(RUMAH_PINTU) do
-    if statusPintu(p) == 1 then punya[#punya + 1] = p end
-  end
-  local titik, ada = {}, {}              -- garasi rumahku (apartemen satu gedung berbagi satu titik)
-  for _, g in pairs(garasi) do
-    local k = string.format("%.0f:%.0f", g.x, g.y)
-    if not ada[k] then ada[k] = true; titik[#titik + 1] = { x = g.x, y = g.y, z = g.z, k = k } end
-  end
-  table.sort(titik, function(a, b) return a.k < b.k end)
-  local tanda = {}
-  for _, p in ipairs(punya) do tanda[#tanda + 1] = p.nama end
-  for _, g in ipairs(titik) do tanda[#tanda + 1] = g.k end
-  tanda = table.concat(tanda, ",")
-  if tanda == tandaBlip then
+  if #blips > 0 then
     local lengkap = true
     for _, b in ipairs(blips) do
-      if ya(N.DOES_BLIP_EXIST(b)) then N.SET_BLIP_DISPLAY(b, 4); N.SET_BLIP_ALPHA(b, 255) else lengkap = false end
+      if not ya(N.DOES_BLIP_EXIST(b)) then lengkap = false end
     end
     if lengkap then return end
   end
   hapusBlip()
-  tandaBlip = tanda
-  for _, p in ipairs(punya) do
-    local b = N.ADD_BLIP_FOR_COORD(p.pintu.x, p.pintu.y, p.pintu.z)
-    if BLIP_AMAN then BLIP_AMAN[b] = true end
-    N.SET_BLIP_SPRITE(b, 357)
-    N.SET_BLIP_DISPLAY(b, 4)
-    N.SET_BLIP_COLOUR(b, 2)
-    N.SET_BLIP_SCALE(b, 0.8)
-    N.SET_BLIP_AS_SHORT_RANGE(b, false)
-    N.BEGIN_TEXT_COMMAND_SET_BLIP_NAME("STRING")
-    N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME("Rumahku")
-    N.END_TEXT_COMMAND_SET_BLIP_NAME(b)
-    blips[#blips + 1] = b
+  local area = {}
+  for _, r in ipairs(RUMAH_PINTU) do
+    local p, ada = r.pintu, false
+    for _, a in ipairs(area) do
+      if (a.x - p.x) ^ 2 + (a.y - p.y) ^ 2 < JARAK_AREA ^ 2 then ada = true; break end
+    end
+    if not ada then area[#area + 1] = p end
   end
-  for _, g in ipairs(titik) do
-    local b = N.ADD_BLIP_FOR_COORD(g.x, g.y, g.z)
+  for _, p in ipairs(area) do
+    local b = N.ADD_BLIP_FOR_COORD(p.x, p.y, p.z)
     if BLIP_AMAN then BLIP_AMAN[b] = true end
-    N.SET_BLIP_SPRITE(b, 290)                             -- sama dengan ikon garasi umum, warna hijau
-    N.SET_BLIP_DISPLAY(b, 2)                              -- garasi.lua: Display 4 tidak muncul di PS4 untuk ikon ini
-    N.SET_BLIP_COLOUR(b, 2)
+    N.SET_BLIP_SPRITE(b, 40)
+    N.SET_BLIP_DISPLAY(b, 4)
+    N.SET_BLIP_COLOUR(b, 3)
     N.SET_BLIP_SCALE(b, 0.8)
-    N.SET_BLIP_AS_SHORT_RANGE(b, false)
+    N.SET_BLIP_AS_SHORT_RANGE(b, true)
     N.BEGIN_TEXT_COMMAND_SET_BLIP_NAME("STRING")
-    N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME("Garasi Rumahku")
+    N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME("Rumah")
     N.END_TEXT_COMMAND_SET_BLIP_NAME(b)
     blips[#blips + 1] = b
   end
