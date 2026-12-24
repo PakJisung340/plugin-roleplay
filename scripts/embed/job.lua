@@ -742,6 +742,17 @@ function JOB.pesan(isi, dari)
       if borgol then lapor("borgol dilepas") end
       lepasBorgol()
     end
+  elseif cmd == "penjara" then
+    local m = tonumber(t[2])
+    if m and PENJARA then lepasBorgol(); PENJARA.masuk(m, table.concat(t, " ", 3)) end
+  elseif cmd == "bebas" then
+    if PENJARA then PENJARA.bebas() end
+  elseif cmd == "napi" then
+    if dari and PENJARA then PENJARA.napi[dari] = { menit = tonumber(t[2]) or 0, nama = table.concat(t, " ", 3), at = GetGameTimer() } end
+  elseif cmd == "napi_bebas" then
+    if dari and PENJARA then PENJARA.napi[dari] = nil end
+  elseif cmd == "penjara_umum" then
+    lapor("PENJARA (" .. tostring(t[2]) .. " menit)\n" .. table.concat(t, " ", 3))
   elseif cmd == "seret" then
     if SERET then SERET.pesan(t, dari) end
   elseif cmd == "cekid" then
@@ -1187,10 +1198,47 @@ function menuPolisi()
   local item = {}
   item[#item + 1] = { "Interaksi warga", function() menuWarga() end }
   item[#item + 1] = { "Interaksi kendaraan", function() menuKendaraanPolisi() end }
+  item[#item + 1] = { "Penjara", function() JOB.menuPenjara() end }
   item[#item + 1] = { "Taruh objek (kerucut, paku ban)", function() menuObjek({ "kerucut", "barikade", "paku" }) end }
   item[#item + 1] = { "Kirim tagihan", function() menuTagih() end }
   item[#item + 1] = { "Tutup", function() end }
   bukaMenu("POLISI", item)
+end
+
+---------------------------------------------------------------- penjara (penjara.lua)
+function JOB.menuPenjara()
+  local item = {}
+  item[#item + 1] = { "Penjarakan orang terdekat", function()
+    local lama = {}
+    for _, m in ipairs({ 5, 10, 15, 30, 60 }) do
+      lama[#lama + 1] = { m .. " menit", function()
+        local alasan = {}
+        for _, a in ipairs({ "Pencurian", "Perampokan", "Penyerangan", "Pembunuhan", "Pelanggaran lalu lintas" }) do
+          alasan[#alasan + 1] = { a, function()
+            if kePemainDekat("penjara " .. m .. " " .. a, 6.0) then lapor("tersangka dikirim ke penjara") end
+          end }
+        end
+        bukaMenu("ALASAN", alasan)
+      end }
+    end
+    bukaMenu("LAMA HUKUMAN", lama)
+  end }
+  item[#item + 1] = { "Bebaskan tahanan", function()
+    local daftar = {}
+    for id, n in pairs(PENJARA and PENJARA.napi or {}) do
+      if GetGameTimer() - n.at < 70000 then
+        daftar[#daftar + 1] = { n.nama .. " (" .. n.menit .. " menit)", function()
+          ROLEPLAY.kirimJob("bebas", id)
+          PENJARA.napi[id] = nil
+          lapor("tahanan dibebaskan")
+        end }
+      end
+    end
+    if #daftar == 0 then lapor("tidak ada tahanan yang online"); return end
+    bukaMenu("TAHANAN", daftar)
+  end }
+  item[#item + 1] = { "Kembali", function() menuPolisi() end }
+  bukaMenu("PENJARA", item)
 end
 
 function menuMedis()
