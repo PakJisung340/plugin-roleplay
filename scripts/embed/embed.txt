@@ -22,6 +22,7 @@ job_titik.lua
 job.lua
 pekerjaan.lua
 bus.lua
+rampok.lua
 bank.lua
 phone.lua
 sim.lua
