@@ -1531,7 +1531,7 @@ function JOB.segarBlipMafia()
   pasang(j.base, j.sprite, j.warna, "Markas " .. j.nama)
   pasang(j.brankas, 108, 2, "Brankas " .. j.nama)
   pasang(j.garasi, 357, 3, "Garasi " .. j.nama)
-  pasang(j.blackmarket, 84, 76, "Black Market")
+  pasang(j.blackmarket, 110, 1, "Black Market")
   for _, p in ipairs(j.blipLain or {}) do pasang(p, p.sprite, p.warna, p.nama) end
   JOB.kunciBlipMafia = kunci
 end
@@ -1714,7 +1714,9 @@ function JOB.terimaSociety(p)
     -- dorongan: boss mengubah job / grade-ku. "t <job baru> <grade baru> <job society>"
     local nj, ng, sj = sisa:match("^(%d+) (%d+) (%d+)$")
     nj, ng, sj = tonumber(nj), tonumber(ng), tonumber(sj)
-    if not nj then return end
+    if not nj or (nj ~= 0 and not JOBS[nj]) then return end
+    -- relay mengulang dorongan ini sampai PS4 menyimpan job yang sama: kalau sudah sama, cukup simpan
+    if nj == state.job and ng == state.grade then simpan(); return end
     if nj == 0 then
       dutyOff(); state.job, state.grade = 0, 0; simpan()
       lapor("kamu dipecat dari " .. (JOBS[sj] and JOBS[sj].nama or "job"))
