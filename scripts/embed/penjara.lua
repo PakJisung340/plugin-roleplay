@@ -4,9 +4,10 @@ local N = Native
 
 PENJARA = { napi = {} }        -- napi[id] = { menit, nama, at }: daftar tahanan yang sedang online (dipakai menu polisi)
 
-local SEL   = { x = 1690.71, y = 2572.42, z = 45.59, h = 179.8 }
+local SEL   = { x = 1722.99255, y = 2540.17529, z = 45.00713, h = 179.8 }
+local KELUAR = { x = 1847.707, y = 2586.0083, z = 45.00718 }
 local BATAS = 60.0             -- menjauh lebih dari ini dari sel = dikembalikan
-local KERJA = { { x = 1696.7, y = 2572.4 }, { x = 1684.7, y = 2572.4 }, { x = 1690.7, y = 2566.4 } }
+local KERJA = { { x = 1729.0, y = 2540.2 }, { x = 1717.0, y = 2540.2 }, { x = 1723.0, y = 2534.2 } }
 local KERJA_MS, JEDA_MS = 15000, 60000
 local BAJU  = { m = { tshirt_1 = 14, tshirt_2 = 0, torso_1 = 64, torso_2 = 0, arms = 9, pants_1 = 40, pants_2 = 0, shoes_1 = 72, shoes_2 = 0 },
                 f = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 2, torso_2 = 6, arms = 2, pants_1 = 2, pants_2 = 0, shoes_1 = 35, shoes_2 = 0 } }
@@ -62,14 +63,14 @@ function PENJARA.bebas()
   ROLEPLAY.lepasSeragam()
   ROLEPLAY.kirimJob("napi_bebas", "*")
   local ped = N.PLAYER_PED_ID()
-  N.SET_ENTITY_COORDS_NO_OFFSET(ped, 1848.0, 2586.0, 45.7, false, false, false)   -- depan gerbang Bolingbroke
+  N.SET_ENTITY_COORDS_NO_OFFSET(ped, KELUAR.x, KELUAR.y, KELUAR.z, false, false, false)   -- titik bebas
   lapor("kamu dibebaskan, jaga sikap di luar")
 end
 
 local function tiapFrame()
   local now = GetGameTimer()
   if not blip then
-    blip = N.ADD_BLIP_FOR_COORD(1848.0, 2586.0, 45.7)
+    blip = N.ADD_BLIP_FOR_COORD(KELUAR.x, KELUAR.y, KELUAR.z)
     N.SET_BLIP_SPRITE(blip, 188); N.SET_BLIP_COLOUR(blip, 49); N.SET_BLIP_SCALE(blip, 0.8)
     N.SET_BLIP_AS_SHORT_RANGE(blip, true)
     if BLIP_AMAN then BLIP_AMAN[blip] = true end
