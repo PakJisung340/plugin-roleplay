@@ -1069,11 +1069,13 @@ function menuMarkas()
   local j = jobAktif()
   if not j then return end
   local item = {}
-  item[#item + 1] = { state.duty and "Duty: ON  (matikan)" or "Duty: OFF  (nyalakan)", function()
-    if state.duty then dutyOff(); lapor("duty selesai")
-    else state.duty = true; lapor(j.gaji > 0 and "duty mulai\ngaji tiap 10 menit" or "duty mulai") end
-  end }
-  if j.armada then
+  if not j.mafia then
+    item[#item + 1] = { state.duty and "Duty: ON  (matikan)" or "Duty: OFF  (nyalakan)", function()
+      if state.duty then dutyOff(); lapor("duty selesai")
+      else state.duty = true; lapor(j.gaji > 0 and "duty mulai\ngaji tiap 10 menit" or "duty mulai") end
+    end }
+  end
+  if j.armada and not j.mafia then
     item[#item + 1] = { "Ambil kendaraan", function()
       if not state.duty then lapor("nyalakan duty dulu"); return end
       if #j.armada == 1 then ambilKendaraan(j, j.armada[1]) else menuArmada(j) end
@@ -1233,16 +1235,13 @@ end
 function menuUmum()
   local j = jobAktif()
   local item = {}
-  item[#item + 1] = { "Job: " .. (j and j.nama or "pengangguran") .. (state.duty and " (duty)" or ""), function()
+  item[#item + 1] = { "Job: " .. (j and j.nama or "pengangguran") .. ((state.duty and not (j and j.mafia)) and " (duty)" or ""), function()
     lapor("job: " .. (j and j.nama or "pengangguran") .. "\nuang: " .. rupiah(state.uang))
   end }
   if j then
     if bekerja(1) then item[#item + 1] = { "Menu polisi", function() menuPolisi() end } end
     if bekerja(2) then item[#item + 1] = { "Menu mekanik", function() menuMekanik(kendaraanTerdekat()) end } end
     if j.mafia and state.duty then item[#item + 1] = { "Menu mafia", function() menuMafia() end } end
-    if j.mafia then item[#item + 1] = { state.duty and "Duty: ON (matikan)" or "Duty: OFF (nyalakan)", function()
-      if state.duty then dutyOff() else state.duty = true end
-    end } end
     if bekerja(3) then item[#item + 1] = { "Menu medis", function() menuMedis() end } end
     if not j.bebas and (not (TITIK and TITIK[j.id]) or state.grade == #TITIK[j.id].grade - 1) then      -- job bebas dipilih sendiri di Job Center; job whitelist: hanya boss yang merekrut (esx_society)
     item[#item + 1] = { "Rekrut teman jadi " .. j.nama, function()
@@ -1254,8 +1253,10 @@ function menuUmum()
       lapor("tawaran rekrut dikirim")
     end }
     end
-    item[#item + 1] = { "Kirim tagihan ke teman", function() menuTagih() end }
-    item[#item + 1] = { "Berhenti kerja", function() ambilJob(0) end }
+    if not j.mafia then
+      item[#item + 1] = { "Kirim tagihan ke teman", function() menuTagih() end }
+      item[#item + 1] = { "Berhenti kerja", function() ambilJob(0) end }
+    end
   end
   item[#item + 1] = { "Tutup", function() end }
   bukaMenu("MENU JOB", item)
@@ -1529,8 +1530,6 @@ function JOB.segarBlipMafia()
     if p then JOB.blipMafia[#JOB.blipMafia + 1] = buatBlip(p.x, p.y, p.z, sprite, warna, nama) end
   end
   pasang(j.base, j.sprite, j.warna, "Markas " .. j.nama)
-  pasang(j.brankas, 108, 2, "Brankas " .. j.nama)
-  pasang(j.garasi, 357, 3, "Garasi " .. j.nama)
   pasang(j.blackmarket, 110, 1, "Black Market")
   for _, p in ipairs(j.blipLain or {}) do pasang(p, p.sprite, p.warna, p.nama) end
   JOB.kunciBlipMafia = kunci
@@ -1793,7 +1792,7 @@ local HUD_KIRI, HUD_BAWAH = 0.80, 1.0 - 1 / 1080   -- left:80%, bottom:1px
 local function gambarHud()
   local j = jobAktif()
   local dg = j and TITIK and TITIK[j.id]
-  local label = (j and j.nama or "Pengangguran") .. (dg and (" - " .. (dg.grade[state.grade + 1] and dg.grade[state.grade + 1][2] or "")) or "") .. (state.duty and " - Duty" or "")
+  local label = (j and j.nama or "Pengangguran") .. (dg and (" - " .. (dg.grade[state.grade + 1] and dg.grade[state.grade + 1][2] or "")) or "") .. ((state.duty and not (j and j.mafia)) and " - Duty" or "")
   local a = tonumber(N.GET_SCREEN_ASPECT_RATIO())
   if not a or a < 1.0 or a > 4.0 then a = 16 / 9 end
   local uy = 1 / 1080
@@ -1894,6 +1893,7 @@ CreateThread(function()
         simpan()
         log("job: dimuat job=" .. state.job .. " uang=" .. state.uang)
       end
+      if JOB.mafia(state.job) then state.duty = true end   -- mafia tidak memakai duty: selalu aktif
       gambarHud()
       if sekarat() then
         menu = nil
