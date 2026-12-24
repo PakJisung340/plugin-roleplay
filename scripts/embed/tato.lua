@@ -425,23 +425,41 @@ local function menuZona(zi, pria)
   if not ok then error(err, 0) end
 end
 
--- GetNaked: lepas pakaian selama di toko supaya tato terlihat. Hanya tampilan: kembali ke baju asli saat keluar.
-local function telanjang(v, pria)
-  local t = {}
-  for k, x in pairs(v) do t[k] = x end
-  local pakai = pria
-    and { tshirt_1 = 15, tshirt_2 = 0, arms = 15, torso_1 = 91, torso_2 = 0, pants_1 = 18, pants_2 = 0, shoes_1 = 5, shoes_2 = 0 }
-    or  { tshirt_1 = 6,  tshirt_2 = 0, arms = 24, torso_1 = 15, torso_2 = 0, pants_1 = 18, pants_2 = 0, shoes_1 = 5, shoes_2 = 0 }
-  for k, x in pairs(pakai) do t[k] = x end
-  t.glasses_1, t.glasses_2, t.helmet_1, t.helmet_2 = -1, 0, -1, 0
-  t.mask_1, t.mask_2, t.bproof_1, t.bproof_2, t.bags_1, t.bags_2, t.chain_1, t.chain_2 = 0, 0, 0, 0, 0, 0, 0, 0
-  t.watches_1, t.watches_2, t.decals_1, t.decals_2 = -1, 0, 0, 0
-  return t
+-- GetNaked: lepas pakaian selama di toko supaya tato terlihat. HANYA tampilan di ped: data pakaian karakter (curSkin) tidak
+-- disentuh, jadi simpanan database saat beli tato tetap berisi pakaian asli. Yang dikembalikan = yang benar-benar dipakai.
+local KOMPONEN = { 1, 3, 4, 5, 6, 7, 8, 9, 10, 11 }   -- topeng, lengan, celana, tas, sepatu, kalung, kaus, rompi, stiker, baju
+local PROP     = { 0, 1, 6 }                           -- topi, kacamata, jam
+
+local function catatPakaian(ped)
+  local c = { komp = {}, prop = {} }
+  for _, k in ipairs(KOMPONEN) do
+    c.komp[k] = { N.GET_PED_DRAWABLE_VARIATION(ped, k), N.GET_PED_TEXTURE_VARIATION(ped, k) }
+  end
+  for _, k in ipairs(PROP) do
+    local d = N.GET_PED_PROP_INDEX(ped, k)
+    c.prop[k] = { d, d >= 0 and N.GET_PED_PROP_TEXTURE_INDEX(ped, k) or 0 }
+  end
+  return c
+end
+
+local function telanjang(ped, pria)
+  local pakai = pria and { [8] = 15, [3] = 15, [11] = 91, [4] = 18, [6] = 5 }
+                      or { [8] = 6,  [3] = 24, [11] = 15, [4] = 18, [6] = 5 }
+  for _, k in ipairs(KOMPONEN) do N.SET_PED_COMPONENT_VARIATION(ped, k, pakai[k] or 0, 0, 2) end
+  for _, k in ipairs(PROP) do N.CLEAR_PED_PROP(ped, k) end
+end
+
+local function pakaiLagi(ped, c)
+  for _, k in ipairs(KOMPONEN) do N.SET_PED_COMPONENT_VARIATION(ped, k, c.komp[k][1], c.komp[k][2], 2) end
+  for _, k in ipairs(PROP) do
+    local d, t = c.prop[k][1], c.prop[k][2]
+    if d >= 0 then N.SET_PED_PROP_INDEX(ped, k, d, t, true) else N.CLEAR_PED_PROP(ped, k) end
+  end
 end
 
 local function bukaToko()
   if sibuk then return end
-  if not (ROLEPLAY.siap and ROLEPLAY.siap() and ROLEPLAY.pakaian and ROLEPLAY.pakaian()) then lapor("Karakter belum siap") return end
+  if not (ROLEPLAY.siap and ROLEPLAY.siap()) then lapor("Karakter belum siap") return end
   if ROLEPLAY.berseragam and ROLEPLAY.berseragam() then lapor("Lepas seragam kerja dulu\nduty OFF di ruang ganti") return end
   if ya(N.IS_PED_IN_ANY_VEHICLE(me(), false)) then lapor("Turun dari kendaraan dulu") return end
   local ped = me()
@@ -449,11 +467,12 @@ local function bukaToko()
   if pria == nil then lapor("Karakter ini tidak bisa ditato") return end
 
   sibuk = true
-  local asli = ROLEPLAY.pakaian()
+  local asli                                       -- pakaian yang sedang dipakai, dicatat sebelum dilepas
   local ok, err = pcall(function()
     muatTeks()
     N.FREEZE_ENTITY_POSITION(ped, true)
-    ROLEPLAY.setPakaian(telanjang(asli, pria), false)
+    asli = catatPakaian(ped)
+    telanjang(ped, pria)
     pasang(ped, dimiliki, pria)
     local nama = {}
     for i, z in ipairs(ZONA) do nama[i] = z[1] end
@@ -466,7 +485,7 @@ local function bukaToko()
   -- selalu dijalankan, walau menu galat: baju kembali, kamera lepas, karakter tidak beku
   N.RENDER_SCRIPT_CAMS(false, false, 0, true, true)
   N.FREEZE_ENTITY_POSITION(ped, false)
-  if ROLEPLAY.setPakaian then ROLEPLAY.setPakaian(asli, false) end
+  if asli then pcall(pakaiLagi, me(), asli) end
   pcall(N.CLEAR_ADDITIONAL_TEXT, 9, true)
   teksSiap = false
   sibuk = false
