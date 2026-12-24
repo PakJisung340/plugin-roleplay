@@ -1,0 +1,132 @@
+-- kerusakan.lua: port RealisticVehicleFailure (iEns, Jens Sandalgaard), lisensi CC BY-SA 4.0
+-- https://github.com/iEns/RealisticVehicleFailure
+-- Diubah: tanpa /repair, tanpa lokasi/blip mekanik; bagian handling (khusus FiveM) dan ban pecah acak (bawaannya mati) dibuang.
+local N = Native
+
+local cfg = {
+  damageFactorEngine = 2.0, damageFactorBody = 2.0, damageFactorPetrolTank = 64.0,
+  degradingHealthSpeedFactor = 10.0, cascadingFailureSpeedFactor = 8.0,
+  degradingFailureThreshold = 800.0, cascadingFailureThreshold = 360.0, engineSafeGuard = 100.0,
+  torqueMultiplier = true, limpMode = false, limpModeMultiplier = 0.15,
+  preventVehicleFlip = true, sundayDriver = true, sundayDriverAcceleratorCurve = 7.5,
+}
+local KELAS = { [8] = 0.25, [9] = 0.7, [10] = 0.25, [14] = 0.5, [18] = 0.75, [19] = 0.75 }   -- kelas lain 1.0
+local LEWATI = { [13] = true, [15] = true, [16] = true, [21] = true }                       -- sepeda, heli, pesawat, kereta
+
+local function ya(v) return v == true or (type(v) == "number" and v ~= 0) end
+local function aktif() return ROLEPLAY ~= nil and ROLEPLAY.aktif() end
+local function angka(v, d) return tonumber(v) or d end
+
+local kend, kelas                       -- kendaraan yang sedang kusetir
+local lalu = { e = 1000.0, b = 1000.0, t = 1000.0 }
+local rem, mundurRem = false, false
+
+local function kendaraanSetir()
+  local ped = N.PLAYER_PED_ID()
+  if not ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) then return nil end
+  local v = N.GET_VEHICLE_PED_IS_IN(ped, false)
+  if N.GET_PED_IN_VEHICLE_SEAT(v, -1) ~= ped then return nil end
+  local c = angka(N.GET_VEHICLE_CLASS(v), 0)
+  if LEWATI[c] then return nil end
+  return v, c
+end
+
+local function hitung()
+  local v, c = kendaraanSetir()
+  if not v then kend = nil return end
+  local e = angka(N.GET_VEHICLE_ENGINE_HEALTH(v), 1000.0)
+  local b = angka(N.GET_VEHICLE_BODY_HEALTH(v), 1000.0)
+  local t = angka(N.GET_VEHICLE_PETROL_TANK_HEALTH(v), 1000.0)
+  N.SET_VEHICLE_UNDRIVEABLE(v, e <= cfg.engineSafeGuard + 1 and not cfg.limpMode)
+  if v ~= kend then                     -- baru naik: kerusakan lama tidak dikalikan lagi
+    kend, kelas = v, c
+    lalu.e, lalu.b, lalu.t = e, b, t
+    return
+  end
+  local en, bn, tn = e, b, t
+  local diperbaiki = e > lalu.e + 0.5 or b > lalu.b + 0.5    -- diperbaiki mekanik / admin / garasi: ikuti nilai barunya
+  if not diperbaiki and (e < 1000.0 or b < 1000.0 or t < 1000.0) then
+    local k = KELAS[c] or 1.0
+    local d = math.max((lalu.e - e) * cfg.damageFactorEngine * k,
+                       (lalu.b - b) * cfg.damageFactorBody * k,
+                       (lalu.t - t) * cfg.damageFactorPetrolTank * k)
+    if d > e - cfg.engineSafeGuard then d = d * 0.7 end
+    if d > e then d = e - cfg.cascadingFailureThreshold / 5 end
+    en = lalu.e - d
+    if en > cfg.cascadingFailureThreshold + 5 and en < cfg.degradingFailureThreshold then
+      en = en - 0.038 * cfg.degradingHealthSpeedFactor
+    end
+    if en < cfg.cascadingFailureThreshold then en = en - 0.1 * cfg.cascadingFailureSpeedFactor end
+    en = math.max(en, cfg.engineSafeGuard)
+    tn = math.max(t, 750.0)             -- cegah ledakan
+    bn = math.max(b, 0.0)
+  end
+  if en ~= e then N.SET_VEHICLE_ENGINE_HEALTH(v, en + 0.0) end
+  if bn ~= b then N.SET_VEHICLE_BODY_HEALTH(v, bn + 0.0) end
+  if tn ~= t then N.SET_VEHICLE_PETROL_TANK_HEALTH(v, tn + 0.0) end
+  lalu.e, lalu.b, lalu.t = en, bn, tn
+end
+
+local function kurva(x, awal)           -- x 127..254 -> awal..1.0 (fscale versi ringkas)
+  local n = math.max(0.0, math.min(1.0, (x - 127.0) / 127.0))
+  local c = 10.0 ^ ((10.0 - cfg.sundayDriverAcceleratorCurve * 2.0) * -0.1)
+  return awal + (n ^ c) * (1.0 - awal)
+end
+
+local function tiapFrame()
+  local v = kend
+  if not v or not ya(N.DOES_ENTITY_EXIST(v)) or kendaraanSetir() ~= v then return end
+  local faktor = 1.0
+  if cfg.torqueMultiplier and lalu.e < 900 then faktor = (lalu.e + 200.0) / 1100.0 end
+  local laju = angka(N.GET_ENTITY_SPEED(v), 0.0)
+  if cfg.sundayDriver and kelas ~= 14 then
+    local gas = angka(N.GET_CONTROL_VALUE(2, 71), 127)
+    local brk = angka(N.GET_CONTROL_VALUE(2, 72), 127)
+    local _, maju = N.GET_ENTITY_SPEED_VECTOR(v, true)
+    maju = angka(maju, 0.0)
+    if maju >= 1.0 then
+      if gas > 127 then faktor = faktor * kurva(gas, 0.1) end
+      if brk > 127 then rem = true end
+    elseif maju <= -1.0 then
+      if brk > 127 then faktor = faktor * kurva(brk, 0.1) end
+      if gas > 127 then mundurRem = true end
+    elseif laju < 1.0 then              -- tahan lampu rem, jangan langsung mundur / maju
+      if rem then
+        N.DISABLE_CONTROL_ACTION(2, 72, true)
+        N.SET_VEHICLE_FORWARD_SPEED(v, maju * 0.98)
+        N.SET_VEHICLE_BRAKE_LIGHTS(v, true)
+        if angka(N.GET_DISABLED_CONTROL_NORMAL(2, 72), 0.0) == 0 then rem = false end
+      end
+      if mundurRem then
+        N.DISABLE_CONTROL_ACTION(2, 71, true)
+        N.SET_VEHICLE_FORWARD_SPEED(v, maju * 0.98)
+        N.SET_VEHICLE_BRAKE_LIGHTS(v, true)
+        if angka(N.GET_DISABLED_CONTROL_NORMAL(2, 71), 0.0) == 0 then mundurRem = false end
+      end
+    end
+  end
+  if cfg.limpMode and lalu.e < cfg.engineSafeGuard + 5 then faktor = cfg.limpModeMultiplier end
+  N.SET_VEHICLE_CHEAT_POWER_INCREASE(v, faktor + 0.0)     -- pengali torsi mesin
+  if cfg.preventVehicleFlip then
+    local roll = angka(N.GET_ENTITY_ROLL(v), 0.0)
+    if (roll > 75.0 or roll < -75.0) and laju < 2.0 then
+      N.DISABLE_CONTROL_ACTION(2, 59, true)
+      N.DISABLE_CONTROL_ACTION(2, 60, true)
+    end
+  end
+end
+
+local function jalankan(fn, jeda)
+  CreateThread(function()
+    local sudahLapor = false
+    while true do
+      if aktif() then
+        local ok, err = pcall(fn)
+        if not ok and not sudahLapor then sudahLapor = true; log("roleplay kerusakan: " .. tostring(err)) end
+      end
+      Wait(jeda)
+    end
+  end)
+end
+jalankan(hitung, 50)
+jalankan(tiapFrame, 0)
