@@ -74,6 +74,26 @@ local ZONA_UMUM = {
 -- esx_jobs.sql hanya berisi seragam tailor, slaughterer, dan miner (miner wanita kosong). Job lain ('{}' di SQL) memakai pakaian job lain di bawah;
 -- ganti angkanya di sini kalau mau pakaian khusus.
 local SERAGAM = {
+  [1] = {  -- polisi: pria jbib 10 + lowr 008; texture jbib mengikuti pangkat (lihat seragamUntuk)
+    m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 10, torso_2 = 0, arms = 4, pants_1 = 8, pants_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0 },
+    f = { tshirt_1 = 35, tshirt_2 = 0, torso_1 = 48, torso_2 = 0, arms = 14, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0 },
+  },
+  [2] = {  -- mechanic: baju bengkel terusan
+    m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 65, torso_2 = 0, arms = 17, pants_1 = 38, pants_2 = 0, shoes_1 = 12, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1 },
+    f = { tshirt_1 = 14, tshirt_2 = 0, torso_1 = 59, torso_2 = 0, arms = 18, pants_1 = 38, pants_2 = 0, shoes_1 = 24, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1 },
+  },
+  [3] = {  -- medis
+    m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 250, torso_2 = 0, arms = 85, pants_1 = 96, pants_2 = 0, shoes_1 = 25, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1 },
+    f = { tshirt_1 = 14, tshirt_2 = 0, torso_1 = 258, torso_2 = 0, arms = 109, pants_1 = 99, pants_2 = 0, shoes_1 = 25, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1 },
+  },
+  [4] = {  -- taxi: kaus polo
+    m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 9, torso_2 = 0, arms = 0, pants_1 = 1, pants_2 = 0, shoes_1 = 1, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0 },
+    f = { tshirt_1 = 14, tshirt_2 = 0, torso_1 = 9, torso_2 = 0, arms = 9, pants_1 = 0, pants_2 = 0, shoes_1 = 3, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0 },
+  },
+  [5] = {  -- pedagang: kaus santai
+    m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 0, torso_2 = 0, arms = 0, pants_1 = 1, pants_2 = 0, shoes_1 = 1, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0 },
+    f = { tshirt_1 = 14, tshirt_2 = 0, torso_1 = 0, torso_2 = 0, arms = 0, pants_1 = 0, pants_2 = 0, shoes_1 = 3, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0 },
+  },
   [6] = {  -- lumberjack (memakai seragam miner)
     m = { tshirt_1 = 59, tshirt_2 = 1, torso_1 = 71, torso_2 = 0, arms = 2, pants_1 = 75, pants_2 = 7, shoes_1 = 51, shoes_2 = 1, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = 0, glasses_1 = 15 },
     f = { tshirt_1 = 9, tshirt_2 = 0, torso_1 = 49, torso_2 = 0, arms = 72, pants_1 = 45, pants_2 = 0, shoes_1 = 24, shoes_2 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = 5 },  -- cadangan: seragam slaughterer
@@ -103,6 +123,27 @@ local SERAGAM = {
     f = { tshirt_1 = 23, tshirt_2 = 4, torso_1 = 52, torso_2 = 0, arms = 5, pants_1 = 36, pants_2 = 0, shoes_1 = 42, shoes_2 = 1, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = 5 },
   },
 }
+
+-- Seragam berpangkat: pangkat paling bawah (grade 0) = texture a, grade 1 = b, dan seterusnya. Kalau texture baju kurang dari
+-- jumlah pangkat, pangkat di atasnya memakai texture terakhir. Tambah / hapus job di PAKAI_PANGKAT sesuai baju yang berpangkat.
+local PAKAI_PANGKAT = { [1] = true, [2] = true, [3] = true }   -- polisi, mechanic, medis
+local function seragamUntuk(job, grade)
+  local t = SERAGAM[job]
+  if not PAKAI_PANGKAT[job] then return t end
+  local function salin(u, komponen, drawable, kunci)
+    local jumlah = tonumber(N.GET_NUMBER_OF_PED_TEXTURE_VARIATIONS(N.PLAYER_PED_ID(), komponen, drawable)) or 0
+    u[kunci] = math.max(0, math.min(grade or 0, jumlah - 1))
+  end
+  local hasil = {}
+  for _, sisi in ipairs({ "m", "f" }) do
+    local u = {}
+    for k, x in pairs(t[sisi]) do u[k] = x end
+    salin(u, 11, u.torso_1, "torso_2")
+    if job == 2 then salin(u, 4, u.pants_1, "pants_2") end   -- baju terusan: warna celana disamakan dengan atasan
+    hasil[sisi] = u
+  end
+  return hasil
+end
 
 local DATA = {
   [6] = {  -- Penebang Kayu (lumberjack)
@@ -798,6 +839,7 @@ end
 CreateThread(function()
   local jejakJob = false
   local terakhirJob, terakhirDuty, terakhirKerja = nil, nil, nil
+  local terakhirGrade = nil
   local ipl = false
   while true do
     if aktif() then
@@ -820,13 +862,16 @@ CreateThread(function()
       terakhirJob, terakhirDuty = id, duty
 
       -- duty ON di ruang ganti (bukan saat job dipilih di Job Center) -> seragam dipasang + kendaraan dinas dimuat otomatis; duty OFF / ganti job -> seragam dilepas
-      local kerjaId = (d and duty) and id or nil
-      if kerjaId ~= terakhirKerja then
+      local job = JOB and JOB.job and JOB.job()      -- job dinas 1-5 tidak punya DATA di sini, tapi punya seragam
+      local kerjaId = nil
+      if duty and d then kerjaId = id elseif duty and SERAGAM[job] then kerjaId = job end
+      local grade = (PAKAI_PANGKAT[kerjaId] and JOB.grade) and JOB.grade() or nil   -- naik / turun pangkat saat duty: texture ikut ganti
+      if kerjaId ~= terakhirKerja or grade ~= terakhirGrade then
         if terakhirKerja and ROLEPLAY.lepasSeragam then ROLEPLAY.lepasSeragam() end
-        terakhirKerja = kerjaId
+        terakhirKerja, terakhirGrade = kerjaId, grade
         if kerjaId then
-          if ROLEPLAY.pasangSeragam and SERAGAM[kerjaId] then ROLEPLAY.pasangSeragam(SERAGAM[kerjaId]); lapor("seragam kerja dipakai") end
-          CreateThread(function() muatKendaraanDinas(d) end)
+          if ROLEPLAY.pasangSeragam and SERAGAM[kerjaId] then ROLEPLAY.pasangSeragam(seragamUntuk(kerjaId, grade)); lapor("seragam kerja dipakai") end
+          if d then CreateThread(function() muatKendaraanDinas(d) end) end
         end
       end
 
