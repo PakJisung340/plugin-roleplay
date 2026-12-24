@@ -198,7 +198,7 @@ function AKSI.tekan()
   if ya(N.IS_PAUSE_MENU_ACTIVE()) then return false end
   for _, m in ipairs({ { RADIO or {}, "terbuka" }, { INVENTORY, "terbuka" }, { JISUNG_ADMIN, "terbuka" }, { OBROLAN, "sibuk" },
                        { BANK, "terbuka" }, { VEHICLESHOP, "terbuka" }, { GARASI, "terbuka" }, { JOB, "menuTerbuka" }, { MOTEL or {}, "terbuka" }, { RUMAH or {}, "terbuka" },
-                       { LUCKY_MENU, "terbuka" }, { TOKO_SENJATA, "terbuka" }, { TATO, "terbuka" }, { SIM, "terbuka" }, { BARBERSHOP, "terbuka" } }) do
+                       { LUCKY_MENU, "terbuka" }, { RAMPOK or {}, "terbuka" }, { TOKO_SENJATA, "terbuka" }, { TATO, "terbuka" }, { SIM, "terbuka" }, { BARBERSHOP, "terbuka" } }) do
     local t = m[1]
     if t and t[m[2]] and t[m[2]]() then return false end
   end
@@ -662,7 +662,9 @@ function JOB.pesan(isi, dari)
   local t = {}
   for w in isi:gmatch("%S+") do t[#t + 1] = w end
   local cmd = t[1]
-  if cmd == "sekarat" then
+  if cmd and cmd:sub(1, 7) == "rampok_" then
+    if RAMPOK then RAMPOK.pesan(t, dari) end
+  elseif cmd == "sekarat" then
     local x, y, z = tonumber(t[2]), tonumber(t[3]), tonumber(t[4])
     if not (x and y and z) then return end
     if dari then sekaratDari[dari] = { x = x + 0.0, y = y + 0.0, z = z + 0.0, at = GetGameTimer() } end
@@ -1438,7 +1440,7 @@ function JOB.bukaBrankas() menuBrankas() end
 -- Black market (port esx_blackmarket): hanya job mafia. Ubah barang dan harga di sini. Dibayar uang tunai.
 JOB.PASAR_GELAP = {
   pos = { x = 1915.44, y = 582.79, z = 175.37 },
-  barang = {},                                 -- hanya senjata yang dijual
+  barang = { { kode = "dietrich", nama = "Lockpick", harga = 1000 } },
   senjata = {                                  -- per kategori: { kode, nama, harga, peluru }. Hanya pistol, SMG, dan senapan.
     { "Pistol", {
       { "weapon_pistol", "Pistol", 3000, 60 },
