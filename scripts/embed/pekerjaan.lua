@@ -836,6 +836,36 @@ local function jalankanZona(d, zn)
   elseif zn.tipe == "kembali" then kembalikanKendaraan(zn) end
 end
 
+-- Peleburan (penambang): interior bawaan "v_foundry". Di awal interiornya tidak aktif, jadi harus dibuka (CAP + DISABLE
+-- = false) lalu IPL-nya diminta. Dimuat untuk semua pemain yang mendekat, supaya tidak ada yang jatuh di dalamnya.
+local LEBUR = { x = 1087.195, y = -1988.445, z = 28.649 }
+local leburId = nil
+CreateThread(function()
+  while true do
+    if aktif() then
+      local ok, err = pcall(function()
+        local x, y = N.GET_ENTITY_COORDS(me(), true)
+        if (x - LEBUR.x) ^ 2 + (y - LEBUR.y) ^ 2 > 200.0 ^ 2 then leburId = nil; return end
+        local id = N.GET_INTERIOR_AT_COORDS(LEBUR.x, LEBUR.y, LEBUR.z) or 0
+        if id == leburId then return end
+        leburId = id
+        if id ~= 0 then
+          N.CAP_INTERIOR(id, false)
+          N.DISABLE_INTERIOR(id, false)
+        end
+        N.REQUEST_IPL("v_foundry")
+        if id ~= 0 then
+          N.PIN_INTERIOR_IN_MEMORY(id)
+          N.REFRESH_INTERIOR(id)
+        end
+        log("pekerjaan: interior v_foundry = " .. tostring(id))
+      end)
+      if not ok then log("pekerjaan: v_foundry gagal: " .. tostring(err)) end
+    end
+    Wait(3000)
+  end
+end)
+
 CreateThread(function()
   local jejakJob = false
   local terakhirJob, terakhirDuty, terakhirKerja = nil, nil, nil
