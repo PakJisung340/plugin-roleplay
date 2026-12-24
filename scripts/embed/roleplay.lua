@@ -1340,6 +1340,8 @@ local PINTU_TOKO = {
   "v_ilev_csr_door_l", "v_ilev_csr_door_r",
   -- peleburan penambang (v_foundry)
   "prop_ron_door_01",
+  -- kantor polisi Mission Row
+  "v_ilev_rc_door2", "v_ilev_ph_gendoor005", "v_ilev_ph_cellgate", "v_ilev_gtdoor",
 }
 
 -- Pintu MLO buatan sendiri (car dealer dll.) memakai nama model yang tidak ada di daftar atas.
