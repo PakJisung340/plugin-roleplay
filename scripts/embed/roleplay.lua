@@ -1655,6 +1655,7 @@ local function encodeSkin(male, v)
       out[#out+1] = "plat_" .. i .. "=" .. k.plat
       out[#out+1] = "wrn_" .. i .. "=" .. k.warna
       if k.bbm then out[#out+1] = "bbm_" .. i .. "=" .. k.bbm end   -- isi bensin saat terakhir masuk garasi (0..100)
+      if k.rsk then out[#out+1] = "rsk_" .. i .. "=" .. k.rsk end   -- kerusakan saat terakhir masuk garasi: mesin,bodi,tangki
       if (k.luar or 0) == 1 then out[#out+1] = "luar_" .. i .. "=1" end   -- mobil sedang di luar garasi; kalau server mati, masuk Asuransi
     end
   end
@@ -1923,7 +1924,8 @@ local function bacaKend(d)
     local w = tonumber(d:match("\nwrn_" .. i .. "=(%d+)"))
     local lr = tonumber(d:match("\nluar_" .. i .. "=(%d+)"))
     local bb = tonumber(d:match("\nbbm_" .. i .. "=(%d+)"))
-    if m and p then t[#t + 1] = { bbm = bb and math.min(math.tointeger(bb), 100), model = math.tointeger(m), plat = math.tointeger(p), warna = math.tointeger(w or 0) or 0, luar = (lr == 1) and 1 or 0 } end
+    local rs = d:match("\nrsk_" .. i .. "=([%d,]+)")
+    if m and p then t[#t + 1] = { rsk = rs, bbm = bb and math.min(math.tointeger(bb), 100), model = math.tointeger(m), plat = math.tointeger(p), warna = math.tointeger(w or 0) or 0, luar = (lr == 1) and 1 or 0 } end
   end
   return t
 end
@@ -1953,7 +1955,7 @@ function ROLEPLAY.kendAwal() return kendAwal end
 -- dipanggil vehicleshop.lua tiap kepemilikan kendaraan berubah: ikut tersimpan di database PC bersama data karakter
 function ROLEPLAY.simpanKend(daftar)
   kendNow = {}
-  for i, k in ipairs(daftar or {}) do kendNow[i] = { model = k.model, plat = k.plat, warna = k.warna, luar = k.luar, bbm = k.bbm } end
+  for i, k in ipairs(daftar or {}) do kendNow[i] = { model = k.model, plat = k.plat, warna = k.warna, luar = k.luar, bbm = k.bbm, rsk = k.rsk } end
   if not (aktif and curSkin and idPemain) then return end
   native.udp_send(MAGIC .. "W" .. idPemain .. "\n" .. encodeSkin(curMale, curSkin))
 end
