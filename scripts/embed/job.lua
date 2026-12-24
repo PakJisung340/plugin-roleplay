@@ -95,7 +95,7 @@ local JOBS = {
 }
 -- Job 13-17 = MAFIA. Nama dan markas dikirim relay.py (diatur admin lewat admin_gui.py tab Mafia); "aktif" false = slot belum dibuat.
 for id = 13, 17 do
-  JOBS[id] = { id = id, nama = "Mafia " .. (id - 12), mafia = true, aktif = false, gaji = 200, sprite = 84, warna = 40,
+  JOBS[id] = { id = id, nama = "Mafia " .. (id - 12), mafia = true, aktif = false, gaji = 0, sprite = 84, warna = 40,
     armada = { { "schafter3", "Sedan" }, { "btype", "Roosevelt" }, { "sandking", "4x4" }, { "burrito3", "Van" }, { "mesa", "Mesa" } } }
   TITIK = TITIK or {}
   TITIK[id] = { stasiun = {}, grade = { { "soldato", "Soldato" }, { "capo", "Capo" }, { "consigliere", "Consigliere" },
