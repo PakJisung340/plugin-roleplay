@@ -433,7 +433,7 @@ local IPL_LOKASI = {
     muat = { "RC12B_HospitalInterior" }, pin = { { 308.5, -594.0, 43.3 } } },
   { nama = "Kamar mayat Pillbox", aktif = false,
     muat = { "coronertrash", "Coroner_Int_on" }, pin = { { 275.4, -1361.0, 24.5 } } },
-  { nama = "Kantor Polisi Mission Row (job Polisi)", aktif = true, mp = true,   -- butuh DLC mrpd terpasang
+  { nama = "Kantor Polisi Mission Row (job Polisi)", aktif = false, mp = true,   -- butuh DLC mrpd terpasang
     muat = { "hei_dt1_19_interior_0_heist_police_dlc_milo_" }, pin = { { 441.0, -982.0, 30.7 } } },
 }
 
@@ -867,6 +867,38 @@ CreateThread(function()
         log("pekerjaan: interior v_foundry = " .. tostring(id))
       end)
       if not ok then log("pekerjaan: v_foundry gagal: " .. tostring(err)) end
+    end
+    Wait(3000)
+  end
+end)
+
+-- Kantor polisi Mission Row: pola sama dengan v_foundry (hanya saat dekat, tanpa ON_ENTER_MP).
+local POLISI = { x = 441.0, y = -982.0, z = 30.7 }
+local POLISI_IPL = "hei_dt1_19_interior_0_heist_police_dlc_milo_"
+local BUTUH_MRPD = true          -- false = tes interior bawaan tanpa DLC mrpd
+local polisiId = nil
+CreateThread(function()
+  while true do
+    if aktif() and (not BUTUH_MRPD or (UNDUH_DLC and UNDUH_DLC.terpasang.mrpd)) then
+      local ok, err = pcall(function()
+        local x, y = N.GET_ENTITY_COORDS(me(), true)
+        if (x - POLISI.x) ^ 2 + (y - POLISI.y) ^ 2 > 200.0 ^ 2 then polisiId = nil; return end
+        local id = N.GET_INTERIOR_AT_COORDS(POLISI.x, POLISI.y, POLISI.z) or 0
+        if id == polisiId then return end
+        polisiId = id
+        if id ~= 0 then
+          N.CAP_INTERIOR(id, false)
+          N.DISABLE_INTERIOR(id, false)
+        end
+        log("pekerjaan: polisi REQUEST_IPL")
+        N.REQUEST_IPL(POLISI_IPL)
+        if id ~= 0 then
+          N.PIN_INTERIOR_IN_MEMORY(id)
+          N.REFRESH_INTERIOR(id)
+        end
+        log("pekerjaan: interior polisi = " .. tostring(id))
+      end)
+      if not ok then log("pekerjaan: polisi gagal: " .. tostring(err)) end
     end
     Wait(3000)
   end
