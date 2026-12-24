@@ -53,3 +53,4 @@ ikon_kartu.lua
 emote_dp.lua
 lucky_menu.lua
 kuis_rp.lua
+kerusakan.lua
