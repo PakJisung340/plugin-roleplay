@@ -1476,6 +1476,11 @@ function K.menuAksi(st)
   if state.job == 2 and st.kend then
     item[#item + 1] = { "Ambil kendaraan", function() K.menuKendaraan(st.kend[1].p, false) end }
   end
+  if state.job == 2 and MODIF then
+    item[#item + 1] = { "Modifikasi kendaraan", function()
+      if state.duty then MODIF.buka() else lapor("nyalakan duty dulu") end
+    end }
+  end
   if K.boss() then item[#item + 1] = { "Boss menu", function() K.menuBoss() end } end
   item[#item + 1] = { "Tutup", function() end }
   bukaMenu(jobAktif() and jobAktif().nama:upper() or "JOB", item)
@@ -1945,6 +1950,8 @@ CreateThread(function()
       gambarHud()
       if sekarat() then
         menu = nil
+      elseif MODIF and MODIF.terbuka() then
+        menu = nil                                       -- menu modif (modif.lua) sedang memakai D-pad
       elseif menu then
         jalankanMenu()
       elseif tawaran then
