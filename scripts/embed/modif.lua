@@ -8,7 +8,7 @@ local N = Native
 MODIF = {}
 
 -- titik modifikasi (ganti di sini kalau mau dipindah); h = arah hadap kendaraan saat dimodif
-MODIF.POS = { x = -338.24, y = -1381.01, z = 38.60, h = 271.6 }
+MODIF.POS = { x = -338.24, y = -138.10, z = 38.60, h = 271.6 }
 local data, ditanya = {}, {}        -- "model-plat" -> mod; kunci -> kapan terakhir ditanyakan
 local sopir = {}                    -- idSopir -> { model, mod }
 local terpasang = {}                -- entitas -> "kunci=mod" yang sudah dipasang
