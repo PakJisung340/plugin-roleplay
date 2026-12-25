@@ -150,6 +150,7 @@ local function bisaKetik()
   if INVENTORY and INVENTORY.terbuka and INVENTORY.terbuka() then return false end
   if VEHICLESHOP and VEHICLESHOP.terbuka and VEHICLESHOP.terbuka() then return false end
   if GARASI and GARASI.terbuka and GARASI.terbuka() then return false end
+  if MODIF and MODIF.terbuka() then return false end
   return true
 end
 
