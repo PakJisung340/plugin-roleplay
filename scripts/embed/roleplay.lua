@@ -2596,17 +2596,28 @@ CreateThread(function()
   aktif = true
   native.micaktif(true)
   mulaiMain = GetGameTimer()
-  -- DLC pakaian harus aktif SEBELUM karakter dibuat: pakaian yang sudah terlanjur termuat tetap memakai versi bawaan GTA.
-  -- Layar ditahan sampai paket "baju" aktif (unduh_dlc.lua mematikan UNDUH_DLC.tahan). Kalau file paketnya belum ada di PS4
-  -- (masih harus diunduh), tidak ditunggu.
-  if UNDUH_DLC and UNDUH_DLC.tahan then
-    local okAda, ada = pcall(native.dlc_ada, "baju")
-    if okAda and ada then
-      layarMuat("Memuat DLC baju...")
-      local t = GetGameTimer()
-      while UNDUH_DLC.tahan and GetGameTimer() - t < 60000 do Wait(100) end
-      log("roleplay: tunggu dlc baju " .. (GetGameTimer() - t) .. " ms, masih ditahan=" .. tostring(UNDUH_DLC.tahan))
+  -- DLC pakaian harus aktif SEBELUM pilih gender dan karakter dibuat. Pemain baru belum punya filenya: layar tetap ditahan
+  -- selama paket "baju" diunduh dan dipasang (unduh_dlc.lua). Paket dari server diterima lewat receive(), jadi dipanggil di sini.
+  if UNDUH_DLC and UNDUH_DLC.statusBaju and not native.readfile("dlc_off") then
+    layarMuat("Memuat DLC baju...")
+    local mulai = GetGameTimer()
+    local maju, persenLama, status = mulai, -1, nil
+    while true do
+      receive(GetGameTimer(), 200)
+      local persen
+      status, persen = UNDUH_DLC.statusBaju()
+      if status ~= "tunggu" then break end
+      local now = GetGameTimer()
+      if persen and persen ~= persenLama then
+        persenLama, maju = persen, now
+        N.BEGIN_TEXT_COMMAND_BUSYSPINNER_ON("STRING")
+        N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME("Mengunduh DLC baju... " .. persen .. "%")
+        N.END_TEXT_COMMAND_BUSYSPINNER_ON(5)
+      end
+      if now - maju > 90000 then break end     -- 90 detik tanpa kemajuan (gagal / server tidak punya folder unduhan): lanjut saja
+      Wait(0)
     end
+    log("roleplay: tunggu dlc baju " .. (GetGameTimer() - mulai) .. " ms, status=" .. tostring(status))
   end
 
   local firstTime = skin == nil
