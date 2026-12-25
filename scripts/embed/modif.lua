@@ -1,4 +1,4 @@
--- modif.lua: modifikasi kendaraan pribadi oleh Mechanic (menu di titik bengkel, job.lua).
+-- modif.lua: modifikasi kendaraan (pribadi, dinas, maupun lainnya) oleh Mechanic (menu di titik bengkel, job.lua).
 -- Hasilnya disimpan relay.py di modif.json (kunci model + plat) dan dipasang di layar SEMUA pemain.
 -- Paket: kirim "g<id> g <model> <plat>" | "g<id> t <idSopir>" | "g<id> s <model> <plat> <mod>"
 --        balasan "g p <model> <plat> <mod|->" | "g t <idSopir> <model> <mod|->" | "g ok" | "g tolak"
@@ -205,7 +205,9 @@ function MODIF.buka()
   for _, m in ipairs((DUNIA and DUNIA.semua and DUNIA.semua()) or {}) do
     if m[1] == v then plat = m[2]; break end
   end
-  if not plat or plat >= 900000000 then lapor("hanya kendaraan pribadi yang bisa dimodif"); return end
+  -- kendaraan yang belum tercatat (hasil spawn dll.) didaftarkan seperti kendaraan dinas, supaya punya plat dan terlihat pemain lain
+  if not plat and DUNIA and DUNIA.daftarDinas then plat = DUNIA.daftarDinas(v) end
+  if not plat then lapor("kendaraan ini tidak bisa dimodif"); return end
   Wait(100)                                            -- tombol X dari menu sebelumnya jangan ikut terbaca
   if not ada(v) then return end
   local t = baca(v)
@@ -239,7 +241,7 @@ end
 local function periksa(now)
   for _, m in ipairs((DUNIA and DUNIA.semua and DUNIA.semua()) or {}) do
     local v, plat = m[1], m[2]
-    if ada(v) and plat < 900000000 and not (menu and menu.v == v) then
+    if ada(v) and not (menu and menu.v == v) then
       local model = hash32(N.GET_ENTITY_MODEL(v))
       local kunci = model .. "-" .. plat
       if not ditanya[kunci] or now - ditanya[kunci] > 30000 then
