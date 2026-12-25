@@ -592,10 +592,11 @@ local function receive(now, maxPkt)
     if not d then return end
     if d:sub(1, 6) == MAGIC then lastServer = now end   -- balasan apa pun = server hidup
     -- ping server: selisih kirim "L" sampai balasan pertama yang bukan posisi teman
-    if pingKirim and d:sub(1, 6) == MAGIC and d:sub(1, 7) ~= MAGIC .. "S" and d:sub(1, 7) ~= MAGIC .. "P" and d:sub(1, 7) ~= MAGIC .. "V" and d:sub(1, 7) ~= MAGIC .. "G" and d:sub(1, 7) ~= MAGIC .. "R" and d:sub(1, 7) ~= MAGIC .. "f" and d:sub(1, 7) ~= MAGIC .. "B" and d:sub(1, 7) ~= MAGIC .. "T" and d:sub(1, 7) ~= MAGIC .. "U" and d:sub(1, 7) ~= MAGIC .. "d" and d:sub(1, 7) ~= MAGIC .. "k" and d:sub(1, 7) ~= MAGIC .. "b" and d:sub(1, 7) ~= MAGIC .. "h" and d:sub(1, 7) ~= MAGIC .. "t" and d:sub(1, 7) ~= MAGIC .. "s" and d:sub(1, 7) ~= MAGIC .. "r" and d:sub(1, 7) ~= MAGIC .. "w" and d:sub(1, 7) ~= MAGIC .. "m" then
+    if pingKirim and d:sub(1, 6) == MAGIC and d:sub(1, 7) ~= MAGIC .. "S" and d:sub(1, 7) ~= MAGIC .. "P" and d:sub(1, 7) ~= MAGIC .. "V" and d:sub(1, 7) ~= MAGIC .. "G" and d:sub(1, 7) ~= MAGIC .. "R" and d:sub(1, 7) ~= MAGIC .. "f" and d:sub(1, 7) ~= MAGIC .. "B" and d:sub(1, 7) ~= MAGIC .. "T" and d:sub(1, 7) ~= MAGIC .. "U" and d:sub(1, 7) ~= MAGIC .. "d" and d:sub(1, 7) ~= MAGIC .. "k" and d:sub(1, 7) ~= MAGIC .. "b" and d:sub(1, 7) ~= MAGIC .. "h" and d:sub(1, 7) ~= MAGIC .. "t" and d:sub(1, 7) ~= MAGIC .. "s" and d:sub(1, 7) ~= MAGIC .. "r" and d:sub(1, 7) ~= MAGIC .. "w" and d:sub(1, 7) ~= MAGIC .. "m" and d:sub(1, 7) ~= MAGIC .. "g" then
       pingMs = now - pingKirim; pingKirim = nil
     end
     local jenis = d:sub(1, 7)
+    if jenis == MAGIC .. "g" and MODIF then pcall(MODIF.terima, d:sub(8)) end   -- modif.lua
     if jenis == MAGIC .. "A" then ROLEPLAY.admin = d:sub(8, 8) == "1" end      -- dari server.cfg
     if jenis == MAGIC .. "w" and SINKRON_DUNIA and SINKRON_DUNIA.terima then SINKRON_DUNIA.terima(d:sub(8)) end   -- jam + cuaca dari server (sinkron_dunia.lua)
     if jenis == MAGIC .. "r" and RADIO then RADIO.terima(d:sub(8)) end   -- radio.lua
@@ -2050,6 +2051,12 @@ function ROLEPLAY.kirimRadio(payload) if aktif and idPemain then native.udp_send
 function ROLEPLAY.kirimSociety(payload) if aktif and idPemain then native.udp_send(MAGIC .. "s" .. idPemain .. " " .. payload) end end
 -- perintah ponsel ke relay (phone.lua): "n", "m <nomor>|<teks>", "c <nomor>", ... (lihat phone_server.py)
 function ROLEPLAY.kirimPonsel(payload) if aktif and idPemain then native.udp_send(MAGIC .. "H" .. idPemain .. " " .. payload) end end
+-- kendaraan yang sedang disetir pemain lain { {idSopir, entitas}, ... } (modif.lua)
+function ROLEPLAY.mobilTeman()
+  local t = {}
+  for id, P in pairs(pemain) do if P.veh then t[#t + 1] = { id, P.veh } end end
+  return t
+end
 function ROLEPLAY.kirimMobil(payload) if aktif and idPemain then native.udp_send(MAGIC .. "U" .. idPemain .. " " .. payload) end end
 function ROLEPLAY.kirimChat(jenis, msg) if aktif and idPemain then native.udp_send(MAGIC .. "T" .. idPemain .. " " .. jenis .. " " .. msg) end end   -- jenis: "b" bisik, "i" iklan
 -- tujuan: ID pemain, "*" (semua pemain), "~" (pemain yang melihatku). Tanpa tujuan: pengirim pesan yang sedang dibalas,
