@@ -531,6 +531,34 @@ local function animasiKunci(ped, v, kali)
   end)
 end
 
+-- bunyi remote + klakson pendek dari arah mobilnya (kali: 1 = buka, 2 = kunci), sama di layar pemain lain
+KUNCI_SUARA = {}
+function KUNCI_SUARA.bunyi(v, kali)
+  CreateThread(function()
+    N.PLAY_SOUND_FROM_ENTITY(-1, "Remote_Control_Fob", "PI_Menu_Sounds", v, false, 0)
+    for _ = 1, kali do
+      if not ada(v) then return end
+      N.START_VEHICLE_HORN(v, 80, native.joaat("HELDDOWN"), false)
+      Wait(220)
+    end
+  end)
+end
+function KUNCI_SUARA.teman(plat, kali)
+  if not (plat and (kali == 1 or kali == 2) and DUNIA and DUNIA.semua) then return end
+  for _, m in ipairs(DUNIA.semua()) do
+    if m[2] == plat and ada(m[1]) then KUNCI_SUARA.bunyi(m[1], kali); return end
+  end
+end
+function KUNCI_SUARA.siar(v, kali)
+  KUNCI_SUARA.bunyi(v, kali)
+  for _, m in ipairs((DUNIA and DUNIA.semua and DUNIA.semua()) or {}) do
+    if m[1] == v then
+      if ROLEPLAY.kirimJob then ROLEPLAY.kirimJob("kunci_mobil " .. m[2] .. " " .. kali, "*") end
+      return
+    end
+  end
+end
+
 local function kunci()
   local v = kendaraanDekat()
   if not v then lapor("Tidak ada kendaraan di dekatmu") return end
@@ -538,9 +566,9 @@ local function kunci()
   local ped = me()
   local st = N.GET_VEHICLE_DOOR_LOCK_STATUS(v)
   if st == 2 or st == 4 then
-    N.SET_VEHICLE_DOORS_LOCKED(v, 1); animasiKunci(ped, v, 1); lapor("Kendaraan dibuka")
+    N.SET_VEHICLE_DOORS_LOCKED(v, 1); animasiKunci(ped, v, 1); KUNCI_SUARA.siar(v, 1); lapor("Kendaraan dibuka")
   else
-    N.SET_VEHICLE_DOORS_LOCKED(v, 2); animasiKunci(ped, v, 2); lapor("Kendaraan dikunci")
+    N.SET_VEHICLE_DOORS_LOCKED(v, 2); animasiKunci(ped, v, 2); KUNCI_SUARA.siar(v, 2); lapor("Kendaraan dikunci")
   end
   if DUNIA and DUNIA.kunciUbah then DUNIA.kunciUbah(v) end      -- sebarkan status kunci ke pemain lain (mobil_dunia.lua)
 end
