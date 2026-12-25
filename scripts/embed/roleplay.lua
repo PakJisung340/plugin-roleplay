@@ -1,8 +1,8 @@
 -- roleplay.lua: sesi banyak pemain lewat relay.py, plus jalanan kosong dari NPC.
--- Ganti SERVER_IP kalau IP PC berubah. Kedua PS4 memakai IP PC yang sama.
+-- Ganti SERVER_IP kalau IP VPS berubah, lalu build ulang PRX.
 
-local SERVER_IP = "147.185.221.24"
-local PORT      = 23973
+local SERVER_IP = "116.212.73.219"
+local PORT      = 47777
 local SEND_MS   = 50      -- kirim 20x per detik
 local LOST_MS   = 120000  -- teman dianggap keluar setelah diam selama ini (panjang, supaya pause/buka map tidak dianggap keluar)
 local FREEZE_MS = 700     -- data teman berhenti selama ini = dia sedang pause/buka map: tahan di tempat
