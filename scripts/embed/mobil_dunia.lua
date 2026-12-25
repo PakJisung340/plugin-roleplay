@@ -218,6 +218,13 @@ end
 
 ---------------------------------------------------------------- API untuk script lain
 -- Mobil pribadi baru saja dibuat (dealer / garasi / asuransi) dan aku duduk di dalamnya.
+-- semua kendaraan bersama di layarku { {entitas, plat}, ... } (modif.lua)
+function DUNIA.semua()
+  local t = {}
+  for plat, d in pairs(dunia) do if d.e then t[#t + 1] = { d.e, plat } end end
+  return t
+end
+
 function DUNIA.daftar(v, plat)
   if not (ada(v) and plat) then return end
   local d = { e = v, auth = true, lahir = GetGameTimer(), lapor = 0 }
