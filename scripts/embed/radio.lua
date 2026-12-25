@@ -153,8 +153,8 @@ function RADIO.tutup()
 end
 
 ---------------------------------------------------------------- animasi bicara di radio (D-pad kiri), terlihat pemain lain
-local BICARA_ANIM = "cellphone_text_to_call"   -- pose "call" ls-radio: radio dipegang di dekat mulut
-local BICARA_DICT = DICT_HP                     -- di kendaraan diganti DICT_MOBIL
+local BICARA_ANIM = "generic_radio_chatter"    -- tangan ke dekat mulut / bahu seperti bicara di HT (bukan ke telinga)
+local BICARA_DICT = "random@arrests"           -- dipakai juga di dalam kendaraan
 local bicara, cekBicara, kerjaLama = false, 0, nil
 local saluranBicara = 0
 
@@ -196,25 +196,20 @@ local function urusBicara()
     and not (KEMATIAN and KEMATIAN.sekarat) and not (JOB and JOB.diborgol and JOB.diborgol())
     and not ya(N.IS_PED_RAGDOLL(ped))
   if mau and not bicara then
-    BICARA_DICT = ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) and DICT_MOBIL or DICT_HP
     N.REQUEST_ANIM_DICT(BICARA_DICT)
     if not ya(N.HAS_ANIM_DICT_LOADED(BICARA_DICT)) then return end     -- dicoba lagi frame berikutnya
     bicara, cekBicara = true, GetGameTimer()
     saluranBicara = saluran
     bunyi("Start_Squelch"); siarBicara(saluranBicara, true)
     kerjaLama = KERJA_SINKRON and KERJA_SINKRON.sedang()      -- dikembalikan setelah selesai bicara
-    N.TASK_PLAY_ANIM(ped, BICARA_DICT, BICARA_ANIM, 8.0, -8.0, -1, 50, 0.0, false, false, false)
-    if KERJA_SINKRON then KERJA_SINKRON.mulai({ BICARA_DICT, BICARA_ANIM, 50 }) end
+    N.TASK_PLAY_ANIM(ped, BICARA_DICT, BICARA_ANIM, 8.0, -8.0, -1, 49, 0.0, false, false, false)
+    if KERJA_SINKRON then KERJA_SINKRON.mulai({ BICARA_DICT, BICARA_ANIM, 49 }) end
     cekAnimAt = GetGameTimer() + 600
-    CreateThread(function()                  -- prop radio di tangan selama bicara
-      if propKu then return end
-      local p = buatProp(ped)
-      if (bicara or buka) and not propKu then propKu = p else hapusObjek(p) end
-    end)
+    hapusObjek(propKu); propKu = nil          -- pose ini tidak memakai prop di tangan
   elseif mau and GetGameTimer() - cekBicara >= 500 then      -- terhapus tugas lain (lari, ganti senjata): putar lagi
     cekBicara = GetGameTimer()
     if not ya(N.IS_ENTITY_PLAYING_ANIM(ped, BICARA_DICT, BICARA_ANIM, 3)) then
-      N.TASK_PLAY_ANIM(ped, BICARA_DICT, BICARA_ANIM, 8.0, -8.0, -1, 50, 0.0, false, false, false)
+      N.TASK_PLAY_ANIM(ped, BICARA_DICT, BICARA_ANIM, 8.0, -8.0, -1, 49, 0.0, false, false, false)
     end
   elseif not mau and bicara then
     bicara = false
@@ -224,6 +219,10 @@ local function urusBicara()
     if buka then                                               -- layar radio masih terbuka: kembali memegang radio
       anim(ped, dictKu, "cellphone_text_in")
       if KERJA_SINKRON then KERJA_SINKRON.mulai({ dictKu, "cellphone_text_in", 50 }) end
+      CreateThread(function()                                  -- pasang lagi prop radionya
+        local p = buatProp(ped)
+        if buka and not propKu then propKu = p else hapusObjek(p) end
+      end)
     elseif KERJA_SINKRON then
       KERJA_SINKRON.pulihkan(kerjaLama)
     end
