@@ -197,7 +197,7 @@ function AKSI.tekan()
   if KEMATIAN and KEMATIAN.sekarat then return false end                    -- sekarat: kanan = sinyal medis
   if ya(N.IS_PAUSE_MENU_ACTIVE()) then return false end
   for _, m in ipairs({ { RADIO or {}, "terbuka" }, { INVENTORY, "terbuka" }, { JISUNG_ADMIN, "terbuka" }, { OBROLAN, "sibuk" },
-                       { BANK, "terbuka" }, { VEHICLESHOP, "terbuka" }, { GARASI, "terbuka" }, { JOB, "menuTerbuka" }, { MOTEL or {}, "terbuka" }, { RUMAH or {}, "terbuka" },
+                       { BANK, "terbuka" }, { VEHICLESHOP, "terbuka" }, { GARASI, "terbuka" }, { JOB, "menuTerbuka" }, { MOTEL or {}, "terbuka" }, { RUMAH or {}, "terbuka" }, { MODIF or {}, "terbuka" },
                        { LUCKY_MENU, "terbuka" }, { RAMPOK or {}, "terbuka" }, { TOKO_SENJATA, "terbuka" }, { TATO, "terbuka" }, { SIM, "terbuka" }, { BARBERSHOP, "terbuka" } }) do
     local t = m[1]
     if t and t[m[2]] and t[m[2]]() then return false end
@@ -1476,11 +1476,6 @@ function K.menuAksi(st)
   if state.job == 2 and st.kend then
     item[#item + 1] = { "Ambil kendaraan", function() K.menuKendaraan(st.kend[1].p, false) end }
   end
-  if state.job == 2 and MODIF then
-    item[#item + 1] = { "Modifikasi kendaraan", function()
-      if state.duty then MODIF.buka() else lapor("nyalakan duty dulu") end
-    end }
-  end
   if K.boss() then item[#item + 1] = { "Boss menu", function() K.menuBoss() end } end
   item[#item + 1] = { "Tutup", function() end }
   bukaMenu(jobAktif() and jobAktif().nama:upper() or "JOB", item)
@@ -1815,6 +1810,9 @@ local function titikDekat()
   if j and j.mafia and j.brankas then daftar[#daftar + 1] = { j.brankas, "Brankas " .. j.nama, function() JOB.bukaBrankas() end, 60, 200, 90 } end
   if j and j.mafia and j.blackmarket then daftar[#daftar + 1] = { j.blackmarket, "Black Market", function() JOB.bukaPasarGelap() end, 255, 0, 0 } end
   for _, w in ipairs(WARUNG) do daftar[#daftar + 1] = { w, "Warung (beli makanan & minuman)", menuWarung, 90, 220, 90 } end
+  if j and j.id == 2 and state.duty and MODIF then      -- titik modif (modif.lua): radius lebih lebar karena naik kendaraan
+    daftar[#daftar + 1] = { MODIF.POS, "Modifikasi kendaraan", MODIF.buka, 255, 140, 0, 4.0 }
+  end
   local dekat
   for _, d in ipairs(daftar) do
     local p = d[1]
@@ -1823,7 +1821,7 @@ local function titikDekat()
       N.DRAW_MARKER(1, p.x, p.y, p.z - 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.6, 1.6, 0.8, d[4], d[5], d[6], 110,
         false, false, 2, false, nil, nil, false)
     end
-    if jr < RADIUS and math.abs(z - p.z) < 3.0 then dekat = d end
+    if jr < (d[7] or RADIUS) and math.abs(z - p.z) < 3.0 then dekat = d end
   end
   return dekat
 end
