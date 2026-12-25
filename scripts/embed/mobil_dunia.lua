@@ -332,7 +332,9 @@ end
 -- pemain lain menyetir mobil di dekat (x,y,z): bayangan parkir yang sama diserahkan, tidak dibuat mobil kedua
 function DUNIA.ambil(model, x, y, z)
   for _, d in pairs(dunia) do
-    if not d.auth and ada(d.e) and hash32(d.model) == hash32(model) and kosong(d.e) then
+    -- TIDAK dibatasi "not d.auth": mobil yang kupegang (kumunculkan / terakhir kusetir) juga harus diserahkan
+    -- ke pemain yang sekarang menyetirnya, kalau tidak di layarku jadi dua mobil
+    if ada(d.e) and hash32(d.model) == hash32(model) and kosong(d.e) then
       local vx, vy, vz = N.GET_ENTITY_COORDS(d.e, true)
       local e = d.e
       if dist(vx, vy, vz, x, y, z) < 6.0 and DUNIA.serahkan(e) then return e end
@@ -340,10 +342,10 @@ function DUNIA.ambil(model, x, y, z)
   end
 end
 
--- bayangan parkir yang baru dinaiki pemain lain diserahkan ke roleplay.lua sebagai mobil yang dia setir
+-- mobil parkir (bayangan atau yang kupegang) yang baru dinaiki pemain lain diserahkan ke roleplay.lua sebagai mobil yang dia setir
 function DUNIA.serahkan(e)
   for plat, d in pairs(dunia) do
-    if d.e == e and not d.auth then
+    if d.e == e and N.GET_PED_IN_VEHICLE_SEAT(e, -1) ~= me() then
       dunia[plat], target[plat] = nil, nil
       tomb[plat] = GetGameTimer() + 1500     -- snapshot lama jangan membuat bayangan kedua
       return true
