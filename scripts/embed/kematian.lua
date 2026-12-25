@@ -394,6 +394,10 @@ local function sekarat()
   end
   if not aktif() then bersihkan(me()); return end        -- server mati / kick: tidak ada koma, bersihkan saja
   if ditolong then                                       -- medis / dokter NPC sampai: bangun di tempat, tanpa koma
+    N.DO_SCREEN_FADE_OUT(800)                            -- transisi gelap: seperti hidup kembali
+    local t = GetGameTimer()
+    while not ya(N.IS_SCREEN_FADED_OUT()) and GetGameTimer() - t < 2000 do Wait(0) end
+    if not aktif() then bersihkan(me()); N.DO_SCREEN_FADE_IN(500); return end
     hapusDokter(DOKTER_HILANG_MS)                        -- dokter NPC menghilang setelah pemain hidup
     ped = me()
     N.CLEAR_PED_TASKS_IMMEDIATELY(ped)
@@ -406,6 +410,8 @@ local function sekarat()
     end
     log("kematian: ditolong " .. (tolongPenuh and "admin" or "medis"))
     tolongPenuh = false
+    Wait(1200)                                           -- layar tetap hitam sebentar
+    N.DO_SCREEN_FADE_IN(2000)                            -- pelan-pelan sadar
     return
   end
   koma()
