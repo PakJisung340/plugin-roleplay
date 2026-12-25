@@ -32,6 +32,7 @@ motel.lua
 rumah_data.lua
 rumah.lua
 mobil_dunia.lua
+modif.lua
 bensin.lua
 pvp.lua
 suara_bawaan.lua
