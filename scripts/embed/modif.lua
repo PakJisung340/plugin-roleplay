@@ -7,7 +7,8 @@
 local N = Native
 MODIF = {}
 
-local JARAK = 10.0                  -- meter: kendaraan harus sedekat ini dengan mechanic
+-- titik modifikasi (ganti di sini kalau mau dipindah); h = arah hadap kendaraan saat dimodif
+MODIF.POS = { x = -338.24, y = -1381.01, z = 38.60, h = 271.6 }
 local data, ditanya = {}, {}        -- "model-plat" -> mod; kunci -> kapan terakhir ditanyakan
 local sopir = {}                    -- idSopir -> { model, mod }
 local terpasang = {}                -- entitas -> "kunci=mod" yang sudah dipasang
@@ -141,9 +142,14 @@ local function gambar(m)
   end
 end
 
+local function lepas(m)
+  if m and ada(m.v) then N.FREEZE_ENTITY_POSITION(m.v, false) end
+end
+
 local function tutup(simpan)
   local m = menu
   menu = nil
+  lepas(m)
   if not m or not ada(m.v) then return end
   if simpan then
     local s = gabung(m.t)
@@ -160,9 +166,7 @@ local function jalankan()
   local m = menu
   N.DISABLE_ALL_CONTROL_ACTIONS(0)
   N.ENABLE_CONTROL_ACTION(0, 1, true); N.ENABLE_CONTROL_ACTION(0, 2, true)   -- kamera tetap bisa diputar
-  local x, y, z = N.GET_ENTITY_COORDS(me(), true)
-  local vx, vy, vz = N.GET_ENTITY_COORDS(m.v, true)
-  if (x - vx) ^ 2 + (y - vy) ^ 2 + (z - vz) ^ 2 > (JARAK * 1.5) ^ 2 then tutup(false); return end
+  if N.GET_PED_IN_VEHICLE_SEAT(m.v, -1) ~= me() then tutup(false); return end   -- keluar dari kursi sopir: batal
   if tekan(172) then m.sel = (m.sel - 2) % #m.baris + 1 end
   if tekan(173) then m.sel = m.sel % #m.baris + 1 end
   local b = m.baris[m.sel]
@@ -192,24 +196,24 @@ function MODIF.terbuka() return menu ~= nil end
 
 function MODIF.buka()
   if menu then return end
-  local x, y, z = N.GET_ENTITY_COORDS(me(), true)
-  local terdekat, jarak = nil, JARAK
-  for _, m in ipairs((DUNIA and DUNIA.semua and DUNIA.semua()) or {}) do
-    local v, plat = m[1], m[2]
-    if ada(v) and plat < 900000000 then                -- kendaraan dinas tidak bisa dimodif
-      local vx, vy, vz = N.GET_ENTITY_COORDS(v, true)
-      local d = math.sqrt((x - vx) ^ 2 + (y - vy) ^ 2 + (z - vz) ^ 2)
-      if d < jarak then terdekat, jarak = m, d end
-    end
+  local ped = me()
+  local v = ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) and N.GET_VEHICLE_PED_IS_IN(ped, false) or nil
+  if not (v and ada(v) and N.GET_PED_IN_VEHICLE_SEAT(v, -1) == ped) then
+    lapor("masuk ke kendaraan yang mau dimodif\n(duduk di kursi sopir)"); return
   end
-  if not terdekat then lapor("tidak ada kendaraan pribadi di dekat sini\nparkir dulu, pemiliknya turun"); return end
-  local v = terdekat[1]
+  local plat
+  for _, m in ipairs((DUNIA and DUNIA.semua and DUNIA.semua()) or {}) do
+    if m[1] == v then plat = m[2]; break end
+  end
+  if not plat or plat >= 900000000 then lapor("hanya kendaraan pribadi yang bisa dimodif"); return end
   Wait(100)                                            -- tombol X dari menu sebelumnya jangan ikut terbaca
   if not ada(v) then return end
   local t = baca(v)
   local awal = {}
   for k, n in pairs(t) do awal[k] = n end
-  menu = { v = v, kunci = hash32(N.GET_ENTITY_MODEL(v)) .. "-" .. terdekat[2], t = t, awal = awal,
+  N.SET_ENTITY_HEADING(v, MODIF.POS.h)
+  N.FREEZE_ENTITY_POSITION(v, true)                    -- kendaraan diam selama dimodif
+  menu = { v = v, kunci = hash32(N.GET_ENTITY_MODEL(v)) .. "-" .. plat, t = t, awal = awal,
            baris = susunBaris(v, t), sel = 1 }
 end
 
@@ -262,7 +266,7 @@ CreateThread(function()
   while true do
     if aktif() then
       if menu then
-        if not ada(menu.v) or (KEMATIAN and KEMATIAN.sekarat) then menu = nil else jalankan() end
+        if not ada(menu.v) or (KEMATIAN and KEMATIAN.sekarat) then lepas(menu); menu = nil else jalankan() end
       end
       local now = GetGameTimer()
       if now - terakhir >= 500 then
@@ -271,6 +275,7 @@ CreateThread(function()
         if not ok and type(log) == "function" then pcall(log, "modif: error: " .. tostring(e)) end
       end
     else
+      lepas(menu)
       menu, data, ditanya, sopir, terpasang = nil, {}, {}, {}, {}
     end
     Wait(0)
