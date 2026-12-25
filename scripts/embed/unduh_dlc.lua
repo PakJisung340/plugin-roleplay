@@ -277,6 +277,17 @@ local function terimaDaftar(isi)
 end
 
 -- selesai() dibungkus pcall: kalau galat (memori habis / batas instruksi), tercatat di log, dan loop utama mencoba lagi
+-- untuk roleplay.lua (menahan layar sebelum pilih gender): "siap" | "tidak_ada" | "tunggu", persen unduhan (nil = tidak sedang mengunduh)
+function UNDUH_DLC.statusBaju()
+  if UNDUH_DLC.terpasang.baju then
+    return GetGameTimer() >= (UNDUH_DLC.lepasAt or 0) and "siap" or "tunggu"
+  end
+  local s = st.baju
+  if not s then return UNDUH_DLC.daftarDiterima and "tidak_ada" or "tunggu" end
+  local u = s.unduh
+  return "tunggu", u and (u.punya * 100 // u.total) or nil
+end
+
 function UNDUH_DLC.rampung(nama)
   local ok, err = pcall(selesai, nama)
   if not ok then
@@ -289,7 +300,7 @@ end
 
 function UNDUH_DLC.paket(isi)
   local nama, crc, i, total, pos = isi:match("^([%w_%-]+) (%x+) (%d+)/(%d+) ()")
-  if nama == "_daftar" then terimaDaftar(isi:sub(pos)) return end
+  if nama == "_daftar" then terimaDaftar(isi:sub(pos)); UNDUH_DLC.daftarDiterima = true return end
   local s = nama and st[nama]
   if not s then return end
   i, total = tonumber(i), tonumber(total)
