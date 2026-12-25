@@ -13,9 +13,9 @@ local DAFTAR_BLOKIR = { "scripthook", "beachmenu156", "velora", "oxagon_156", "d
 local CEK_MOD_MS = 5000   -- periksa ulang selama roleplay (PRX yang dimuat belakangan ikut tertangkap)
 local TANPA_PAUSE = true  -- true = pause/map tidak membekukan dunia (seperti GTA Online). Matikan kalau game error
 local PING_MS   = 1000    -- cek server tiap 1 detik saat roleplay
-local MATI_MS   = 15000   -- server dianggap mati setelah diam selama ini
-local AFK_MS     = 60000  -- diam (tidak bergerak dan tidak menekan tombol) selama ini = di-kick dari server
-local AFK_PERINGATAN_MS = 45000   -- peringatan muncul saat sudah diam selama ini
+local MATI_MS   = 60000   -- server dianggap mati setelah diam selama ini
+local AFK_MS     = 300000 -- diam (tidak bergerak dan tidak menekan tombol) selama ini = di-kick dari server
+local AFK_PERINGATAN_MS = 270000  -- peringatan muncul saat sudah diam selama ini
 local AFK_KECUALI_ADMIN = true    -- true = admin (server.cfg) tidak di-kick karena AFK
 
 local MAGIC = "MABAR1"
@@ -2450,7 +2450,7 @@ local function langkah(t) log("roleplay: keluar, " .. t) end
 local function keStoryMode()
   local alasan = modMasuk and ("PRX terlarang: " .. modMasuk)
                  or ROLEPLAY.buildLama and ("build kamu sudah lama\nwajib update ke build " .. ROLEPLAY.buildLama .. " atau lebih baru")
-                 or afk and "kamu di-kick dari server\n(diam / AFK lebih dari 1 menit)"
+                 or afk and "kamu di-kick dari server\n(diam / AFK lebih dari 5 menit)"
                  or dikick and "kamu di-kick admin" or "server mati"
   langkah("1 lapor ke relay")
   if idPemain then pcall(native.udp_send, MAGIC .. (afk and "F" or "Z") .. idPemain) end   -- relay melepas slot dan memberi tahu teman
