@@ -73,6 +73,13 @@ function RADIO.propLepas(ped, dict, ganti)      -- ganti = langsung disusul anim
   end)
 end
 
+---------------------------------------------------------------- bunyi radio (squelch bawaan GTA)
+local function bunyi(nama) N.PLAY_SOUND_FRONTEND(-1, nama, "CB_RADIO_SFX", true) end
+-- beri tahu pemain lain bahwa aku mulai / selesai bicara; hanya yang di saluran sama yang membunyikannya
+local function siarBicara(f, mulai)
+  if f ~= 0 and ROLEPLAY and ROLEPLAY.kirimJob then ROLEPLAY.kirimJob("radio_ptt " .. f .. " " .. (mulai and 1 or 0), "*") end
+end
+
 ---------------------------------------------------------------- saluran
 local function kirim(f)
   if ROLEPLAY and ROLEPLAY.kirimRadio then ROLEPLAY.kirimRadio(tostring(f)) end
@@ -81,7 +88,7 @@ local function mhz(f) return string.format("%.1f MHz", f / 10) end
 
 local function putus(diam)
   if saluran == 0 then return end
-  if not diam then native.notify("keluar dari radio " .. mhz(saluran)) end
+  if not diam then native.notify("keluar dari radio " .. mhz(saluran)); bunyi("End_Squelch") end
   saluran, anggota, putusSisa, denyutAt = 0, 0, 3, 0     -- dikirim beberapa kali (UDP bisa hilang)
 end
 
@@ -101,11 +108,16 @@ function RADIO.terima(isi)
     return
   end
   anggota = tonumber(n) or 0
-  if diumumkan ~= saluran then diumumkan = saluran; native.notify("masuk radio " .. mhz(saluran)) end
+  if diumumkan ~= saluran then diumumkan = saluran; native.notify("masuk radio " .. mhz(saluran)); bunyi("Start_Squelch") end
 end
 
 ---------------------------------------------------------------- buka / tutup
 function RADIO.terbuka() return buka end
+
+-- dipanggil job.lua: pemain lain mulai / selesai bicara di radio
+function RADIO.bicaraTeman(f, mulai)
+  if saluran ~= 0 and f == saluran then bunyi(mulai and "Start_Squelch" or "End_Squelch") end
+end
 
 function RADIO.buka()
   if buka or not aktif() then return end
@@ -144,6 +156,7 @@ end
 local BICARA_ANIM = "cellphone_text_to_call"   -- pose "call" ls-radio: radio dipegang di dekat mulut
 local BICARA_DICT = DICT_HP                     -- di kendaraan diganti DICT_MOBIL
 local bicara, cekBicara, kerjaLama = false, 0, nil
+local saluranBicara = 0
 
 -- menu lain memakai D-pad kiri untuk navigasi: selama terbuka, tombol radio dimatikan
 local MENU = { "INVENTORY", "PHONE", "BANK", "JOB", "OBROLAN", "LUCKY_MENU", "JISUNG_ADMIN", "VEHICLESHOP", "GARASI",
@@ -187,6 +200,8 @@ local function urusBicara()
     N.REQUEST_ANIM_DICT(BICARA_DICT)
     if not ya(N.HAS_ANIM_DICT_LOADED(BICARA_DICT)) then return end     -- dicoba lagi frame berikutnya
     bicara, cekBicara = true, GetGameTimer()
+    saluranBicara = saluran
+    bunyi("Start_Squelch"); siarBicara(saluranBicara, true)
     kerjaLama = KERJA_SINKRON and KERJA_SINKRON.sedang()      -- dikembalikan setelah selesai bicara
     N.TASK_PLAY_ANIM(ped, BICARA_DICT, BICARA_ANIM, 8.0, -8.0, -1, 50, 0.0, false, false, false)
     if KERJA_SINKRON then KERJA_SINKRON.mulai({ BICARA_DICT, BICARA_ANIM, 50 }) end
@@ -203,6 +218,7 @@ local function urusBicara()
     end
   elseif not mau and bicara then
     bicara = false
+    bunyi("End_Squelch"); siarBicara(saluranBicara, false)
     N.STOP_ANIM_TASK(ped, BICARA_DICT, BICARA_ANIM, -4.0)
     if not buka then hapusObjek(propKu); propKu = nil end
     if buka then                                               -- layar radio masih terbuka: kembali memegang radio
