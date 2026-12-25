@@ -662,7 +662,11 @@ function JOB.pesan(isi, dari)
   local t = {}
   for w in isi:gmatch("%S+") do t[#t + 1] = w end
   local cmd = t[1]
-  if cmd and cmd:sub(1, 7) == "rampok_" then
+  if cmd == "radio_ptt" then                            -- radio.lua: bunyi radio saat teman bicara
+    if RADIO then RADIO.bicaraTeman(tonumber(t[2]), t[3] == "1") end
+  elseif cmd == "kunci_mobil" then                      -- lucky_menu.lua: bunyi kunci mobil pemain lain
+    if KUNCI_SUARA then KUNCI_SUARA.teman(tonumber(t[2]), tonumber(t[3])) end
+  elseif cmd and cmd:sub(1, 7) == "rampok_" then
     if RAMPOK then RAMPOK.pesan(t, dari) end
   elseif cmd == "sekarat" then
     local x, y, z = tonumber(t[2]), tonumber(t[3]), tonumber(t[4])
