@@ -72,6 +72,8 @@ local function bekukanWaktu(v)
   if SINKRON_DUNIA then SINKRON_DUNIA.bekukan(v) else N.PAUSE_CLOCK(v) end
 end
 
+local dariGui                                 -- diisi setelah menu di bawah dibuat
+
 -- perintah yang datang dari admin lain (relay.py sudah memeriksa bahwa pengirimnya admin)
 ROLEPLAY.perintah = function(isi)
   if not ROLEPLAY.aktif() then return end
@@ -111,6 +113,7 @@ ROLEPLAY.perintah = function(isi)
     if VEHICLESHOP and VEHICLESHOP.beri then VEHICLESHOP.beri(a, "admin", b) end
   elseif cmd == "setjob" and tonumber(a) then
     if JOB and JOB.setJob then JOB.setJob(a, true) end        -- job whitelist ditetapkan admin
+  elseif cmd == "gui" and a and dariGui then dariGui(a, b)
   end
 end
 
@@ -351,6 +354,35 @@ local DUNIA = {
       N.CLEAR_AREA_OF_VEHICLES(x, y, z, r + 0.0, false, false, false, false, false, false)
     end) },
 }
+
+---------------------------------------------------------------- perintah admin_gui.py: "gui <label_menu> [nilai]"
+-- Menjalankan isi menu yang sama di PS4 pemain tujuan. saklar: nilai 1/0; submenu: nilai = label pilihan.
+dariGui = function(label, nilai)
+  label = label:gsub("_", " ")
+  CreateThread(function()                     -- beberapa aksi memakai Wait()
+    if label == "mobil" then                  -- munculkan kendaraan DLC (nilai = id)
+      for _, d in ipairs(RESOURCE and RESOURCE.kendaraan or {}) do
+        if d.id == nilai then munculkanMobil(d) end
+      end
+      return
+    end
+    for _, menu in ipairs({ UTILITY, KENDARAAN, DUNIA }) do
+      for _, item in ipairs(menu) do
+        if item[1] == label then
+          if item.key then
+            if (on[item.key] == true) ~= (nilai == "1") then item[2]() end
+          elseif type(item[2]) == "function" then item[2]()
+          elseif type(item[2]) == "table" then
+            for _, pilih in ipairs(item[2]) do
+              if pilih[1] == nilai then pilih[2]() end
+            end
+          end
+          return
+        end
+      end
+    end
+  end)
+end
 
 ---------------------------------------------------------------- player list
 local function cariPemain(id)
@@ -604,6 +636,7 @@ CreateThread(function()
       end
     elseif dulu then matikanSemua()
     end
+    if not boleh and on.noclip then terbang() end     -- no clip yang dinyalakan dari admin_gui untuk pemain biasa
     dulu = boleh
     Wait(0)
   end
