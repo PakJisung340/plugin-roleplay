@@ -1,0 +1,278 @@
+-- modif.lua: modifikasi kendaraan pribadi oleh Mechanic (menu di titik bengkel, job.lua).
+-- Hasilnya disimpan relay.py di modif.json (kunci model + plat) dan dipasang di layar SEMUA pemain.
+-- Paket: kirim "g<id> g <model> <plat>" | "g<id> t <idSopir>" | "g<id> s <model> <plat> <mod>"
+--        balasan "g p <model> <plat> <mod|->" | "g t <idSopir> <model> <mod|->" | "g ok" | "g tolak"
+-- <mod> = "kunci:nilai,..."; kunci 0..16 bagian, 18 turbo, 22 xenon, 23 velg, 100 tipe velg, 101 kaca, 102 plat, 200/201 warna.
+
+local N = Native
+MODIF = {}
+
+local JARAK = 10.0                  -- meter: kendaraan harus sedekat ini dengan mechanic
+local data, ditanya = {}, {}        -- "model-plat" -> mod; kunci -> kapan terakhir ditanyakan
+local sopir = {}                    -- idSopir -> { model, mod }
+local terpasang = {}                -- entitas -> "kunci=mod" yang sudah dipasang
+local menu = nil                    -- menu yang sedang terbuka
+local bufA, bufB = native.alloc(4), native.alloc(4)
+
+local function ya(v) return v == true or (type(v) == "number" and v ~= 0) end
+local function ada(e) return e ~= nil and e ~= 0 and ya(N.DOES_ENTITY_EXIST(e)) end
+local function aktif() return ROLEPLAY ~= nil and ROLEPLAY.aktif() end
+local function me() return N.PLAYER_PED_ID() end
+local function lapor(s) native.notify(s) end
+local function tekan(c) return ya(N.IS_DISABLED_CONTROL_JUST_PRESSED(0, c)) end
+local function hash32(m) return (math.tointeger(m) or 0) & 0xFFFFFFFF end
+local function i32(v)
+  v = (math.tointeger(v) or 0) & 0xFFFFFFFF
+  if v >= 0x80000000 then v = v - 0x100000000 end
+  return v
+end
+local function kirim(s)
+  local id = ROLEPLAY.id and ROLEPLAY.id()
+  if id then native.udp_send("MABAR1g" .. id .. " " .. s) end
+end
+
+local function urai(s)
+  local t = {}
+  for k, v in (s or ""):gmatch("(%d+):(%-?%d+)") do t[tonumber(k)] = tonumber(v) end
+  return t
+end
+
+local function gabung(t)
+  local kunci, out = {}, {}
+  for k in pairs(t) do kunci[#kunci + 1] = k end
+  table.sort(kunci)
+  for _, k in ipairs(kunci) do out[#out + 1] = k .. ":" .. t[k] end
+  return table.concat(out, ",")
+end
+
+local function warna(v)
+  N.GET_VEHICLE_COLOURS(v, bufA, bufB)
+  return native.peek(bufA, "i32") or 0, native.peek(bufB, "i32") or 0
+end
+
+local function pasang(v, t)
+  N.SET_VEHICLE_MOD_KIT(v, 0)
+  if t[100] then N.SET_VEHICLE_WHEEL_TYPE(v, t[100]) end     -- tipe velg harus sebelum velg
+  for k = 0, 16 do if t[k] then N.SET_VEHICLE_MOD(v, k, t[k], false) end end
+  if t[23] then N.SET_VEHICLE_MOD(v, 23, t[23], false) end
+  if t[18] then N.TOGGLE_VEHICLE_MOD(v, 18, t[18] == 1) end
+  if t[22] then N.TOGGLE_VEHICLE_MOD(v, 22, t[22] == 1) end
+  if t[101] then N.SET_VEHICLE_WINDOW_TINT(v, t[101]) end
+  if t[102] then N.SET_VEHICLE_NUMBER_PLATE_TEXT_INDEX(v, t[102]) end
+  if t[200] and t[201] then N.SET_VEHICLE_COLOURS(v, t[200], t[201]) end
+end
+
+-- keadaan kendaraan sekarang (dipakai sebagai isi awal menu dan untuk membatalkan)
+local function baca(v)
+  N.SET_VEHICLE_MOD_KIT(v, 0)
+  local t = {}
+  for k = 0, 16 do t[k] = i32(N.GET_VEHICLE_MOD(v, k)) end
+  t[23] = i32(N.GET_VEHICLE_MOD(v, 23))
+  t[18] = ya(N.IS_TOGGLE_MOD_ON(v, 18)) and 1 or 0
+  t[22] = ya(N.IS_TOGGLE_MOD_ON(v, 22)) and 1 or 0
+  t[100] = math.max(0, i32(N.GET_VEHICLE_WHEEL_TYPE(v)))
+  t[101] = math.max(0, i32(N.GET_VEHICLE_WINDOW_TINT(v)))
+  t[102] = math.max(0, i32(N.GET_VEHICLE_NUMBER_PLATE_TEXT_INDEX(v)))
+  t[200], t[201] = warna(v)
+  return t
+end
+
+---------------------------------------------------------------- menu
+local NAMA = { [11] = "Mesin", [12] = "Rem", [13] = "Transmisi", [15] = "Suspensi", [16] = "Armor",
+  [0] = "Spoiler", [1] = "Bumper depan", [2] = "Bumper belakang", [3] = "Side skirt", [4] = "Knalpot", [5] = "Rangka",
+  [6] = "Grill", [7] = "Kap mesin", [8] = "Fender kiri", [9] = "Fender kanan", [10] = "Atap", [14] = "Klakson" }
+local URUTAN = { 11, 12, 13, 15, 16, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 14 }
+
+local function susunBaris(v, t)
+  local b = {}
+  local function tambah(k, nama, min, max) b[#b + 1] = { k = k, nama = nama, min = min, max = max } end
+  for _, k in ipairs(URUTAN) do                    -- hanya bagian yang tersedia untuk model ini
+    local n = i32(N.GET_NUM_VEHICLE_MODS(v, k))
+    if n > 0 then tambah(k, NAMA[k], -1, n - 1) end
+  end
+  tambah(18, "Turbo", 0, 1)
+  tambah(22, "Lampu xenon", 0, 1)
+  tambah(100, "Tipe velg", 0, 7)
+  local velg = i32(N.GET_NUM_VEHICLE_MODS(v, 23))
+  if velg > 0 then tambah(23, "Velg", -1, velg - 1) end
+  tambah(101, "Kaca film", 0, 5)
+  tambah(102, "Jenis plat", 0, 5)
+  tambah(200, "Warna utama", 0, 159)
+  tambah(201, "Warna kedua", 0, 159)
+  b[#b + 1] = { nama = "SIMPAN", simpan = true }
+  b[#b + 1] = { nama = "BATAL", batal = true }
+  return b
+end
+
+local function teks(str, x, y, skala, w)
+  N.SET_TEXT_FONT(4)
+  N.SET_TEXT_SCALE(skala, skala)
+  N.SET_TEXT_COLOUR(w, w, w, 255)
+  N.SET_TEXT_CENTRE(true)
+  N.BEGIN_TEXT_COMMAND_DISPLAY_TEXT("STRING")
+  N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(str)
+  N.END_TEXT_COMMAND_DISPLAY_TEXT(x, y)
+end
+
+local function label(b, t)
+  if not b.k then return b.nama end
+  local v = t[b.k] or 0
+  local isi
+  if b.k == 18 or b.k == 22 then isi = v == 1 and "ON" or "OFF"
+  elseif b.k >= 100 then isi = tostring(v)
+  else isi = v < 0 and "Standar" or ((v + 1) .. "/" .. (b.max + 1)) end
+  return b.nama .. "   < " .. isi .. " >"
+end
+
+local function gambar(m)
+  local TAMPIL = 10
+  local awal = math.max(1, math.min(m.sel - 4, #m.baris - TAMPIL + 1))
+  local n = math.min(TAMPIL, #m.baris)
+  local tinggi = 0.09 + n * 0.045
+  local atas = 0.5 - tinggi / 2
+  N.DRAW_RECT(0.18, 0.5, 0.3, tinggi, 15, 15, 15, 210)
+  teks("MODIFIKASI  " .. m.sel .. "/" .. #m.baris, 0.18, atas + 0.008, 0.45, 255)
+  for i = 0, n - 1 do
+    local b = m.baris[awal + i]
+    local y = atas + 0.055 + i * 0.045
+    local pilih = awal + i == m.sel
+    if pilih then N.DRAW_RECT(0.18, y + 0.017, 0.29, 0.042, 240, 240, 240, 255) end
+    teks(label(b, m.t), 0.18, y, 0.36, pilih and 10 or 230)
+  end
+end
+
+local function tutup(simpan)
+  local m = menu
+  menu = nil
+  if not m or not ada(m.v) then return end
+  if simpan then
+    local s = gabung(m.t)
+    data[m.kunci] = s
+    terpasang[m.v] = m.kunci .. "=" .. s
+    local model, plat = m.kunci:match("^(%d+)%-(%d+)$")
+    for _ = 1, 2 do kirim("s " .. model .. " " .. plat .. " " .. s) end     -- dua kali: UDP bisa hilang
+  else
+    pasang(m.v, m.awal)
+  end
+end
+
+local function jalankan()
+  local m = menu
+  N.DISABLE_ALL_CONTROL_ACTIONS(0)
+  N.ENABLE_CONTROL_ACTION(0, 1, true); N.ENABLE_CONTROL_ACTION(0, 2, true)   -- kamera tetap bisa diputar
+  local x, y, z = N.GET_ENTITY_COORDS(me(), true)
+  local vx, vy, vz = N.GET_ENTITY_COORDS(m.v, true)
+  if (x - vx) ^ 2 + (y - vy) ^ 2 + (z - vz) ^ 2 > (JARAK * 1.5) ^ 2 then tutup(false); return end
+  if tekan(172) then m.sel = (m.sel - 2) % #m.baris + 1 end
+  if tekan(173) then m.sel = m.sel % #m.baris + 1 end
+  local b = m.baris[m.sel]
+  local arah = (tekan(175) and 1) or (tekan(174) and -1) or 0
+  if arah ~= 0 and b.k then
+    local nilai = (m.t[b.k] or 0) + arah
+    if nilai > b.max then nilai = b.min elseif nilai < b.min then nilai = b.max end
+    m.t[b.k] = nilai
+    pasang(m.v, m.t)                                   -- langsung terlihat
+    if b.k == 100 then                                 -- ganti tipe velg: daftar velg berubah
+      m.t[23] = -1
+      pasang(m.v, m.t)
+      m.baris = susunBaris(m.v, m.t)
+      for i, c in ipairs(m.baris) do if c.k == 100 then m.sel = i end end
+    end
+  end
+  gambar(m)
+  if tekan(202) then tutup(false)
+  elseif tekan(201) then
+    if b.simpan then tutup(true); lapor("modifikasi disimpan")
+    elseif b.batal then tutup(false) end
+  end
+end
+
+---------------------------------------------------------------- dipanggil job.lua / roleplay.lua
+function MODIF.terbuka() return menu ~= nil end
+
+function MODIF.buka()
+  if menu then return end
+  local x, y, z = N.GET_ENTITY_COORDS(me(), true)
+  local terdekat, jarak = nil, JARAK
+  for _, m in ipairs((DUNIA and DUNIA.semua and DUNIA.semua()) or {}) do
+    local v, plat = m[1], m[2]
+    if ada(v) and plat < 900000000 then                -- kendaraan dinas tidak bisa dimodif
+      local vx, vy, vz = N.GET_ENTITY_COORDS(v, true)
+      local d = math.sqrt((x - vx) ^ 2 + (y - vy) ^ 2 + (z - vz) ^ 2)
+      if d < jarak then terdekat, jarak = m, d end
+    end
+  end
+  if not terdekat then lapor("tidak ada kendaraan pribadi di dekat sini\nparkir dulu, pemiliknya turun"); return end
+  local v = terdekat[1]
+  Wait(100)                                            -- tombol X dari menu sebelumnya jangan ikut terbaca
+  if not ada(v) then return end
+  local t = baca(v)
+  local awal = {}
+  for k, n in pairs(t) do awal[k] = n end
+  menu = { v = v, kunci = hash32(N.GET_ENTITY_MODEL(v)) .. "-" .. terdekat[2], t = t, awal = awal,
+           baris = susunBaris(v, t), sel = 1 }
+end
+
+function MODIF.terima(isi)
+  local model, plat, mod = isi:match("^ p (%d+) (%d+) (%S+)")
+  if model then
+    data[model .. "-" .. plat] = mod ~= "-" and mod or nil
+    return
+  end
+  local id, m2, mod2 = isi:match("^ t (%x+) (%d+) (%S+)")
+  if id then sopir[id] = mod2 ~= "-" and { model = tonumber(m2), mod = mod2 } or nil; return end
+  if isi == " tolak" then lapor("modifikasi ditolak server\nkamu harus Mechanic dan sedang duty") end
+end
+
+local function terapkan(v, kunci, mod)
+  local tanda = kunci .. "=" .. mod
+  if terpasang[v] ~= tanda then
+    pasang(v, urai(mod))
+    terpasang[v] = tanda
+  end
+end
+
+local function periksa(now)
+  for _, m in ipairs((DUNIA and DUNIA.semua and DUNIA.semua()) or {}) do
+    local v, plat = m[1], m[2]
+    if ada(v) and plat < 900000000 and not (menu and menu.v == v) then
+      local model = hash32(N.GET_ENTITY_MODEL(v))
+      local kunci = model .. "-" .. plat
+      if not ditanya[kunci] or now - ditanya[kunci] > 30000 then
+        ditanya[kunci] = now
+        kirim("g " .. model .. " " .. plat)
+      end
+      if data[kunci] then terapkan(v, kunci, data[kunci]) end
+    end
+  end
+  -- kendaraan yang sedang disetir pemain lain (tidak punya plat di layarku): ditanyakan lewat ID sopirnya
+  for _, m in ipairs((ROLEPLAY.mobilTeman and ROLEPLAY.mobilTeman()) or {}) do
+    local id, v = m[1], m[2]
+    if ada(v) then
+      if not ditanya[id] or now - ditanya[id] > 5000 then ditanya[id] = now; kirim("t " .. id) end
+      local s = sopir[id]
+      if s and s.model == hash32(N.GET_ENTITY_MODEL(v)) then terapkan(v, id, s.mod) end
+    end
+  end
+  for v in pairs(terpasang) do if not ada(v) then terpasang[v] = nil end end
+end
+
+CreateThread(function()
+  local terakhir = 0
+  while true do
+    if aktif() then
+      if menu then
+        if not ada(menu.v) or (KEMATIAN and KEMATIAN.sekarat) then menu = nil else jalankan() end
+      end
+      local now = GetGameTimer()
+      if now - terakhir >= 500 then
+        terakhir = now
+        local ok, e = pcall(periksa, now)
+        if not ok and type(log) == "function" then pcall(log, "modif: error: " .. tostring(e)) end
+      end
+    else
+      menu, data, ditanya, sopir, terpasang = nil, {}, {}, {}, {}
+    end
+    Wait(0)
+  end
+end)
