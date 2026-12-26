@@ -1965,6 +1965,7 @@ CreateThread(function()
         jalankanMenu()
       elseif tawaran then
         N.DISABLE_CONTROL_ACTION(0, 22, true)
+        JOB.tahanPukul = GetGameTimer() + 600            -- O dipakai menolak: jangan sampai ikut memukul
         local judul, tombol
         if tawaran.jenis == "rekrut" then
           judul = "Direkrut jadi " .. tawaran.job.nama .. (state.job > 0 and " (ganti job)" or "")
@@ -2001,6 +2002,11 @@ CreateThread(function()
             end
           end
         end
+      end
+
+      -- tetap berlaku sesaat setelah tawaran dijawab, selagi tombol O mungkin masih ditekan
+      if GetGameTimer() < (JOB.tahanPukul or 0) then
+        for _, c in ipairs({ 24, 25, 140, 141, 142, 257, 263, 264 }) do N.DISABLE_CONTROL_ACTION(0, c, true) end
       end
 
       if borgol then
