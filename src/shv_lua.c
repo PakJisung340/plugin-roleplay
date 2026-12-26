@@ -21,6 +21,7 @@
  *   log(...)         -> pesan berisi "roleplay" ditulis ke roleplay.log, lainnya dibuang
  *   CreateThread(fn) -> jalankan fn sebagai coroutine; di dalamnya Wait(ms) menunda
  */
+#include "voice.h"
 #include "shv_lua.h"
 #include "shv_core.h"
 #include "platform.h"
@@ -771,6 +772,15 @@ static int l_udp_close(lua_State *l) { (void)l; net_close(); return 0; }
 
 /* native.ptt() -> true selama klik trackpad kanan ditahan */
 static int l_ptt(lua_State *l) { int p = mic_ptt(); lua_pushboolean(l, p != 0); lua_pushboolean(l, p == 2); return 2; }   /* kedua: D-pad kiri (radio) */
+/* native.volsuara(id, vol): volume suara satu pemain (bar jarak suara, suara_bawaan.lua) */
+static int l_volsuara(lua_State *l)
+{
+    size_t n = 0;
+    const char *id = luaL_checklstring(l, 1, &n);
+    lua_Integer v = luaL_checkinteger(l, 2);
+    if (n == 16) voice_jarak(id, v < 0 ? 0 : (v > 255 ? 255 : (int)v));
+    return 0;
+}
 /* native.micradio(bool): izinkan D-pad kiri sebagai tombol bicara radio (radio.lua) */
 static int l_micradio(lua_State *l) { mic_set_radio(lua_toboolean(l, 1)); return 0; }
 /* native.micaktif(bool): nyalakan/matikan mic, dipanggil roleplay.lua saat masuk/keluar Roleplay */
@@ -790,7 +800,7 @@ int shv_lua_init(void)
         { "writefile", l_writefile }, { "readfile", l_readfile }, { "crashlog", l_crashlog }, { "meminfo", l_meminfo },
         { "idmesin", l_idmesin }, { "udp_open", l_udp_open }, { "udp_send", l_udp_send }, { "udp_recv", l_udp_recv }, { "udp_close", l_udp_close },
         { "dlc_tambah", l_dlc_tambah }, { "dlc_proses", l_dlc_proses }, { "dlc_simpan", l_dlc_simpan }, { "dlc_mulai", l_dlc_mulai }, { "dlc_tulis", l_dlc_tulis }, { "dlc_tutup", l_dlc_tutup }, { "dlc_ada", l_dlc_ada }, { "dlc_hapus", l_dlc_hapus },
-        { "ptt", l_ptt }, { "micaktif", l_micaktif }, { "micradio", l_micradio }, { "modules", l_modules }, { "keluar", l_keluar },
+        { "ptt", l_ptt }, { "micaktif", l_micaktif }, { "micradio", l_micradio }, { "volsuara", l_volsuara }, { "modules", l_modules }, { "keluar", l_keluar },
         { NULL, NULL }
     };
     char *list = NULL; size_t len = 0;
