@@ -559,7 +559,7 @@ end
 
 local function jalankanMenu()
   if #tumpukan == 0 then
-    if tahan(205) and tekan(201) then tumpukan = { { menu = UTAMA, sel = 1 } }; pesan = "" end   -- L1 + X
+    if tahan(205) and tekan(201) and not (OBROLAN and OBROLAN.sibuk and OBROLAN.sibuk()) then tumpukan = { { menu = UTAMA, sel = 1 } }; pesan = "" end   -- L1 + X
     return
   end
   N.DISABLE_ALL_CONTROL_ACTIONS(0)
