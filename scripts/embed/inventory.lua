@@ -1319,6 +1319,7 @@ end
 CreateThread(function()
   local dimuat = false
   while true do
+    local ok, err = pcall(function()
     if aktif() then
       prosesBagasi()
       if not dimuat then                                   -- sekali per sesi: muat dari database PC
@@ -1379,6 +1380,8 @@ CreateThread(function()
       stok = {}
       bgsTunda = {}
     end
+    end)
+    if not ok then terbuka = false; log("roleplay: error inventory: " .. tostring(err)) end
     Wait(0)
   end
 end)
