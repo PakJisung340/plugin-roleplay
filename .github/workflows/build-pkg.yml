@@ -1,0 +1,36 @@
+name: build-pkg
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Paket build
+        run: sudo apt-get update && sudo apt-get install -y clang lld curl git
+
+      - name: libssl1.1 (dibutuhkan PkgTool.Core, tidak ada di Ubuntu 24)
+        run: |
+          curl -fsSL -o /tmp/ssl.deb http://archive.ubuntu.com/ubuntu/pool/main/o/openssl/libssl1.1_1.1.1f-1ubuntu2.24_amd64.deb
+          sudo dpkg -i /tmp/ssl.deb
+
+      - name: OpenOrbis dan GoldHEN SDK
+        run: |
+          set -euxo pipefail
+          curl -fsSL -o /tmp/oo.tgz https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain/releases/download/v0.5.4/toolchain-llvm-18.tar.gz
+          mkdir -p /tmp/oo && tar xzf /tmp/oo.tgz -C /tmp/oo
+          echo "OO_PS4_TOOLCHAIN=/tmp/oo/OpenOrbis/PS4Toolchain" >> "$GITHUB_ENV"
+          git clone --depth 1 https://github.com/GoldHEN/GoldHEN_Plugins_SDK /tmp/sdk
+          echo "GOLDHEN_SDK=/tmp/sdk" >> "$GITHUB_ENV"
+
+      - name: Build PKG
+        run: bash installer/build.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: roleplay-installer
+          path: installer/out/*.pkg
+          if-no-files-found: error

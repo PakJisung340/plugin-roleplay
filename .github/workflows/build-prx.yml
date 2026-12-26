@@ -219,7 +219,23 @@ jobs:
           /data/GoldHEN/plugins/roleplay.prx
           EOF
           sha256sum out/roleplay.prx | tee out/roleplay.prx.sha256
+          echo "${{ github.run_number }} $(stat -c%s out/roleplay.prx) $(sha256sum out/roleplay.prx | cut -d' ' -f1)" > out/version.txt
           ls -la out
+
+      - name: Kirim ke server update (VPS)
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$VPS_SSH_KEY" ]; then echo "::warning::Secret VPS_SSH_KEY kosong, tidak dikirim ke VPS"; exit 0; fi
+          install -m 600 /dev/null key && printf '%s\n' "$VPS_SSH_KEY" > key
+          O="-i key -o StrictHostKeyChecking=accept-new"
+          V=root@116.212.73.219; D=/root/ROLEPLAY/update
+          ssh $O $V "mkdir -p $D"
+          scp $O out/roleplay.prx $V:$D/roleplay.prx.tmp
+          scp $O out/version.txt $V:$D/version.txt.tmp
+          ssh $O $V "mv $D/roleplay.prx.tmp $D/roleplay.prx && mv $D/version.txt.tmp $D/version.txt"
+          rm -f key
 
       - name: Unggah roleplay
         uses: actions/upload-artifact@v4
