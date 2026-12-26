@@ -1747,7 +1747,8 @@ CreateThread(function()
       for _, c in ipairs(TOMBOL_R3) do N.DISABLE_CONTROL_ACTION(0, c, true) end
       if not terbuka and bisaBuka() and tekanR3() then
         local _, dalam = disini()
-        bukaRoda(dalam and "kendaraan" or "utama")
+        local ok, err = pcall(bukaRoda, dalam and "kendaraan" or "utama")
+        if not ok then terbuka = false; log("roleplay: error roda menu: " .. tostring(err)) end
       end
     else
       terbuka = false
