@@ -127,10 +127,59 @@ local function tiapFrame()
   end
 end
 
+---------------------------------------------------------------- penjaga bawaan GTA di Bolingbroke
+-- Berlaku untuk SEMUA pemain di area penjara (napi, polisi, pengunjung), supaya tidak ada NPC yang menembak.
+local AREA   = { x = 1700.0, y = 2550.0, r = 400.0 }
+local GRUP_NPC = { "PRISONER", "PRIVATE_SECURITY", "SECURITY_GUARD", "ARMY", "COP" }
+local MAKS_PED = 64
+local bufDaftar, bufHapus = nil, nil
+local tDamai, tSapu = -100000, -100000
+
+-- hapus NPC bersenjata di sekitarku. Pemain lain (ped tiruan) tidak disentuh.
+local function sapuPenjaga()
+  bufDaftar = bufDaftar or native.alloc((MAKS_PED * 2 + 2) * 4)
+  bufHapus = bufHapus or native.alloc(4)
+  local me = N.PLAYER_PED_ID()
+  local tiruan = {}
+  for _, P in pairs(ROLEPLAY.semua()) do if P.ped then tiruan[P.ped] = true end end
+  for i = 0, MAKS_PED * 2 + 1 do native.poke(bufDaftar, "i32", 0, i * 4) end
+  native.poke(bufDaftar, "i32", MAKS_PED)
+  local n = math.min(math.tointeger(N.GET_PED_NEARBY_PEDS(me, bufDaftar, -1)) or 0, MAKS_PED)
+  local daftar = {}
+  for i = 1, n do daftar[#daftar + 1] = native.peek(bufDaftar, "i32", i * 8) end
+  for _, p in ipairs(daftar) do
+    if p ~= 0 and p ~= me and not tiruan[p] and ya(N.DOES_ENTITY_EXIST(p))
+       and not ya(N.IS_PED_A_PLAYER(p)) and ya(N.IS_PED_ARMED(p, 7)) then
+      N.SET_ENTITY_AS_MISSION_ENTITY(p, true, true)
+      native.poke(bufHapus, "i32", p)
+      N.DELETE_PED(bufHapus)
+    end
+  end
+end
+
+local function amankanPenjara(now)
+  local x, y = N.GET_ENTITY_COORDS(N.PLAYER_PED_ID(), true)
+  if (x - AREA.x) ^ 2 + (y - AREA.y) ^ 2 > AREA.r ^ 2 then return end
+  if now - tDamai >= 1000 then
+    tDamai = now
+    N.TERMINATE_ALL_SCRIPTS_WITH_THIS_NAME("restrictedareas")   -- skrip area terlarang: penjaga + alarm
+    N.STOP_ALARM("PRISON_ALARMS", true)
+    local pemain = native.joaat("PLAYER")
+    for _, g in ipairs(GRUP_NPC) do
+      local h = native.joaat(g)
+      N.SET_RELATIONSHIP_BETWEEN_GROUPS(1, h, pemain)           -- 1 = hormat: tidak menyerang pemain
+      N.SET_RELATIONSHIP_BETWEEN_GROUPS(1, pemain, h)
+    end
+  end
+  if now - tSapu >= 250 then tSapu = now; sapuPenjaga() end
+end
+
 CreateThread(function()
-  local lapsErr = false
+  local lapsErr, lapsErr2 = false, false
   while true do
     if aktif() then
+      local okA, eA = pcall(amankanPenjara, GetGameTimer())
+      if not okA and not lapsErr2 then lapsErr2 = true; log("roleplay penjara (penjaga): " .. tostring(eA)) end
       local ok, e = pcall(tiapFrame)
       if not ok and not lapsErr then lapsErr = true; log("roleplay penjara: " .. tostring(e)) end
     else
