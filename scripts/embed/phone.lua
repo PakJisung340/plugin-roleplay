@@ -494,7 +494,7 @@ end
 
 ---------------------------------------------------------------- komponen layar
 local function statusBar(gelap)
-  local j, m = tonumber(N.GET_CLOCK_HOURS()) or 0, tonumber(N.GET_CLOCK_MINUTES()) or 0
+  local j, m = JAM_NYATA()
   T(string.format("%02d:%02d", j, m), 30, 30, 19, C.putih)
   if pesawat then T("Pesawat", 215, 30, 15, C.oranye, "tengah") end
   for i = 1, 4 do R(344 + i * 8, 38 - i * 4, 5, i * 4, C.putih, pesawat and 70 or 255) end
@@ -604,7 +604,7 @@ end
 local function home()
   gambarWallpaper(60)
   statusBar()
-  local j, m = tonumber(N.GET_CLOCK_HOURS()) or 0, tonumber(N.GET_CLOCK_MINUTES()) or 0
+  local j, m = JAM_NYATA()
   T(string.format("%02d:%02d", j, m), 215, 120, 64, C.putih, "tengah")
   T(data.nomor and ("Nomor " .. data.nomor) or "Menyambung ke server...", 215, 168, 15, C.putih, "tengah", 200)
   local baca = belumDibaca()
@@ -1265,7 +1265,8 @@ local function jepret()
   if now - kam.tJepret < 2500 then return end
   kam.tJepret, kam.flash = now, now
   bunyi("Camera_Shoot", "Phone_SoundSet_Franklin")
-  local jam = (tonumber(N.GET_CLOCK_HOURS()) or 0) * 60 + (tonumber(N.GET_CLOCK_MINUTES()) or 0)
+  local hh, mm = JAM_NYATA()
+  local jam = hh * 60 + mm
   kirim(string.format("f+ %d|%d|%d|%s", kam.filter, jam, kam.selfie and 1 or 0, namaLokasi()))
 end
 
@@ -1315,7 +1316,7 @@ local function kamera()
   -- bar atas / bawah
   layarRect(0, 0, 1, 0.045, 0, 0, 0, 150)
   layarTeks(kam.selfie and "SELFIE" or "KAMERA", 0.5, 0.008, 0.38, C.putih, true)
-  layarTeks(string.format("%02d:%02d", tonumber(N.GET_CLOCK_HOURS()) or 0, tonumber(N.GET_CLOCK_MINUTES()) or 0), 0.06, 0.008, 0.36, C.putih)
+  layarTeks(string.format("%02d:%02d", JAM_NYATA()), 0.06, 0.008, 0.36, C.putih)
   layarTeks(#data.foto .. " / " .. MAKS_FOTO, 0.90, 0.008, 0.36, C.putih)
   layarRect(0, 0.84, 1, 0.16, 0, 0, 0, 170)
   layarTeks("< " .. FILTER[kam.filter][1] .. " >", 0.5, 0.848, 0.42, C.putih, true)
