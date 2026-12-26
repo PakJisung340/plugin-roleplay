@@ -139,8 +139,10 @@ end
 local function bunyiDering(nama)
   stopDering()
   if senyap then return end
+  if log then log("telp: dering 1 " .. nama) end
   soundDering = N.GET_SOUND_ID()
   N.PLAY_SOUND_FRONTEND(soundDering, nama, "Phone_SoundSet_Default", true)
+  if log then log("telp: dering 2 ok") end
 end
 
 ---------------------------------------------------------------- tata letak (satuan "pp": badan ponsel 470 x 900, layar 430 x 860)
@@ -382,6 +384,7 @@ function PHONE.terima(isi)
     elseif t == "R" then                                   -- telepon masuk
       local nomor, nama = v:match("^(%d+)|(.*)$")
       if nomor then
+        if log then log("telp: masuk dari " .. nomor) end
         if panggil or pesawat or not aktif() or sekarat() then kirim("cx")
         else
           panggil = { status = "ring", arah = "masuk", nomor = nomor, nama = namaKontak(nomor) ~= nomor and namaKontak(nomor) or nama, mulai = GetGameTimer(), dering = 0 }
@@ -390,6 +393,7 @@ function PHONE.terima(isi)
       end
     elseif t == "S" then                                   -- status telepon
       local st, info = v:match("^(%a+)|?(.*)$")
+      if log then log("telp: status " .. tostring(st)) end
       if st == "on" and panggil then
         panggil.status, panggil.mulai = "on", GetGameTimer()
       elseif st == "ring" and panggil then
@@ -631,6 +635,7 @@ local function mulaiTelepon(nomor, nama)
   if not nomor or #nomor < 3 then lapor("Nomor terlalu pendek", "error"); return end
   if nomor == data.nomor then lapor("Itu nomormu sendiri", "warning"); return end
   panggil = { status = "ring", arah = "keluar", nomor = nomor, nama = nama or namaKontak(nomor), mulai = GetGameTimer(), dering = 0 }
+  if log then log("telp: mulai panggil " .. nomor) end
   kirim("c " .. nomor)
   if not nomor:match("^91[1-5]$") then                       -- nomor layanan diurus server
     panggil.cek = nomor                                      -- cek apakah pemilik nomor sedang online
@@ -1592,6 +1597,7 @@ local function hpTick(mau)
     end
     if hp.mode ~= mau then
       hp.mode, hp.tMode = mau, now
+      if log then log("telp: animasi " .. mau) end
       if mau == "telp" then hpMain(ped, "cellphone_call_listen_base", 49) else hpMain(ped, "cellphone_text_in", 50) end
     elseif now - hp.tMode > 450 then                        -- setelah animasi masuk: tahan pose (diputar ulang kalau dibatalkan skrip lain)
       local a = (mau == "telp") and "cellphone_call_listen_base" or "cellphone_text_read_base"
@@ -1675,6 +1681,7 @@ CreateThread(function()
       end
     elseif panggil then
       Wait(0)
+      if panggil then                -- lawan bisa menutup selama Wait(0)
       local now = GetGameTimer()
       hpTick(panggil.status == "on" and "telp" or nil)
       -- ponsel tertutup tetapi sedang telepon: spanduk kecil, L1 + O menutup telepon
@@ -1688,6 +1695,7 @@ CreateThread(function()
         if not panggil.sembunyi and now - (panggil.cobaBuka or 0) > 1000 then panggil.cobaBuka = now; PHONE.buka("panggilan") end
       end
       if tahan(205) and tekan(202) then tutupPanggilan() end
+      end
     elseif hp.mode or hp.prop then
       Wait(0)
       hpTick(nil)                                            -- selesaikan animasi simpan ponsel
