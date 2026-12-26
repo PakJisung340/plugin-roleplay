@@ -99,6 +99,28 @@ for _, d in ipairs(DAFTAR) do
   if d.kode == "ponsel" then d.bahan, d.ponsel, d.ket = false, true, "Ponsel (KOTAK buka, atau D-pad atas)" end
 end
 
+-- Item peluru: dipakai (KOTAK) sambil memegang senjata yang cocok. isi = peluru per 1 item, maks = batas total di senjata.
+do
+  local JENIS = {
+    pistol   = { isi = 12, maks = 72,  senjata = "pistol combatpistol appistol pistol50 heavypistol snspistol vintagepistol" },
+    revolver = { isi = 6,  maks = 36,  senjata = "revolver" },
+    smg      = { isi = 30, maks = 150, senjata = "machinepistol microsmg minismg smg" },
+    rifle    = { isi = 30, maks = 150, senjata = "assaultrifle carbinerifle specialcarbine compactrifle" },
+    shotgun  = { isi = 8,  maks = 40,  senjata = "pumpshotgun" },
+    sniper   = { isi = 5,  maks = 20,  senjata = "heavysniper" },
+    buru     = { isi = 5,  maks = 30,  senjata = "musket" },
+  }
+  local cocok = {}                            -- nama pendek senjata -> { isi, maks }
+  for _, j in pairs(JENIS) do
+    for nama in j.senjata:gmatch("%S+") do cocok[nama] = j end
+  end
+  for _, d in ipairs(DAFTAR) do
+    if d.kode == "peluru" then                -- satu item untuk semua senjata; jumlah isi mengikuti jenis senjata
+      d.bahan, d.amunisi, d.ket = false, cocok, "Peluru (pegang senjata, lalu KOTAK)"
+    end
+  end
+end
+
 -- senjata yang dikenali (sama dengan daftar di senjata.lua). { kode game, nama tampil }
 local SENJATA = {
   { "WEAPON_PISTOL", "Pistol" }, { "WEAPON_COMBATPISTOL", "Combat Pistol" }, { "WEAPON_APPISTOL", "AP Pistol" },
@@ -810,6 +832,41 @@ local function pakaiObat(it)
   end)
 end
 
+local function pakaiPeluru(it)
+  if sibuk or (stok[it.kode] or 0) < 1 then return end
+  if sekarat() then notif("tidak bisa mengisi peluru saat sekarat"); return end
+  local ped = N.PLAYER_PED_ID()
+  if not ya(N.IS_PED_ON_FOOT(ped)) or ya(N.IS_PED_RAGDOLL(ped)) then notif("isi peluru harus sambil berdiri"); return end
+  local pegang, h, jenis, adaCocok = N.GET_SELECTED_PED_WEAPON(ped), nil, nil, false
+  for i, d in ipairs(SENJATA) do
+    if samaHash(pegang, HASH_SENJATA[i]) then
+      h, jenis = HASH_SENJATA[i], it.amunisi[(d[1]:lower():gsub("^weapon_", ""))]
+    end
+  end
+  if not h then notif("pegang senjata dulu"); return end
+  if not jenis then notif(it.nama .. " tidak cocok\nuntuk senjata ini"); return end
+  local total = math.max(0, math.floor(tonumber(N.GET_AMMO_IN_PED_WEAPON(ped, h)) or 0))
+  if total >= jenis.maks then notif("peluru sudah penuh (maks " .. jenis.maks .. ")"); return end
+  if not INVENTORY.kurang(it.kode, 1) then return end
+  local tambah = math.min(jenis.isi, jenis.maks - total)
+  sibuk, terbuka = true, false                        -- tutup inventory supaya animasinya terlihat
+  CreateThread(function()
+    N.SET_PED_AMMO(ped, h, total + tambah)
+    N.SET_AMMO_IN_CLIP(ped, h, 0)                     -- magasin dikosongkan supaya game memutar animasi reload asli senjata itu
+    N.TASK_RELOAD_WEAPON(ped, true)
+    local t = GetGameTimer()
+    while GetGameTimer() - t < 5000 and aktif() and not sekarat()
+      and (GetGameTimer() - t < 1500 or ya(N.IS_PED_RELOADING(ped))) do
+      N.DISABLE_CONTROL_ACTION(0, 24, true)
+      N.DISABLE_CONTROL_ACTION(0, 257, true)
+      Wait(0)
+    end
+    cacheAt = -10000
+    notif("peluru +" .. tambah .. " (" .. (total + tambah) .. ")")
+    sibuk = false
+  end)
+end
+
 local function pakaiMakanan(it)
   if sibuk or (stok[it.kode] or 0) < 1 then return end
   if it.ponsel then
@@ -821,6 +878,7 @@ local function pakaiMakanan(it)
     return
   end
   if it.obat then return pakaiObat(it) end
+  if it.amunisi then return pakaiPeluru(it) end
   if it.bahan then notif(it.nama .. " adalah bahan kerja\ntidak bisa dipakai"); return end
   if STATUS then
     local penuh = (it.lapar <= 0 or STATUS.lapar >= 95) and (it.haus <= 0 or STATUS.haus >= 95)
