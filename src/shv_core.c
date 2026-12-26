@@ -388,6 +388,39 @@ static int init_v2(uintptr_t base, size_t text_size, shv_log_fn log)
     return 0;
 }
 
+/* Cadangan untuk eboot 1.57 lain (mis. thunk bergeser): cari bentuk thunk yang sama di seluruh segmen kode,
+ * lalu ambil alamat tabel dari operand "lea rdi,[rip+d]". Dipakai hanya kalau semua cara lain gagal.
+ * Kalau hasilnya menunjuk ke lebih dari satu tabel, ditolak (tidak menebak). */
+static int init_v2_pindai(uintptr_t base, size_t text_size, shv_log_fn log)
+{
+    static const uint8_t sig[9] = { 0x48,0x89,0xF0,0x48,0x89,0xF9,0x48,0x8D,0x3D };
+    const uint8_t *m = (const uint8_t *)base;
+    uintptr_t tabel = 0, thunk = 0;
+    int cocok = 0, beda = 0;
+    for (size_t i = 0; i + 13 <= text_size; i++) {
+        int32_t d;
+        uintptr_t t;
+        if (m[i] != 0x48 || memcmp(m + i, sig, sizeof sig) != 0) continue;
+        memcpy(&d, m + i + 9, 4);
+        t = (uintptr_t)((intptr_t)(base + i + 13) + d);
+        if (t < base + text_size || (t & 7)) continue;   /* tabel ada di data, sesudah kode, rata 8 */
+        cocok++;
+        logf_("v2 pindai: kandidat thunk +0x%llx tabel +0x%llx", (uint64_t)i, (uint64_t)(t - base));
+        if (!tabel) { tabel = t; thunk = base + i; } else if (t != tabel) beda = 1;
+    }
+    if (!tabel || beda) {
+        logf_("v2 pindai: gagal, cocok=%llu tabel_berbeda=%llu", (uint64_t)cocok, (uint64_t)beda);
+        return -1;
+    }
+    g_base = base; g_log = log; g_nhooks = 0;
+    g_tlo = base; g_thi = base + text_size;
+    g_v2 = 1;
+    g_reg = thunk;
+    g_buckets = tabel;
+    logf_("v2 pindai: dipakai tabel=base+0x%llx", (uint64_t)(tabel - base), 0);
+    return 0;
+}
+
 int shv_core_init_auto(uintptr_t base, size_t text_size, shv_log_fn log)
 {
     /* 0. build 1.57 (tabel ter-enkripsi) */
@@ -408,7 +441,8 @@ int shv_core_init_auto(uintptr_t base, size_t text_size, shv_log_fn log)
     g_log = log;
     g_nhooks = 0;
     logf_("offset statis tidak cocok; memindai segmen kode (base=0x%llx size=0x%llx)", base, (uint64_t)text_size);
-    return locate_by_scan(base, text_size);
+    if (locate_by_scan(base, text_size) == 0) return 0;
+    return init_v2_pindai(base, text_size, log);
 }
 
 /* ------------------------------------------------------------------------------------------
