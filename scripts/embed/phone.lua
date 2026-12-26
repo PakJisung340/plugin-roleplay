@@ -339,6 +339,18 @@ end
 
 local transferTunggu = nil   -- { nomor, n } menunggu hasil cari nomor ("W")
 
+-- gabungkan satu tweet / iklan: tidak dobel, urut waktu, maks 40. true = benar-benar baru
+local function gabungFeed(daftar, baru)
+  for _, p in ipairs(daftar) do
+    if p.ts == baru.ts and p.nama == baru.nama and p.teks == baru.teks then return false end
+  end
+  local i = #daftar + 1
+  while i > 1 and daftar[i - 1].ts > baru.ts do i = i - 1 end
+  table.insert(daftar, i, baru)
+  while #daftar > 40 do table.remove(daftar, 1) end
+  return true
+end
+
 function PHONE.terima(isi)
   isi = tostring(isi or "")
   local penuh = isi:sub(1, 2) == "N "
@@ -357,19 +369,17 @@ function PHONE.terima(isi)
     elseif t == "P" then
       local p = parsePesan(v)
       if p then data.pesan[#data.pesan + 1] = p end
-    elseif t == "T" then
+    elseif t == "T" or t == "t" then                       -- t = kiriman ulang (tanpa notifikasi)
       local ts, nama, teks = v:match("^(%d+)|([^|]*)|(.*)$")
       if ts then
-        data.twitter[#data.twitter + 1] = { nama = nama, teks = teks }
-        if not penuh and #data.twitter > 40 then table.remove(data.twitter, 1) end
-        if not penuh and (not ui or ui.layar ~= "twitter") then lapor("Twitter @" .. nama .. "\n" .. teks, "info") end
+        local baru = gabungFeed(data.twitter, { ts = tonumber(ts), nama = nama, teks = teks })
+        if baru and t == "T" and not penuh and (not ui or ui.layar ~= "twitter") then lapor("Twitter @" .. nama .. "\n" .. teks, "info") end
       end
-    elseif t == "Y" then
+    elseif t == "Y" or t == "y" then
       local ts, nama, nomor, teks = v:match("^(%d+)|([^|]*)|(%d+)|(.*)$")
       if ts then
-        data.yellow[#data.yellow + 1] = { nama = nama, nomor = nomor, teks = teks }
-        if not penuh and #data.yellow > 40 then table.remove(data.yellow, 1) end
-        if not penuh and (not ui or ui.layar ~= "yellow") then lapor("Iklan " .. nama .. ": " .. teks, "warning") end
+        local baru = gabungFeed(data.yellow, { ts = tonumber(ts), nama = nama, nomor = nomor, teks = teks })
+        if baru and t == "Y" and not penuh and (not ui or ui.layar ~= "yellow") then lapor("Iklan " .. nama .. ": " .. teks, "warning") end
       end
     elseif t == "m" then                                   -- SMS baru: <dari>|<nama pengirim>|<teks>
       local dari, nama, teks = v:match("^(%d+)|([^|]*)|(.*)$")
@@ -1055,6 +1065,7 @@ local function feed(jenis)
   local isTwit = jenis == "twitter"
   judul(isTwit and "Twitter" or "Yellow Pages")
   local sumber = isTwit and data.twitter or data.yellow
+  if GetGameTimer() - (data.tFeed or -100000) > 8000 then data.tFeed = GetGameTimer(); kirim("tl") end   -- segarkan selama layar terbuka
   local items = { { judul = isTwit and "+ Cuit baru" or "+ Pasang iklan", warna = isTwit and C.twit or hex(0xf5d300), aksi = function()
       local teks = ketik(false, 90)
       if teks then kirim((isTwit and "t " or "y ") .. teks) end
