@@ -1,4 +1,5 @@
 #include "shv_core.h"
+#include "va_cusa00411.h"
 #include "offsets.h"
 #include "crossmap157.h"
 
@@ -32,6 +33,7 @@ static shv_log_fn  g_log;
 static struct { uint64_t hash; shv_native_fn orig; shv_native_fn wrapper; } g_hooks[MAX_HOOKS];
 static int g_nhooks;
 static int g_v2;               /* 1 = tabel ter-enkripsi (build 1.57), 0 = tata letak lama */
+static int g_411;              /* 1 = eboot CUSA00411 (kode bergeser dari build acuan) */
 
 /* Akses node yang tidak peduli tata letak.
  * v2 (dari disassembly RegisterNative build 1.57 di VA 0x25A1B70): node 0x100 byte.
@@ -268,10 +270,25 @@ static void build_hset(void)
     g_hset = set; g_hset_n = n;
 }
 
+/* VA build acuan -> VA build yang sedang jalan; 0 = tidak diketahui. */
+static uint64_t shv_va_build(uint64_t va)
+{
+    size_t lo = 0, hi = sizeof VA_411 / sizeof VA_411[0];
+    if (!g_411) return va;
+    while (lo < hi) {
+        size_t mid = (lo + hi) / 2;
+        if (VA_411[mid].lama < va) lo = mid + 1; else hi = mid;
+    }
+    return lo < sizeof VA_411 / sizeof VA_411[0] && VA_411[lo].lama == va ? VA_411[lo].baru : 0;
+}
+
 int shv_call_va(uint64_t va, const uint64_t *args, uint32_t argc, uint64_t *ret)
 {
-    uintptr_t target = g_base + (uintptr_t)va;
+    uintptr_t target;
     unsigned lo = 0, hi;
+    va = shv_va_build(va);
+    if (!va) return -1;
+    target = g_base + (uintptr_t)va;
     if (!g_buckets) return -1;
     if (!g_hset) build_hset();
     hi = g_hset_n;
@@ -370,9 +387,26 @@ int shv_native_count(void)
  * objek tabel di VA 0x3DF7680. Byte awal thunk dipakai sebagai cek identitas build. */
 #define V2_OFF_THUNK   0x1E175B0ULL
 #define V2_OFF_BUCKETS 0x3DF7680ULL
+/* CUSA00411: versi game sama, kode bergeser. */
+#define C411_OFF_THUNK   0x1E248E0ULL
+#define C411_OFF_BUCKETS 0x3E0F910ULL
 static int init_v2(uintptr_t base, size_t text_size, shv_log_fn log)
 {
     static const uint8_t sig[9] = { 0x48,0x89,0xF0,0x48,0x89,0xF9,0x48,0x8D,0x3D };
+    g_411 = 0;
+    if (C411_OFF_THUNK + 13 <= text_size && memcmp((const void *)(base + C411_OFF_THUNK), sig, sizeof sig) == 0) {
+        int32_t d;
+        memcpy(&d, (const void *)(base + C411_OFF_THUNK + 9), 4);
+        if ((uint64_t)(C411_OFF_THUNK + 13 + (int64_t)d) == C411_OFF_BUCKETS) {
+            g_base = base; g_log = log; g_nhooks = 0;
+            g_tlo = base; g_thi = base + text_size;
+            g_v2 = 1; g_411 = 1;
+            g_reg = base + C411_OFF_THUNK;
+            g_buckets = base + C411_OFF_BUCKETS;
+            logf_("tata letak CUSA00411: tabel=base+0x%llx", C411_OFF_BUCKETS, 0);
+            return 0;
+        }
+    }
     if (V2_OFF_THUNK + sizeof sig > text_size) return -1;
     if (memcmp((const void *)(base + V2_OFF_THUNK), sig, sizeof sig) != 0) {
         logf_("v2: thunk RegisterNative tidak cocok di +0x%llx", V2_OFF_THUNK, 0);
@@ -582,6 +616,10 @@ uintptr_t shv_register_native_addr(void) { return g_reg; }
 #define DLC_OFF_ADD       0x90D020ULL
 #define DLC_OFF_PROC      0x90B080ULL
 
+/* CUSA00411: fungsi DLC bergeser +0x1880. */
+#define C411_DLC_GESER     0x1880ULL
+#define C411_DLC_SINGLETON 0x3F42B00ULL
+
 typedef struct { const char *nama; unsigned long long va; unsigned char b[24]; } dlc_sig_t;
 static const dlc_sig_t k_dlc_sig[] = {
     { "init", 0x9072E0ULL, { 0x55, 0x48, 0x89, 0xE5, 0x41, 0x57, 0x41, 0x56, 0x53, 0x50, 0x41, 0x89, 0xFE, 0x4C, 0x8D, 0x3D, 0x0C, 0x33, 0x60, 0x03, 0x49, 0x8B, 0x1F, 0x41 } },
@@ -602,16 +640,20 @@ static int dlc_cek(void **mgr, char *msg, size_t n)
     if (!g_base || g_thi <= g_tlo) { snprintf(msg, n, "core belum siap"); return -1; }
     for (i = 0; i < sizeof k_dlc_sig / sizeof k_dlc_sig[0]; i++) {
         const dlc_sig_t *s = &k_dlc_sig[i];
-        if (s->va + sizeof s->b > (unsigned long long)(g_thi - g_tlo)) { snprintf(msg, n, "%s: di luar segmen kode", s->nama); return -2; }
-        if (memcmp((const void *)(g_base + (uintptr_t)s->va), s->b, sizeof s->b) != 0) {
+        unsigned long long va = s->va + (g_411 ? C411_DLC_GESER : 0);
+        unsigned char b[24];
+        memcpy(b, s->b, sizeof b);
+        if (g_411 && i == 0) memcpy(b + 16, "\x8C\x9F\x63\x03", 4);   /* operand lea rip pada init */
+        if (va + sizeof s->b > (unsigned long long)(g_thi - g_tlo)) { snprintf(msg, n, "%s: di luar segmen kode", s->nama); return -2; }
+        if (memcmp((const void *)(g_base + (uintptr_t)va), b, sizeof b) != 0) {
             snprintf(msg, n, "build tidak cocok (fungsi %s beda)", s->nama);
             return -3;
         }
     }
-    *mgr = *(void **)(g_base + (uintptr_t)DLC_OFF_SINGLETON);
+    *mgr = *(void **)(g_base + (uintptr_t)(g_411 ? C411_DLC_SINGLETON : DLC_OFF_SINGLETON));
     if (!*mgr) { snprintf(msg, n, "manajer DLC belum dibuat game"); return -4; }
-    if (!g_dlc_add)  g_dlc_add  = (dlc_add_fn)(g_base + (uintptr_t)DLC_OFF_ADD);
-    if (!g_dlc_proc) g_dlc_proc = (dlc_proc_fn)(g_base + (uintptr_t)DLC_OFF_PROC);
+    if (!g_dlc_add)  g_dlc_add  = (dlc_add_fn)(g_base + (uintptr_t)(DLC_OFF_ADD + (g_411 ? C411_DLC_GESER : 0)));
+    if (!g_dlc_proc) g_dlc_proc = (dlc_proc_fn)(g_base + (uintptr_t)(DLC_OFF_PROC + (g_411 ? C411_DLC_GESER : 0)));
     return 0;
 }
 
