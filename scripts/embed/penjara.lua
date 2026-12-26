@@ -134,6 +134,26 @@ local GRUP_NPC = { "PRISONER", "PRIVATE_SECURITY", "SECURITY_GUARD", "ARMY", "CO
 local MAKS_PED = 64
 local bufDaftar, bufHapus = nil, nil
 local tDamai, tSapu = -100000, -100000
+local kebal = false            -- true selama pedku kubuat kebal peluru karena berada di area penjara
+
+-- Penembak yang tidak terlihat (jauh / bukan ped) tidak bisa disapu, jadi pedku dibuat kebal peluru di area ini.
+-- Damage antar pemain tetap jalan: pvp.lua mengurangi darah korban langsung, bukan lewat peluru lokal.
+-- urutan: peluru, api, ledakan, tabrakan, pukulan, uap, p7, tenggelam
+local blokir = nil             -- area tanpa skenario NPC (penjaga menara / patroli tidak dimunculkan game)
+local function aturKebal(mau)
+  if not (mau or kebal) then return end
+  if mau ~= kebal then
+    N.SET_EVERYONE_IGNORE_PLAYER(N.PLAYER_ID(), mau)          -- NPC tidak membidik / bereaksi padaku
+    if mau then
+      blokir = N.ADD_SCENARIO_BLOCKING_AREA(AREA.x - AREA.r, AREA.y - AREA.r, 0.0, AREA.x + AREA.r, AREA.y + AREA.r, 200.0,
+        false, true, true, true)
+    elseif blokir then
+      N.REMOVE_SCENARIO_BLOCKING_AREA(blokir, false); blokir = nil
+    end
+  end
+  kebal = mau
+  N.SET_ENTITY_PROOFS(N.PLAYER_PED_ID(), mau, false, false, false, false, false, false, false)
+end
 
 -- hapus NPC bersenjata di sekitarku. Pemain lain (ped tiruan) tidak disentuh.
 local function sapuPenjaga()
@@ -159,10 +179,12 @@ end
 
 local function amankanPenjara(now)
   local x, y = N.GET_ENTITY_COORDS(N.PLAYER_PED_ID(), true)
-  if (x - AREA.x) ^ 2 + (y - AREA.y) ^ 2 > AREA.r ^ 2 then return end
+  if (x - AREA.x) ^ 2 + (y - AREA.y) ^ 2 > AREA.r ^ 2 then aturKebal(false); return end
+  aturKebal(true)                                            -- tiap frame: ped bisa berganti (ganti model / respawn)
   if now - tDamai >= 1000 then
     tDamai = now
     N.TERMINATE_ALL_SCRIPTS_WITH_THIS_NAME("restrictedareas")   -- skrip area terlarang: penjaga + alarm
+    N.TERMINATE_ALL_SCRIPTS_WITH_THIS_NAME("re_prison")
     N.STOP_ALARM("PRISON_ALARMS", true)
     local pemain = native.joaat("PLAYER")
     for _, g in ipairs(GRUP_NPC) do
@@ -171,7 +193,13 @@ local function amankanPenjara(now)
       N.SET_RELATIONSHIP_BETWEEN_GROUPS(1, pemain, h)
     end
   end
-  if now - tSapu >= 250 then tSapu = now; sapuPenjaga() end
+  if now - tSapu >= 250 then
+    tSapu = now
+    -- seluruh area, bukan cuma ped terdekat (penjaga menara jauh). Ped pemain lain = mission entity, tidak ikut terhapus.
+    N.CLEAR_AREA_OF_PEDS(AREA.x, AREA.y, 45.0, AREA.r, 1)
+    N.CLEAR_AREA_OF_COPS(AREA.x, AREA.y, 45.0, AREA.r, 0)
+    sapuPenjaga()
+  end
 end
 
 CreateThread(function()
@@ -183,6 +211,7 @@ CreateThread(function()
       local ok, e = pcall(tiapFrame)
       if not ok and not lapsErr then lapsErr = true; log("roleplay penjara: " .. tostring(e)) end
     else
+      pcall(aturKebal, false)
       dimuat, tAktif, sisa, kerja = false, nil, 0, nil
     end
     Wait(0)
