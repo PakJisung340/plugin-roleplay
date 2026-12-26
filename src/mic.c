@@ -12,6 +12,8 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <Detour.h>
+#include <Patcher.h>
 
 extern int shv_load_module(const char *path, size_t argc, const void *argv, uint32_t flags, const void *opt, int *res)
     __asm__("sceKernelLoadStartModule");
@@ -87,6 +89,58 @@ static int ambil(int h, const char *nama, void *out)
     return 0;
 }
 
+/* ---- sembunyikan klik trackpad dari game ----
+ * Selama roleplay aktif, bit tombol trackpad dibuang dari data stik yang dibaca game, jadi interaction menu
+ * bawaan (dan bunyinya) tidak terpicu. Cara sadapnya sama dengan plugin gamepad_helper GoldHEN.
+ * mic.c sendiri membaca lewat fungsi Ext sehingga tetap melihat tombol aslinya. */
+#define PAD_DATA_BYTE    0x78     /* ukuran satu OrbisPadData, untuk data berurutan dari scePadRead */
+
+static int (*p_pad_state_ext)(int32_t, pad_data *);
+static int (*p_pad_read_ext)(int32_t, uint8_t *, int32_t);
+static Detour  g_det_state, g_det_read;
+static Patcher g_pat_state, g_pat_read;
+
+static int hook_state(int32_t handle, pad_data *d)
+{
+    int r = p_pad_state_ext(handle, d);
+    if (r == 0 && d && g_aktif) d->buttons &= ~PAD_TOUCH_BUTTON;
+    return r;
+}
+
+static int hook_read(int32_t handle, uint8_t *d, int32_t num)
+{
+    int r = p_pad_read_ext(handle, d, num);
+    if (d && g_aktif)
+        for (int i = 0; i < r; i++) *(uint32_t *)(d + (size_t)i * PAD_DATA_BYTE) &= ~PAD_TOUCH_BUTTON;
+    return r;
+}
+
+static void sembunyikan_trackpad(int pad)
+{
+    static const uint8_t xor_edx[5] = { 0x31, 0xD2, 0x90, 0x90, 0x90 };
+    static const uint8_t xor_ecx[5] = { 0x31, 0xC9, 0x90, 0x90, 0x90 };
+    void *state = NULL, *state_ext = NULL, *read = NULL, *read_ext = NULL;
+
+    if (ambil(pad, "scePadReadState", &state) || ambil(pad, "scePadReadStateExt", &state_ext) ||
+        ambil(pad, "scePadRead", &read) || ambil(pad, "scePadReadExt", &read_ext)) {
+        plat_roleplaylog("roleplay mic: trackpad tidak bisa disembunyikan dari game");
+        return;
+    }
+    *(void **)&p_pad_state_ext = state_ext;
+    *(void **)&p_pad_read_ext = read_ext;
+    p_pad_read = p_pad_state_ext;          /* mic membaca tombol asli, tidak lewat sadapan */
+
+    Patcher_Construct(&g_pat_state);
+    Patcher_Construct(&g_pat_read);
+    Patcher_Install_Patch(&g_pat_state, (uint64_t)state_ext, xor_edx, sizeof xor_edx);
+    Patcher_Install_Patch(&g_pat_read, (uint64_t)read_ext, xor_ecx, sizeof xor_ecx);
+    Detour_Construct(&g_det_state, DetourMode_x32);
+    Detour_Construct(&g_det_read, DetourMode_x32);
+    Detour_DetourFunction(&g_det_state, (uint64_t)state, (void *)hook_state);
+    Detour_DetourFunction(&g_det_read, (uint64_t)read, (void *)hook_read);
+    plat_roleplaylog("roleplay mic: klik trackpad disembunyikan dari game");
+}
+
 static int siapkan(void)
 {
     int user = muat("libSceUserService.sprx"), pad = muat("libScePad.sprx"), in = muat("libSceAudioIn.sprx");
@@ -96,6 +150,7 @@ static int siapkan(void)
         ambil(in, "sceAudioInInput", &p_in_input) || ambil(in, "sceAudioInClose", &p_in_close))
         return -1;
     ambil(in, "sceAudioInGetSilentState", &p_in_silent);   /* hanya untuk diagnosis */
+    sembunyikan_trackpad(pad);
     return 0;
 }
 
