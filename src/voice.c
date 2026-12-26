@@ -259,6 +259,32 @@ static int buka_port(void)
     return h;
 }
 
+/* volume per pembicara dari Lua (bar suara 1..3); menggantikan volume jarak dari relay untuk suara biasa */
+#define MAKS_JARAK 64
+static struct { char id[16]; volatile int ada, vol; } g_j[MAKS_JARAK];
+
+void voice_jarak(const char *id, int vol)
+{
+    static int putar;
+    int i;
+    for (i = 0; i < MAKS_JARAK; i++)
+        if (g_j[i].ada && memcmp(g_j[i].id, id, 16) == 0) { g_j[i].vol = vol; return; }
+    i = putar++ % MAKS_JARAK;
+    g_j[i].ada = 0;
+    memcpy(g_j[i].id, id, 16); g_j[i].vol = vol;
+    __sync_synchronize();
+    g_j[i].ada = 1;
+}
+
+static int volume(const bicara *b)
+{
+    int i;
+    if (b->mode != MODE_JELAS) return b->vol;          /* radio dan telepon tidak terpengaruh jarak */
+    for (i = 0; i < MAKS_JARAK; i++)
+        if (g_j[i].ada && memcmp(g_j[i].id, b->id, 16) == 0) return g_j[i].vol;
+    return b->vol;
+}
+
 static void campur(int32_t *acc)      /* tambahkan satu grain dari semua pembicara ke acc[GRAIN] */
 {
     int i, k, j;
@@ -287,7 +313,7 @@ static void campur(int32_t *acc)      /* tambahkan satu grain dari semua pembica
         if (tersedia < IN_PER_GRAIN) { b->playing = 0; continue; }              /* kehabisan: tunggu isi ulang */
         __sync_synchronize();
         r = b->r;
-        tujuan = (float)b->vol / 255.0f;
+        tujuan = (float)volume(b) / 255.0f;
         tujuan *= tujuan;                                                      /* kurva halus: pelan di jauh */
         g = b->gain;
         langkah = (tujuan - g) / (float)GRAIN;
