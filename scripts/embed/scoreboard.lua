@@ -198,7 +198,7 @@ CreateThread(function()
     local sekarang = GetGameTimer()
     if ROLEPLAY and ROLEPLAY.aktif() then
       local mod = tahan(TOMBOL_MOD)
-      if mod and tekan(TOMBOL_UTAMA) then
+      if mod and tekan(TOMBOL_UTAMA) and not (OBROLAN and OBROLAN.sibuk and OBROLAN.sibuk()) then
         terbuka = not terbuka
         if terbuka then tMinta = 0; tLapor = 0 end
       end
