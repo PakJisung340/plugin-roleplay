@@ -63,6 +63,29 @@ local function epoch()
   return nil
 end
 
+---------------------------------------------------------------- jam dunia nyata (WIB) untuk layar HP dan HUD
+-- Hanya tampilan: siang / malam di dunia game tetap memakai jam game di atas.
+local ZONA = 7 * 3600          -- WIB = UTC+7
+local nyata = nil              -- paket "j" terakhir: { detik, at }
+
+function SINKRON_DUNIA.terimaJam(isi)
+  local d = tonumber(tostring(isi or ""):match("^(%d+)$"))
+  if d and d <= 86399 then nyata = { detik = d, at = GetGameTimer() } end
+end
+
+-- jam, menit. Urutan: jam server, lalu jam sistem PS4, lalu jam game kalau keduanya tidak ada.
+function JAM_NYATA()
+  local d
+  if nyata then
+    d = (nyata.detik + (GetGameTimer() - nyata.at) // 1000) % 86400
+  else
+    local e = epoch()
+    if not e then return tonumber(N.GET_CLOCK_HOURS()) or 0, tonumber(N.GET_CLOCK_MINUTES()) or 0 end
+    d = (e + ZONA) % 86400
+  end
+  return d // 3600, (d % 3600) // 60
+end
+
 -- bilangan acak deterministik dari bilangan bulat (sama di semua PS4)
 local function acak(n)
   local x = (n * 2654435761) % 4294967296
