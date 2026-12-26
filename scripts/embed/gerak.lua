@@ -636,6 +636,12 @@ function NAIK.tahan(now, P)
 
   local ada_ = ya(N.DOES_ENTITY_EXIST(N_.veh))
   local duduk = ada_ and N.GET_PED_IN_VEHICLE_SEAT(N_.veh, N_.kursi) == ped
+  -- pengirim sudah duduk di layarnya sendiri: jangan tunggu animasi selesai, langsung dudukkan
+  if ada_ and not duduk and r.veh ~= 0 then
+    if r.veh == -1 then P.naik = nil; return false end        -- penumpang: kursinya diatur roleplay.lua
+    local isi = N.GET_PED_IN_VEHICLE_SEAT(N_.veh, N_.kursi)
+    if not isi or isi == 0 then N.SET_PED_INTO_VEHICLE(ped, N_.veh, N_.kursi); duduk = true end
+  end
   local batal = not k and r.veh == 0                          -- pengirim tidak jadi naik
   if ada_ and not duduk and not batal and now - N_.mulai < NAIK_MAKS_MS then return true end
 
