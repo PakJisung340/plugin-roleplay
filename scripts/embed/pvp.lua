@@ -39,6 +39,9 @@ local TABRAK_JARAK   = 7.0      -- meter: mobilku dianggap menabrak mobil pemain
 local TABRAK_JEDA_MS = 1000     -- satu pemain tidak bisa kena "tabrakan" lagi dalam waktu ini
 local LINDUNG_AWAL   = 10000    -- ms setelah masuk Roleplay: belum bisa dilukai pemain lain
 local MAKS_DMG_PED   = 300
+local PUKUL_DMG      = 8        -- damage sekali pukul tangan kosong (darah 100 poin = sekitar 13 pukulan)
+local PUKUL_DMG_JEDA = 400      -- ms: satu ayunan hanya dihitung sekali
+local TANGAN_KOSONG  = 0xA2719263
 
 PVP = {}
 function PVP.aktif() return PVP_AKTIF end
@@ -103,15 +106,26 @@ function PVP.perbarui(now, P)
 
   -- ped: darah yang berkurang = damage dariku
   if P.ped and ada(P.ped) then
+    local me = N.PLAYER_PED_ID()
+    local tangan = not ya(N.IS_PED_IN_ANY_VEHICLE(me, false))
+      and (N.GET_SELECTED_PED_WEAPON(me) & 0xFFFFFFFF) == TANGAN_KOSONG
+    local function pukul()                                   -- damage pukulan tetap, apa pun animasi yang dipilih game
+      if now - (P.pukulAt or 0) >= PUKUL_DMG_JEDA then
+        P.pukulAt = now
+        P.dp = (P.dp or 0) + PUKUL_DMG
+      end
+    end
     if ya(N.IS_ENTITY_DEAD(P.ped)) then
-      P.dp = (P.dp or 0) + 250
+      if tangan then pukul() else P.dp = (P.dp or 0) + 250 end
       if ROLEPLAY.dropPed then ROLEPLAY.dropPed(P) end        -- dibuat ulang otomatis oleh roleplay.lua
     else
       local hp = tonumber(N.GET_ENTITY_HEALTH(P.ped))
       if hp and hp < PROXY_HP then
         local dmg = PROXY_HP - hp
         N.SET_ENTITY_HEALTH(P.ped, PROXY_HP)
-        if dmg >= DMG_MIN_PED then
+        if tangan then
+          pukul()
+        elseif dmg >= DMG_MIN_PED then
           if kepala(P.ped) then dmg = dmg * KEPALA_X end
           P.dp = (P.dp or 0) + dmg
         end
