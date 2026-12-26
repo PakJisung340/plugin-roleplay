@@ -593,7 +593,9 @@ local function drawBars(hpPct, armorPct, breathPct, alcPct, breathIcon, hungerPc
     for i = 1, #slots do
         local typ, y = slots[i][1], slots[i][2]
         if typ <= CONFIG.VoiceBlocks then
-            if talking then
+            if typ > (SUARA and SUARA.level or 3) then
+                rectLT(vx, y, bw, bs, 255, 255, 255, 60)                                   -- bar tidak aktif: redup
+            elseif talking then
                 rectLT(vx - bw * 0.4, y - bs * 0.4, bw * 1.4, bs * 1.8, 8, 175, 64, 70)   -- glow (tidak melewati tepi kanan)
                 rectLT(vx, y, bw, bs, 8, 175, 64, 255)                                    -- #08af40
             else
