@@ -645,8 +645,8 @@ local function receive(now, maxPkt)
       papanPemain, versiPapan = baru, versiPapan + 1
     end
     if jenis == MAGIC .. "k" then                                   -- kondisi mobil pemain lain (mesin, bodi, tangki): asap / rusak ikut terlihat
-      local id, e, b, t = d:sub(8):match("^(%x+) (%d+) (%d+) (%d+)$")
-      if id then ambilPemain(id).kond = { e = tonumber(e) + 0.0, b = tonumber(b) + 0.0, t = tonumber(t) + 0.0 } end
+      local id, e, b, t, ban = d:sub(8):match("^(%x+) (%d+) (%d+) (%d+) ?(%d*)$")
+      if id then ambilPemain(id).kond = { e = tonumber(e) + 0.0, b = tonumber(b) + 0.0, t = tonumber(t) + 0.0, ban = math.tointeger(tonumber(ban)) or 0 } end
     end
     if jenis == MAGIC .. "t" then                                   -- tato pemain lain: "<id> <nomor,nomor,...>" atau "<id> -"
       local id, raw = d:sub(8):match("^(%x+) (.*)$")
@@ -669,7 +669,7 @@ local function receive(now, maxPkt)
       end
     end
     if jenis == MAGIC .. "d" and PVP and PVP.terima then            -- aku kena damage dari pemain lain
-      local atk, jn, a, b, c = d:sub(8):match("^(%x+) ([pv]) (%d+) (%d+) (%d+)$")
+      local atk, jn, a, b, c = d:sub(8):match("^(%x+) ([pvt]) (%d+) (%d+) (%d+)$")
       if atk then
         local ok, e = pcall(PVP.terima, atk, jn, tonumber(a), tonumber(b), tonumber(c))
         if not ok then log("roleplay: PVP.terima error: " .. tostring(e)) end
