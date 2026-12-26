@@ -1026,18 +1026,32 @@ local function transferKe(nomor)
   lapor("Mencari penerima...", "info")
 end
 
+local function transferKeID()
+  local no = ketik(true, 9)
+  no = no and math.tointeger(tonumber(no))
+  if not no then return end
+  if not (BANK and BANK.cariPemain and BANK.kirimKe and BANK.saldo) then lapor("Bank belum siap", "error"); return end
+  local p = BANK.cariPemain(no)
+  if not p or no == ROLEPLAY.nomor() then lapor("Tidak ada pemain online dengan ID itu", "error"); return end
+  lapor("Penerima: " .. p.nama .. " (ID " .. no .. ")", "info")
+  local n = ketik(true, 9)
+  n = n and math.tointeger(tonumber(n))
+  if n and n > 0 then BANK.kirimKe(n, p.id) end
+end
+
 local function bank()
   judul("Bank")
+  if ROLEPLAY and ROLEPLAY.mintaPapan and GetGameTimer() >= (ui.cekPapan or 0) then
+    ui.cekPapan = GetGameTimer() + 2000
+    ROLEPLAY.mintaPapan()                        -- daftar ID pemain online tetap segar
+  end
   RR(14, 108, 402, 170, C.kartu)
   T("Saldo bank", 34, 138, 16, C.abu)
   T(uang(BANK and BANK.saldo and BANK.saldo() or 0), 34, 190, 44, C.hijau)
   local tunai = JOB and JOB.uang and JOB.uang() or 0
   T("Uang tunai " .. uang(tunai), 34, 244, 17, C.putih)
   local items = {
-    { judul = "Transfer ke nomor", ikon = "ic_bank", aksi = function()
-        local nomor = ketik(true, 12)
-        if nomor then transferKe(nomor) end
-      end },
+    { judul = "Transfer ke ID pemain", ikon = "ic_bank", aksi = transferKeID },
     { judul = "Transfer ke kontak", ikon = "ic_kontak", aksi = function() keLayar("bank_kontak") end },
   }
   gambarDaftar(items, 300, 76, 6)
