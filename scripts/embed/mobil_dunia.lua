@@ -425,6 +425,8 @@ local function tick(now)
   if ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) then
     local v = N.GET_VEHICLE_PED_IS_IN(ped, false)
     if ada(v) and N.GET_PED_IN_VEHICLE_SEAT(v, -1) == ped then sedangDi = platDari(v) end
+    -- salinan parkir dibuat dengan sirine dibisukan: selama aku sopirnya, suaranya harus terdengar
+    if ada(v) and N.GET_PED_IN_VEHICLE_SEAT(v, -1) == ped then N.SET_VEHICLE_HAS_MUTED_SIRENS(v, false) end
   end
   if sedangDi ~= kusetir then
     local lama = kusetir
@@ -435,6 +437,7 @@ local function tick(now)
         if ada(d.e) and ya(N.IS_VEHICLE_DRIVEABLE(d.e, false)) then
           d.auth = true
           laporMobil(lama, 1, d)               -- parkir di tempat ini
+          if kosong(d.e) then N.SET_VEHICLE_HAS_MUTED_SIRENS(d.e, true) end   -- parkir: lampu saja, tanpa suara
         elseif ada(d.e) then                   -- hancur / terbakar: keluar dari dunia (pemilik: ambil di Asuransi)
           DUNIA.lepas(lama)
         end                                    -- entitas sudah tidak ada: ditangani penjaga di bawah
