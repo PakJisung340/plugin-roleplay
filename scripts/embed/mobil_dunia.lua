@@ -348,6 +348,13 @@ function DUNIA.serahkan(e)
     if d.e == e and N.GET_PED_IN_VEHICLE_SEAT(e, -1) ~= me() then
       dunia[plat], target[plat] = nil, nil
       tomb[plat] = GetGameTimer() + 1500     -- snapshot lama jangan membuat bayangan kedua
+      -- bayangan parkir bisa sedang dibekukan (jauh), mesinnya mati, sirinenya dibisukan. Kembalikan ke kondisi
+      -- jalan sebelum diserahkan: kalau tetap beku, roda diam dan mobil cuma lompat-lompat saat disetir.
+      pcall(function()
+        N.FREEZE_ENTITY_POSITION(e, false)
+        N.SET_VEHICLE_ENGINE_ON(e, true, true, false)
+        N.SET_VEHICLE_HAS_MUTED_SIRENS(e, false)
+      end)
       return true
     end
   end
