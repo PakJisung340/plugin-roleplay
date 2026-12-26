@@ -49,6 +49,9 @@ static int (*p_in_close)(int32_t);
 static int (*p_in_silent)(int32_t);
 
 static volatile int g_ptt, g_stop, g_aktif, g_radio_boleh;
+static volatile int g_headset = -1;          /* 1 tercolok, 0 tidak ada mic, -1 belum / tidak bisa diketahui */
+#define SENYAP_TANPA_ALAT 0x1                /* sceAudioInGetSilentState: tidak ada perangkat mic */
+int mic_headset(void) { return g_aktif ? g_headset : -1; }
 
 void mic_set_aktif(int on) { g_aktif = on; voice_set_aktif(on); }
 void mic_set_radio(int boleh) { g_radio_boleh = boleh; }   /* diatur radio.lua */
@@ -169,6 +172,7 @@ static void *mic_thread(void *arg)
     static pad_data d;
     int32_t user = -1;
     int pad = -1, mic = -1, puncak = 0, blok = 0, gagal = 0, notif = 0;
+    int hitung = 0, lalu = -2;
     (void)arg;
 
     if (siapkan() != 0) { plat_roleplaylog("roleplay mic: library tidak bisa dimuat, uji mic dibatalkan"); return NULL; }
@@ -178,6 +182,15 @@ static void *mic_thread(void *arg)
         if (pad < 0) {
             if (p_user(&user) == 0) pad = p_pad_handle(user, 0, 0);
             if (pad < 0) { plat_sleep_ms(1000); continue; }
+        }
+        /* cek headset tiap ~0,5 detik (mic DualShock hanya ada kalau headset dicolok) */
+        if (g_aktif && p_in_silent && !g_ptt && ++hitung >= 25) {
+            hitung = 0;
+            if (mic < 0) mic = p_in_open(user, AUDIO_TYPE_VOICE, 0, BLOK, 16000, AUDIO_S16_MONO);
+            int s = mic >= 0 ? p_in_silent(mic) : -1;
+            g_headset = s < 0 ? -1 : !(s & SENYAP_TANPA_ALAT);
+            if (s != lalu) { lalu = s; catat("status headset / senyap", s); }
+            if (s > 0 && (s & SENYAP_TANPA_ALAT)) { p_in_close(mic); mic = -1; }   /* dibuka ulang di cek berikutnya */
         }
         /* jangan pakai && ke ditekan(): hasilnya jadi 0/1 saja, nilai 2 (radio) hilang */
         int tekan = (g_aktif && p_pad_read(pad, &d) == 0) ? ditekan(&d) : 0;
