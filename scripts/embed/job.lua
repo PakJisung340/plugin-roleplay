@@ -1439,7 +1439,14 @@ function K.titikBebas(pts)
   end
 end
 
+-- polisi: selama kendaraan dinas masih keluar, titik pengambilan hanya bisa menyimpan
+function K.masihKeluar() return state.job == 1 and ada(kendaraanKerja) end
+
 function K.menuKendaraan(titik, heli)
+  if K.masihKeluar() then
+    bukaMenu("KENDARAAN DINAS", { { "Simpan kendaraan", function() K.simpanKendaraan() end }, { "Tutup", function() end } })
+    return
+  end
   if not state.duty then lapor("nyalakan duty dulu"); return end
   local daftar = K.kendaraanGrade(heli)
   if #daftar == 0 then lapor("tidak ada " .. (heli and "helikopter" or "kendaraan") .. " untuk grade " .. K.namaGrade(state.job, state.grade)); return end
@@ -1797,7 +1804,7 @@ local function titikDekat()
       for _, p in ipairs(st.aksi or {}) do daftar[#daftar + 1] = { p, "Menu " .. j.nama, function() K.menuAksi(st) end, 255, 200, 60 } end
       for _, p in ipairs(st.farmasi or {}) do daftar[#daftar + 1] = { p, "Farmasi", K.menuFarmasi, 120, 255, 200 } end
       for _, p in ipairs(st.boss or {}) do daftar[#daftar + 1] = { p, "Boss menu", K.menuBoss, 255, 60, 60 } end
-      for _, v in ipairs(st.kend or {}) do daftar[#daftar + 1] = { v.s, "Ambil kendaraan", function() K.menuKendaraan(v.p, false) end, 120, 255, 160 } end
+      for _, v in ipairs(st.kend or {}) do daftar[#daftar + 1] = { v.s, K.masihKeluar() and "Simpan kendaraan" or "Ambil kendaraan", function() K.menuKendaraan(v.p, false) end, 120, 255, 160 } end
       for _, v in ipairs(st.heli or {}) do daftar[#daftar + 1] = { v.s, "Helipad", function() K.menuKendaraan(v.p, true) end, 120, 200, 255 } end
       for _, p in ipairs(st.simpan or {}) do daftar[#daftar + 1] = { p, "Simpan kendaraan", K.simpanKendaraan, 255, 90, 90 } end
     end
