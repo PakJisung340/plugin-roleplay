@@ -2422,6 +2422,26 @@ local function modulTerlarang()
   return kena
 end
 
+---------------------------------------------------------------- plugins.ini hanya boleh berisi roleplay.prx
+-- Di bagian [CUSA00419] / [CUSA00411] satu-satunya baris yang boleh ada adalah roleplay.prx (baris kosong dan komentar diabaikan).
+-- Mengembalikan nil kalau bersih, atau alasan penolakan. Fungsi di tabel ROLEPLAY (batas 200 variabel lokal per file).
+function ROLEPLAY.cekPluginsIni()
+  local bagianDicek = { ["[cusa00419]"] = true, ["[cusa00411]"] = true }   -- tambah ["[default]"] = true kalau mau ikut dicek
+  local isi = native.pluginsini()
+  if not isi then return "plugins.ini tidak terbaca" end
+  isi = isi:gsub("^\239\187\191", ""):gsub("\r", "\n")
+  local dicek = false
+  for baris in isi:gmatch("[^\n]+") do
+    baris = baris:match("^%s*(.-)%s*$")
+    local bagian = baris:match("^%[.-%]")
+    if bagian then
+      dicek = bagianDicek[bagian:lower()] == true
+    elseif dicek and baris ~= "" and not baris:match("^[;#]") and baris ~= "/data/GoldHEN/plugins/roleplay.prx" then
+      return "plugin lain di plugins.ini:\n" .. (baris:match("[^/]*$") or baris)
+    end
+  end
+end
+
 ---------------------------------------------------------------- dunia jalan terus saat pause
 -- Pause single-player dilakukan engine hanya kalau game BUKAN sesi network. Jadi kita buka sesi
 -- network solo: menu pause dan map tidak lagi membekukan dunia.
@@ -2549,6 +2569,13 @@ CreateThread(function()
     log("roleplay: ditolak, PRX terlarang: " .. kena)
     layarSelesai()
     ROLEPLAY.keluarGame("PRX terlarang terdeteksi\n" .. kena)
+    return
+  end
+  local iniKena = ROLEPLAY.cekPluginsIni()
+  if iniKena then
+    log("roleplay: ditolak, " .. iniKena:gsub("\n", " "))
+    layarSelesai()
+    ROLEPLAY.keluarGame(iniKena .. "\nbuka Roleplay Installer dulu")
     return
   end
   local ip, port = alamatServer()
