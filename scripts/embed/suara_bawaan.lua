@@ -29,3 +29,59 @@ CreateThread(function()
     Wait(CEK_MS)
   end
 end)
+
+---------------------------------------------------------------- bar jarak suara (D-pad bawah: 1 -> 2 -> 3 -> 1)
+local JARAK = { 5.0, 15.0, 30.0 }   -- meter untuk bar 1, 2, 3
+local TOMBOL_BAWAH, TOMBOL_L1 = 173, 205
+SUARA = { level = 2 }
+local levelLain = {}                -- id pemain -> bar suaranya
+local kirimLagi = 0
+
+function SUARA.terima(dari, lv)
+  lv = math.tointeger(tonumber(lv))
+  if dari and JARAK[lv] then levelLain[dari] = lv end
+end
+
+local function menuTerbuka()
+  return (PHONE and PHONE.terbuka and PHONE.terbuka()) or (INVENTORY and INVENTORY.terbuka and INVENTORY.terbuka())
+    or (JOB and JOB.menuTerbuka and JOB.menuTerbuka()) or ya(N.IS_PAUSE_MENU_ACTIVE())
+end
+
+-- penuh sampai seperempat jarak, lalu mengecil sampai hilang di batas bar
+local function volume(d, batas)
+  if d >= batas then return 0 end
+  local dekat = batas * 0.25
+  if d <= dekat then return 255 end
+  return math.floor(255 * math.sqrt((batas - d) / (batas - dekat)))     -- voice.c mengkuadratkan nilainya
+end
+
+CreateThread(function()             -- tombol
+  while true do
+    if ROLEPLAY ~= nil and ROLEPLAY.aktif() and ya(N.IS_CONTROL_JUST_PRESSED(0, TOMBOL_BAWAH))
+        and not ya(N.IS_CONTROL_PRESSED(0, TOMBOL_L1)) and not menuTerbuka() then   -- L1 + bawah = inventory
+      SUARA.level = SUARA.level % #JARAK + 1
+      kirimLagi = 0
+    end
+    Wait(0)
+  end
+end)
+
+CreateThread(function()             -- kabarkan barku, atur volume pemain lain sesuai bar dan jarak mereka
+  while true do
+    if ROLEPLAY ~= nil and ROLEPLAY.aktif() then
+      if GetGameTimer() >= kirimLagi then
+        kirimLagi = GetGameTimer() + 5000           -- diulang supaya pemain yang baru masuk ikut tahu
+        ROLEPLAY.kirimJob("suara " .. SUARA.level, "*")
+      end
+      local x, y, z = N.GET_ENTITY_COORDS(N.PLAYER_PED_ID(), true)
+      for id, P in pairs(ROLEPLAY.semua()) do
+        local r, lv = P.remote, levelLain[id]
+        if r and lv and native.volsuara then
+          local d = math.sqrt((r.x - x) ^ 2 + (r.y - y) ^ 2 + (r.z - z) ^ 2)
+          native.volsuara(id, volume(d, JARAK[lv]))
+        end
+      end
+    end
+    Wait(100)
+  end
+end)
