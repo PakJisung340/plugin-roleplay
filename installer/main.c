@@ -161,45 +161,42 @@ static int tulis(const char *path, const void *d, size_t n)
     return -1;
 }
 
-/* Daftarkan plugin di plugins.ini tanpa menghapus baris lain. 0 = sukses. */
-static int daftar_seksi(const char *seksi)
+/* Tulis plugins.ini: bagian CUSA00419 dan CUSA00411 isinya hanya roleplay.prx.
+ * Bagian lain (mis. [default]) tidak diubah. 0 = sukses. */
+static int daftar_ini(void)
 {
-    size_t n = 0, pos = 0, m = strlen(seksi);
-    char *lama = (char *)baca(INI, &n), *baru, *p, *sisip = NULL;
-    int hasil, di_seksi = 0;
+    static const char *const seksi[2] = { "[CUSA00419]", "[CUSA00411]" };
+    size_t n = 0, pos = 0;
+    char *lama = (char *)baca(INI, &n), *baru, *p;
+    int ada[2] = { 0, 0 }, buang = 0, hasil = 0, i;
     struct stat st;
     if (!lama && stat(INI, &st) == 0) return -1;          /* ada tapi tidak terbaca: jangan ditimpa */
+    if (!(baru = malloc(n + 512))) { free(lama); return -1; }
     for (p = lama; p && *p; ) {
         char *akhir = strchr(p, '\n');
-        size_t l = akhir ? (size_t)(akhir - p) : strlen(p);
-        char *berikut = akhir ? akhir + 1 : p + l;
+        size_t penuh = akhir ? (size_t)(akhir - p) + 1 : strlen(p), l = akhir ? penuh - 1 : penuh;
         while (l && (p[l-1] == '\r' || p[l-1] == ' ')) l--;
-        if (l && p[0] == '[') di_seksi = l == m && !strncmp(p, seksi, m);
-        if (di_seksi && l == strlen(PRX) && !strncmp(p, PRX, l)) { free(lama); return 0; }
-        if (l == m && !strncmp(p, seksi, m)) sisip = berikut;
-        p = berikut;
+        if (l && p[0] == '[') {
+            buang = 0;
+            for (i = 0; i < 2; i++) {
+                if (l != strlen(seksi[i]) || strncmp(p, seksi[i], l)) continue;
+                buang = 1;                                 /* isi lama bagian ini dibuang */
+                if (!ada[i]) pos += sprintf(baru + pos, "%s\n%s\n", seksi[i], PRX);
+                ada[i] = 1;
+            }
+        }
+        if (!buang) { memcpy(baru + pos, p, penuh); pos += penuh; }
+        p += penuh;
     }
-    if (!(baru = malloc(n + 256))) { free(lama); return -1; }
-    if (sisip) {
-        pos = sisip - lama;
-        memcpy(baru, lama, pos);
-        if (baru[pos-1] != '\n') baru[pos++] = '\n';
-        pos += sprintf(baru + pos, "%s\n%s", PRX, sisip);
-    } else {
-        if (n) { memcpy(baru, lama, n); pos = n; if (baru[pos-1] != '\n') baru[pos++] = '\n'; }
-        pos += sprintf(baru + pos, "%s\n%s\n", seksi, PRX);
+    for (i = 0; i < 2; i++) {
+        if (ada[i]) continue;
+        if (pos && baru[pos-1] != '\n') baru[pos++] = '\n';
+        pos += sprintf(baru + pos, "%s\n%s\n", seksi[i], PRX);
     }
-    hasil = tulis(INI, baru, pos);
+    if (!lama || pos != n || memcmp(lama, baru, n)) hasil = tulis(INI, baru, pos);
     free(baru);
     free(lama);
     return hasil;
-}
-
-static int daftar_ini(void)
-{
-    int a = daftar_seksi("[CUSA00419]");
-    int b = daftar_seksi("[CUSA00411]");
-    return a || b ? -1 : 0;
 }
 
 static void proses(void)
