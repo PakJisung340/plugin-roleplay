@@ -46,10 +46,19 @@ local TANGAN_KOSONG  = 0xA2719263
 PVP = {}
 function PVP.aktif() return PVP_AKTIF end
 
+-- ban pecah: bitmask ban 0..5 (bit ke-i = ban nomor i)
+local BAN_TUNGGU_MS = 3000     -- pecah yang tidak dikonfirmasi pemilik mobil selama ini dipulihkan lagi
+local function banPecah(v, i) return ya(N.IS_VEHICLE_TYRE_BURST(v, i, false)) end
+local function maskBan(v)
+  local m = 0
+  for i = 0, 5 do if banPecah(v, i) then m = m | (1 << i) end end
+  return m
+end
+
 local boneBuf = native.alloc(4)
 local UTUH = { e = 1000.0, b = 1000.0, t = 1000.0 }
 local riwayat = {}                       -- { {waktu, laju}, ... } 300 ms terakhir
-local kondisiAkhir = { e = -1, b = -1, t = -1, at = 0, hb = 0 }
+local kondisiAkhir = { e = -1, b = -1, t = -1, ban = 0, at = 0, hb = 0 }
 local penyerang, penyerangAt = nil, 0    -- yang terakhir melukaiku
 
 function PVP.penyerangTerakhir() return penyerang, penyerangAt end
@@ -77,7 +86,7 @@ end
 
 -- mobil tiruan dihapus: lupakan hitungan kerusakannya
 function PVP.lepasMobil(P)
-  P.kond, P.tulis, P.dve, P.dvb, P.dvt = nil, nil, nil, nil, nil
+  P.kond, P.tulis, P.dve, P.dvb, P.dvt, P.banAt = nil, nil, nil, nil, nil, nil
 end
 
 ---------------------------------------------------------------- kirim
@@ -147,6 +156,27 @@ function PVP.perbarui(now, P)
     if math.abs(b - k.b) > 0.5 then N.SET_VEHICLE_BODY_HEALTH(P.veh, k.b) end
     if math.abs(t - k.t) > 0.5 then N.SET_VEHICLE_PETROL_TANK_HEALTH(P.veh, k.t) end
     P.tulis = k
+
+    -- ban: yang baru pecah di layarku (kutembak) dilaporkan ke sopirnya; selebihnya ikuti kondisi asli dari dia
+    local asli = k.ban or 0
+    P.banAt = P.banAt or {}
+    local baru = 0
+    for i = 0, 5 do
+      local pecah, diDia = banPecah(P.veh, i), (asli & (1 << i)) ~= 0
+      if diDia then
+        P.banAt[i] = nil
+        if not pecah then N.SET_VEHICLE_TYRE_BURST(P.veh, i, true, 1000.0) end
+      elseif not pecah then
+        P.banAt[i] = nil
+      elseif not P.banAt[i] then
+        P.banAt[i] = now
+        if not sayaSekarat() then baru = baru | (1 << i) end
+      elseif now - P.banAt[i] > BAN_TUNGGU_MS then       -- ditolak / paket hilang, atau sudah diperbaiki pemiliknya
+        N.SET_VEHICLE_TYRE_FIXED(P.veh, i)
+        P.banAt[i] = nil
+      end
+    end
+    if baru ~= 0 then kirim(P.id, "t", baru, 0, 0) end
   end
 
   -- kirim yang terkumpul
@@ -185,6 +215,17 @@ function PVP.terima(atk, jenis, a, b, c)
     return
   end
 
+  if jenis == "t" then                                       -- ban mobil yang sedang kusetir ditembak
+    if not ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) then return end
+    local v = N.GET_VEHICLE_PED_IS_IN(ped, false)
+    if N.GET_PED_IN_VEHICLE_SEAT(v, -1) ~= ped then return end
+    for i = 0, 5 do
+      if ((a or 0) & (1 << i)) ~= 0 then N.SET_VEHICLE_TYRE_BURST(v, i, true, 1000.0) end
+    end
+    penyerang, penyerangAt = atk, GetGameTimer()
+    return
+  end
+
   -- jenis "v": rusak mesin / bodi / tangki mobil yang sedang kusetir
   if not ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) then return end
   local v = N.GET_VEHICLE_PED_IS_IN(ped, false)
@@ -216,9 +257,12 @@ function PVP.tick(now)
     local function f(x) return math.max(0, math.min(1000, math.floor((tonumber(x) or 1000.0) + 0.5))) end
     local e, b, t = f(N.GET_VEHICLE_ENGINE_HEALTH(v)), f(N.GET_VEHICLE_BODY_HEALTH(v)), f(N.GET_VEHICLE_PETROL_TANK_HEALTH(v))
     local berubah = math.abs(e - kondisiAkhir.e) >= 5 or math.abs(b - kondisiAkhir.b) >= 5 or math.abs(t - kondisiAkhir.t) >= 5
+    local ban = maskBan(v)
+    berubah = berubah or ban ~= kondisiAkhir.ban
     if (berubah or now - kondisiAkhir.hb >= KONDISI_HB_MS) and ROLEPLAY.kirimKondisi then
       kondisiAkhir.e, kondisiAkhir.b, kondisiAkhir.t, kondisiAkhir.hb = e, b, t, now
-      ROLEPLAY.kirimKondisi(string.format("%d %d %d", e, b, t))
+      kondisiAkhir.ban = ban
+      ROLEPLAY.kirimKondisi(string.format("%d %d %d %d", e, b, t, ban))
     end
     kondisiAkhir.at = now
   end
