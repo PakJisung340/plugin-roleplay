@@ -1,0 +1,11 @@
+[Unit]
+Description=Server update roleplay.prx
+After=network.target
+
+[Service]
+# HANYA folder update yang dibagikan. Jangan arahkan ke /root/ROLEPLAY (ada admin_kunci.txt).
+ExecStart=/usr/bin/python3 -m http.server 8080 --directory /root/ROLEPLAY/update
+Restart=always
+
+[Install]
+WantedBy=multi-user.target
