@@ -35,7 +35,8 @@ local TABRAK_MIN     = 6.0      -- m/s: kecepatan tabrak minimal supaya mobil la
 local TABRAK_NOL     = 5.0      -- m/s: kerusakan dihitung dari kecepatan di atas ini
 local TABRAK_BODI    = 30.0     -- kerusakan bodi per (m/s di atas TABRAK_NOL)
 local TABRAK_MAKS    = 700.0    -- kerusakan bodi maksimal sekali tabrak
-local TABRAK_JARAK   = 7.0      -- meter: mobilku dianggap menabrak mobil pemain lain kalau sedekat ini saat benturan
+local TABRAK_TURUN   = 4.0      -- m/s: lajuku harus turun sebanyak ini dalam 0,3 detik supaya dihitung benturan
+local TABRAK_JARAK   = 5.5      -- meter: mobilku dianggap menabrak mobil pemain lain kalau sedekat ini saat benturan
 local TABRAK_JEDA_MS = 1000     -- satu pemain tidak bisa kena "tabrakan" lagi dalam waktu ini
 local LINDUNG_AWAL   = 10000    -- ms setelah masuk Roleplay: belum bisa dilukai pemain lain
 local MAKS_DMG_PED   = 300
@@ -277,19 +278,21 @@ function PVP.tick(now)
 
   -- 2. tabrakan dengan mobil pemain lain
   local laju = tonumber(N.GET_ENTITY_SPEED(v)) or 0
-  riwayat[#riwayat + 1] = { now, laju }
+  local vx, vy, vz = N.GET_ENTITY_VELOCITY(v)
+  riwayat[#riwayat + 1] = { now, laju, vx, vy, vz }
   while riwayat[1] and now - riwayat[1][1] > 300 do table.remove(riwayat, 1) end
-  local lajuMaks = 0
-  for _, r in ipairs(riwayat) do if r[2] > lajuMaks then lajuMaks = r[2] end end   -- laju sebelum benturan (sesudahnya sudah turun)
-  if lajuMaks < TABRAK_MIN or not ya(N.HAS_ENTITY_COLLIDED_WITH_ANYTHING(v)) then return end
+  local lajuMaks, sebelum = 0, nil
+  for _, r in ipairs(riwayat) do if r[2] > lajuMaks then lajuMaks, sebelum = r[2], r end end   -- sebelum benturan (sesudahnya sudah turun)
+  -- ban menyentuh jalan / trotoar juga dianggap "collided": tabrakan hanya kalau lajuku benar-benar turun mendadak
+  if lajuMaks < TABRAK_MIN or lajuMaks - laju < TABRAK_TURUN or not ya(N.HAS_ENTITY_COLLIDED_WITH_ANYTHING(v)) then return end
   local mx, my, mz = N.GET_ENTITY_COORDS(v, true)
   for _, P in pairs(ROLEPLAY.semua()) do
     if P.remote and P.veh and ada(P.veh) and now - (P.tabrakAt or 0) >= TABRAK_JEDA_MS then
       local x, y, z = N.GET_ENTITY_COORDS(P.veh, true)
       if x and math.sqrt((x - mx) ^ 2 + (y - my) ^ 2 + (z - mz) ^ 2) <= TABRAK_JARAK then
         local r = P.remote
-        local lajuDia = math.sqrt((r.vx or 0) ^ 2 + (r.vy or 0) ^ 2 + (r.vz or 0) ^ 2)
-        local rel = lajuMaks - 0.5 * lajuDia
+        -- selisih kecepatan (dengan arah): konvoi searah berdampingan = hampir nol
+        local rel = math.sqrt((sebelum[3] - (r.vx or 0)) ^ 2 + (sebelum[4] - (r.vy or 0)) ^ 2 + (sebelum[5] - (r.vz or 0)) ^ 2)
         if rel >= TABRAK_MIN then
           local bodi = math.min(TABRAK_MAKS, (rel - TABRAK_NOL) * TABRAK_BODI)
           P.tabrakAt = now
