@@ -217,6 +217,8 @@ jobs:
           cat > out/plugins.ini.contoh <<'EOF'
           [CUSA00419]
           /data/GoldHEN/plugins/roleplay.prx
+          [CUSA00411]
+          /data/GoldHEN/plugins/roleplay.prx
           EOF
           sha256sum out/roleplay.prx | tee out/roleplay.prx.sha256
           echo "${{ github.run_number }} $(stat -c%s out/roleplay.prx) $(sha256sum out/roleplay.prx | cut -d' ' -f1)" > out/version.txt
