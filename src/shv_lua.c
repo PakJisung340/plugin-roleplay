@@ -370,6 +370,18 @@ static int l_readfile(lua_State *l)
     return 1;
 }
 
+/* native.pluginsini() -> isi /data/GoldHEN/plugins.ini, nil kalau tidak terbaca.
+ * Path tetap (hanya baca), dipakai roleplay.lua untuk menolak plugin lain. */
+static int l_pluginsini(lua_State *l)
+{
+    char *buf = NULL; size_t len = 0;
+    if (plat_read_file("/data/GoldHEN/plugins.ini", &buf, &len) != 0) { lua_pushnil(l); return 1; }
+    if (len > 65536) { free(buf); lua_pushnil(l); return 1; }   /* terlalu besar: jangan diperiksa sebagian */
+    lua_pushlstring(l, buf, len);
+    free(buf);
+    return 1;
+}
+
 static int l_joaat(lua_State *l)
 {
     size_t len; const unsigned char *s = (const unsigned char *)luaL_checklstring(l, 1, &len);
@@ -797,7 +809,7 @@ int shv_lua_init(void)
     static const luaL_Reg nat[] = {
         { "call", l_call }, { "invoke", l_invoke }, { "alloc", l_alloc }, { "free", l_free },
         { "peek", l_peek }, { "poke", l_poke }, { "joaat", l_joaat }, { "notify", l_notify },
-        { "writefile", l_writefile }, { "readfile", l_readfile }, { "crashlog", l_crashlog }, { "meminfo", l_meminfo },
+        { "writefile", l_writefile }, { "readfile", l_readfile }, { "pluginsini", l_pluginsini }, { "crashlog", l_crashlog }, { "meminfo", l_meminfo },
         { "idmesin", l_idmesin }, { "udp_open", l_udp_open }, { "udp_send", l_udp_send }, { "udp_recv", l_udp_recv }, { "udp_close", l_udp_close },
         { "dlc_tambah", l_dlc_tambah }, { "dlc_proses", l_dlc_proses }, { "dlc_simpan", l_dlc_simpan }, { "dlc_mulai", l_dlc_mulai }, { "dlc_tulis", l_dlc_tulis }, { "dlc_tutup", l_dlc_tutup }, { "dlc_ada", l_dlc_ada }, { "dlc_hapus", l_dlc_hapus },
         { "ptt", l_ptt }, { "micaktif", l_micaktif }, { "micradio", l_micradio }, { "volsuara", l_volsuara }, { "modules", l_modules }, { "keluar", l_keluar },
