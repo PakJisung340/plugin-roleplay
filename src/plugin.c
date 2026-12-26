@@ -18,10 +18,12 @@
 #include "shv_lua.h"
 #include "mic.h"
 #include "voice.h"
+#include "net.h"
 
 #include <stdint.h>
 #include <stdio.h>
 #include <GoldHEN.h>
+#include <stdlib.h>
 #include <string.h>
 
 #if defined(__has_include)
@@ -155,9 +157,9 @@ static void diag_build(uintptr_t base, size_t tsize, int core_ok)
     plat_roleplaylog(line);
 }
 
-/* Hanya GTA V "Jisung Patch" 1.59. Versi diminta ke GoldHEN (berasal dari APP_VER di param.sfo patch).
+/* GTA V "Jisung Patch" 1.59 (bisa dilonggarkan lewat server.cfg "cek_versi 0"). Versi diminta ke GoldHEN (berasal dari APP_VER di param.sfo patch).
  * struct proc_info dan sys_sdk_proc_info() berasal dari GoldHEN.h (libGoldHEN_Hook). */
-static int patch_jisung(void)
+static int patch_jisung(int *title_ok)
 {
     struct proc_info info;
     memset(&info, 0, sizeof info);
@@ -165,7 +167,54 @@ static int patch_jisung(void)
     char line[128];
     snprintf(line, sizeof line, "patch: r=%d titleid=%.15s versi=%.5s", r, info.titleid, info.version);
     plat_log(line);
-    return r == 0 && strncmp(info.titleid, "CUSA00419", 9) == 0 && strncmp(info.version, "01.59", 5) == 0;
+    *title_ok = r == 0 && strncmp(info.titleid, "CUSA00419", 9) == 0;
+    return *title_ok && strncmp(info.version, "01.59", 5) == 0;
+}
+
+/* samakan dengan SERVER_IP dan PORT di scripts/embed/roleplay.lua */
+#define SERVER_IP_BAWAAN   "116.212.73.219"
+#define SERVER_PORT_BAWAAN 47777
+
+/* Tanya relay apakah cek versi dimatikan. Hanya dipanggil kalau versi bukan 1.59.
+ * Return 1 hanya kalau relay menjawab "MABAR1V0"; tidak ada jawaban = cek tetap ON. */
+static int cek_versi_dimatikan(void)
+{
+    char ip[16], *isi = NULL, buf[2048];
+    size_t len = 0;
+    int port = SERVER_PORT_BAWAAN;
+
+    snprintf(ip, sizeof ip, "%s", SERVER_IP_BAWAAN);
+    if (plat_read_file(ROLEPLAY_LOG_DIR "/mabar_server.txt", &isi, &len) == 0) {
+        unsigned a, b, c, d, p = 0;
+        const char *s = isi;
+        while (*s && (*s < '0' || *s > '9')) s++;
+        int n = sscanf(s, "%3u.%3u.%3u.%3u:%5u", &a, &b, &c, &d, &p);
+        if (n >= 4 && a <= 255 && b <= 255 && c <= 255 && d <= 255) {
+            snprintf(ip, sizeof ip, "%u.%u.%u.%u", a, b, c, d);
+            if (n == 5 && p >= 1 && p <= 65535) port = (int)p;
+        }
+        free(isi);
+    }
+
+    for (int coba = 0; coba < 10; coba++) {          /* jaringan bisa belum siap saat game baru dibuka */
+        if (net_open(ip, port, 0) == 0) {
+            net_send("MABAR1V?", 8);
+            for (int i = 0; i < 10; i++) {
+                plat_sleep_ms(100);
+                int r = net_recv(buf, sizeof buf, NULL, 0);
+                if (r == 8 && memcmp(buf, "MABAR1V", 7) == 0) {
+                    int mati = buf[7] == '0';
+                    net_close();
+                    return mati;
+                }
+            }
+            net_close();
+        } else {
+            plat_sleep_ms(1000);
+        }
+    }
+    plat_log("cek_versi: relay tidak menjawab, cek versi tetap ON");
+    return 0;
 }
 
 static void *init_thread(void *arg)
@@ -179,7 +228,8 @@ static void *init_thread(void *arg)
     plat_log("=== roleplay start (CUSA00419; layout v2 build 1.57 + v1 cadangan) ===");
     if (!plat_log_ok())
         plat_notify("Roleplay: log tidak bisa ditulis ke\n/data/GoldHEN/scripthook\nCoded by Said Awali");
-    if (!patch_jisung()) {
+    int title_ok = 0;
+    if (!patch_jisung(&title_ok) && !(title_ok && cek_versi_dimatikan())) {
         plat_log("berhenti: bukan GTA V Jisung Patch 1.59 (versi dari GoldHEN bukan 01.59)");
         plat_notify("Roleplay hanya untuk\nGTA V Jisung Patch 1.59\nCoded by Said Awali");
         return NULL;
