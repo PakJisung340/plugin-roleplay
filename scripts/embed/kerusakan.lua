@@ -4,9 +4,9 @@
 local N = Native
 
 local cfg = {
-  damageFactorEngine = 2.0, damageFactorBody = 2.0, damageFactorPetrolTank = 64.0,
-  degradingHealthSpeedFactor = 10.0, cascadingFailureSpeedFactor = 8.0,
-  degradingFailureThreshold = 800.0, cascadingFailureThreshold = 360.0, engineSafeGuard = 100.0,
+  damageFactorEngine = 1.0, damageFactorBody = 1.0, damageFactorPetrolTank = 4.0, benturanMin = 10.0,
+  degradingHealthSpeedFactor = 0.0, cascadingFailureSpeedFactor = 2.0,
+  degradingFailureThreshold = 800.0, cascadingFailureThreshold = 250.0, engineSafeGuard = 100.0,
   torqueMultiplier = true, limpMode = false, limpModeMultiplier = 0.15,
   preventVehicleFlip = true, sundayDriver = true, sundayDriverAcceleratorCurve = 7.5,
 }
@@ -47,9 +47,16 @@ local function hitung()
   local diperbaiki = e > lalu.e + 0.5 or b > lalu.b + 0.5    -- diperbaiki mekanik / admin / garasi: ikuti nilai barunya
   if not diperbaiki and (e < 1000.0 or b < 1000.0 or t < 1000.0) then
     local k = KELAS[c] or 1.0
-    local d = math.max((lalu.e - e) * cfg.damageFactorEngine * k,
-                       (lalu.b - b) * cfg.damageFactorBody * k,
-                       (lalu.t - t) * cfg.damageFactorPetrolTank * k)
+    -- senggolan kecil (polisi tidur, trotoar) tidak dikalikan: hanya kerusakan bawaan game yang berlaku
+    local function turun(dulu, kini, f)
+      local s = dulu - kini
+      if s < cfg.benturanMin then return math.max(s, 0.0) end
+      return s * f * k
+    end
+    local d = math.max((lalu.e - e),
+                       turun(lalu.b, b, cfg.damageFactorBody),
+                       turun(lalu.t, t, cfg.damageFactorPetrolTank))
+    if lalu.e - e >= cfg.benturanMin then d = math.max(d, turun(lalu.e, e, cfg.damageFactorEngine)) end
     if d > e - cfg.engineSafeGuard then d = d * 0.7 end
     if d > e then d = e - cfg.cascadingFailureThreshold / 5 end
     en = lalu.e - d
