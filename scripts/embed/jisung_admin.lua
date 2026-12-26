@@ -584,6 +584,12 @@ local function menuPemain(id)
     aksi("Kick", function()
       if cariPemain(id) then ROLEPLAY.kick(id); pesan = "Terkirim" else pesan = "Pemain sudah keluar" end
     end),
+    { "Banned", {                                           -- relay.py yang menyimpan ke banned.json lalu mengeluarkannya
+        aksi("1 jam",    function() keTarget(id, "ban 60") end),
+        aksi("1 hari",   function() keTarget(id, "ban 1440") end),
+        aksi("7 hari",   function() keTarget(id, "ban 10080") end),
+        aksi("Permanen", function() keTarget(id, "ban 0") end),
+      } },
   }
 end
 
@@ -711,7 +717,8 @@ CreateThread(function()
       if not ok then log("roleplay spectate: " .. tostring(err)); berhentiSpectate()
       elseif spec then teks("SPECTATE: " .. spec.nama .. "   |   stik kanan: putar   L2/R2: zoom   O: berhenti", 0.5, 0.92, 0.4, 255) end
     elseif boleh then
-      jalankanMenu()
+      local ok, err = pcall(jalankanMenu)
+      if not ok then tumpukan = {}; log("roleplay: error menu admin: " .. tostring(err)) end
       if on.noclip then terbang() end
       if on.koordinat then
         local x, y, z = N.GET_ENTITY_COORDS(me(), true)
