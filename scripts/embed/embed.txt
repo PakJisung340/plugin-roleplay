@@ -6,6 +6,7 @@ watermark.lua
 notif.lua
 hud.lua
 roleplay.lua
+headset.lua
 spawn_pilih.lua
 scoreboard.lua
 obrolan.lua
