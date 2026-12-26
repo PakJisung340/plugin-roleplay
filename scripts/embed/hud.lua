@@ -724,8 +724,7 @@ local function drawCarInfo(veh, ped)
 
     -- .ui-car-time & .ui-car-meters : bottom 4.5vw (relatif lebar layar)
     local timeC = 1.0 - 0.045 * ASPECT - VY(0.85)
-    local hh = tonumber(N.GET_CLOCK_HOURS()) or 0
-    local mm = tonumber(N.GET_CLOCK_MINUTES()) or 0
+    local hh, mm = JAM_NYATA()
     drawText(string.format("%02d:%02d", hh, mm), 0.17, timeC, 1.5, 255, 255, 255, 255)
 
     local km = tostring(math.floor(odometer[key]))
