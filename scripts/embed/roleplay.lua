@@ -470,17 +470,23 @@ local function sendState()
     if N.GET_PED_IN_VEHICLE_SEAT(v, -1) == me then     -- hanya pengemudi yang mengirim mobil
       ent, vm = v, N.GET_ENTITY_MODEL(v)
       rx, ry, rz = N.GET_ENTITY_ROTATION(v, 2)
-    else
-      for _, P in pairs(pemain) do
-        if exists(P.veh) and v == P.veh then vm = PENUMPANG; break end   -- penumpang di mobil pemain lain: jangan kirim mobil, cukup tanda
-      end
     end
   end
   ROLEPLAY.pantauMobilKu(me)
+  -- penumpang: tanda PENUMPANG + nomor kursi (kursi + 1 di kolom rx) supaya pemain lain mendudukkanku di kursi yang sama
   if vm == 0 and N.IS_PED_IN_ANY_VEHICLE(me, false) then
     local v = N.GET_VEHICLE_PED_IS_IN(me, false)
-    for _, k in ipairs(ROLEPLAY.parkir) do
-      if k.veh == v and N.GET_PED_IN_VEHICLE_SEAT(v, -1) ~= me then vm = PENUMPANG; break end
+    local sopir = N.GET_PED_IN_VEHICLE_SEAT(v, -1)
+    if sopir ~= me then
+      local dikenal = ROLEPLAY.mobilKu ~= nil and ROLEPLAY.mobilKu.e == v
+      for _, k in ipairs(ROLEPLAY.parkir) do dikenal = dikenal or k.veh == v end
+      for _, P in pairs(pemain) do dikenal = dikenal or (exists(P.veh) and v == P.veh) or (exists(P.ped) and sopir == P.ped) end
+      if dikenal then
+        vm = PENUMPANG
+        for k = 0, (N.GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS(v) or 0) - 1 do
+          if N.GET_PED_IN_VEHICLE_SEAT(v, k) == me then rx = k + 1.0; break end
+        end
+      end
     end
   end
   local x, y, z    = N.GET_ENTITY_COORDS(ent, true)
@@ -859,33 +865,39 @@ local function updateSatu(now, P, dekat)
   -- penumpang: dudukkan di kursi penumpang mobil yang dia naiki (mobil yang kusetir, atau mobil pemain lain di dekatnya)
   if r.veh == PENUMPANG then
     local me = N.PLAYER_PED_ID()
-    local tujuan
+    local kini = N.IS_PED_IN_ANY_VEHICLE(P.ped, false) and N.GET_VEHICLE_PED_IS_IN(P.ped, false) or nil
+    -- makin kencang, makin longgar (selisih ping); dibandingkan dengan posisi kiriman sopirnya, bukan mobil tiruan yang tertinggal
+    local batas = 12.0 + math.min(40.0, math.sqrt(r.vx * r.vx + r.vy * r.vy + r.vz * r.vz))
+    local tujuan, terbaik = nil, batas
+    local function coba(v, x, y, z)
+      if not v or not exists(v) then return end
+      if not x then x, y, z = N.GET_ENTITY_COORDS(v, true) end
+      local dd = dist(x, y, z, r.x, r.y, r.z)
+      if v == kini then dd = dd - 15.0 end               -- sudah duduk di situ: jangan lompat-lompat
+      if dd < terbaik then terbaik, tujuan = dd, v end
+    end
+    for _, Q in pairs(pemain) do
+      local q = Q.remote
+      if Q ~= P and Q.veh then
+        if q and q.veh ~= 0 and q.veh ~= PENUMPANG then coba(Q.veh, q.x, q.y, q.z) else coba(Q.veh) end
+      end
+    end
     if N.IS_PED_IN_ANY_VEHICLE(me, false) then
       local mv = N.GET_VEHICLE_PED_IS_IN(me, false)
-      local mx, my, mz = N.GET_ENTITY_COORDS(mv, true)
-      if dist(mx, my, mz, r.x, r.y, r.z) < 12.0 then tujuan = mv end
+      if N.GET_PED_IN_VEHICLE_SEAT(mv, -1) == me then coba(mv) end
     end
-    if not tujuan then
-      local terbaik = 12.0
-      for _, Q in pairs(pemain) do
-        if Q ~= P and Q.veh and exists(Q.veh) then
-          local qx, qy, qz = N.GET_ENTITY_COORDS(Q.veh, true)
-          local dd = dist(qx, qy, qz, r.x, r.y, r.z)
-          if dd < terbaik then terbaik, tujuan = dd, Q.veh end
-        end
-      end
-      local diam = { ROLEPLAY.mobilKu and ROLEPLAY.mobilKu.e }   -- penumpang tetap duduk walau sopirnya sudah turun
-      for _, k in ipairs(ROLEPLAY.parkir) do diam[#diam + 1] = k.veh end
-      for _, v in pairs(diam) do
-        if exists(v) then
-          local qx, qy, qz = N.GET_ENTITY_COORDS(v, true)
-          local dd = dist(qx, qy, qz, r.x, r.y, r.z)
-          if dd < terbaik then terbaik, tujuan = dd, v end
-        end
-      end
-    end
+    coba(ROLEPLAY.mobilKu and ROLEPLAY.mobilKu.e)         -- penumpang tetap duduk walau sopirnya sudah turun
+    for _, k in ipairs(ROLEPLAY.parkir) do coba(k.veh) end
     if tujuan then
-      if N.GET_VEHICLE_PED_IS_IN(P.ped, false) ~= tujuan then
+      local mau = math.floor((r.rx or 0) + 0.5) - 1       -- kursi aslinya (-1 = tidak diketahui: PRX lama)
+      local bisa = false
+      if mau >= 0 and mau < (N.GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS(tujuan) or 0) then
+        local isi = N.GET_PED_IN_VEHICLE_SEAT(tujuan, mau)
+        bisa = isi == 0 or isi == nil or isi == P.ped
+      end
+      if bisa then
+        if N.GET_PED_IN_VEHICLE_SEAT(tujuan, mau) ~= P.ped then N.SET_PED_INTO_VEHICLE(P.ped, tujuan, mau) end
+      elseif kini ~= tujuan then
         local k = kursiKosong(tujuan, P.ped)
         if k then N.SET_PED_INTO_VEHICLE(P.ped, tujuan, k) end
       end
