@@ -114,7 +114,7 @@ local STR = {
     tanya_setor = "How much would you like to deposit ?",
     tanya_tarik = "How much would you like to pay out ?",
     tanya_transfer = "How much would you like to transfer ?",
-    tanya_ke = "To who would you like to transfer ?",
+    tanya_ke = "Recipient player ID ?",
     ke_ada = "Online player", ke_kosong = "Nobody online",
     ok_t = "Confirm", ok_setor = "Your deposit", ok_tarik = "Your payout", ok_transfer = "Your bank transfer",
     sidik_a = "Please", sidik_b = "confirm it", sidik_c = "with", sidik_d = "your", sidik_e = "Fingerprint",
@@ -125,7 +125,7 @@ local STR = {
     m_isi = "Enter an amount first", m_tunai_kurang = "Not enough cash",
     m_penuh = "Your bank account is full", m_saldo_kurang = "Not enough money in your account",
     m_setor = "You deposited %s\nBank balance %s", m_tarik = "You withdrew %s\nBank balance %s",
-    m_tf_proses = "Previous transfer is still being processed", m_tf_sepi = "No other player is online",
+    m_tf_proses = "Previous transfer is still being processed", m_tf_sepi = "No other player is online", m_tf_id = "No online player with that ID",
     m_tf_kirim = "Transferring %s...", m_tf_masuk = "Incoming transfer\n+%s\nBank balance %s",
     m_tf_ok = "Transfer of %s successful\nBank balance %s", m_tf_gagal = "Transfer failed\n%s was returned",
   },
@@ -143,7 +143,7 @@ local STR = {
     tanya_setor = "Berapa yang ingin kamu setor ?",
     tanya_tarik = "Berapa yang ingin kamu tarik ?",
     tanya_transfer = "Berapa yang ingin kamu transfer ?",
-    tanya_ke = "Transfer ke siapa ?",
+    tanya_ke = "ID pemain tujuan ?",
     ke_ada = "Pemain online", ke_kosong = "Tidak ada yang online",
     ok_t = "Konfirmasi", ok_setor = "Setoranmu", ok_tarik = "Penarikanmu", ok_transfer = "Transfer banknya",
     sidik_a = "Silakan", sidik_b = "konfirmasi", sidik_c = "dengan", sidik_d = "sidik jarimu", sidik_e = "",
@@ -154,7 +154,7 @@ local STR = {
     m_isi = "Isi jumlahnya dulu", m_tunai_kurang = "Uang tunai tidak cukup",
     m_penuh = "Saldo bank sudah penuh", m_saldo_kurang = "Saldo bank tidak cukup",
     m_setor = "Kamu menyetor %s\nSaldo bank %s", m_tarik = "Kamu menarik %s\nSaldo bank %s",
-    m_tf_proses = "Transfer sebelumnya masih diproses", m_tf_sepi = "Tidak ada pemain lain online",
+    m_tf_proses = "Transfer sebelumnya masih diproses", m_tf_sepi = "Tidak ada pemain lain online", m_tf_id = "Tidak ada pemain online dengan ID itu",
     m_tf_kirim = "Mentransfer %s...", m_tf_masuk = "Transfer masuk\n+%s\nSaldo bank %s",
     m_tf_ok = "Transfer %s berhasil\nSaldo bank %s", m_tf_gagal = "Transfer gagal\nUang %s dikembalikan",
   },
@@ -533,16 +533,17 @@ local function layarSub(u)
   if L == "transfer" then
     kotakInput(60, 256, 360, S.tanya_transfer, u.sel == 2, true)
     T(teksNilai, 240, 341, 26, warna, "tengah")
-    kotakInput(480, 256, 360, S.tanya_ke, false)
-    local ada = ROLEPLAY and ROLEPLAY.teman and ROLEPLAY.teman()
-    T(ada and S.ke_ada or S.ke_kosong, 660, 341, 24, ada and C.uang or C.hijau, "tengah")
+    kotakInput(480, 256, 360, S.tanya_ke, u.sel == 3, true)
+    local p = BANK.cariPemain(u.ke)
+    local teks = u.ke and ("ID " .. u.ke .. (p and (" - " .. p.nama) or " - ?")) or "ID -"
+    T(teks, 660, 341, 24, p and C.uang or C.hijau, "tengah")
   else
     kotakInput(60, 256, 780, S["tanya_" .. L], u.sel == 2, true)
     T(teksNilai, 450, 341, 38, warna, "tengah")
     local info = L == "setor" and (S.info_tunai .. uang(JOB and JOB.uang and JOB.uang() or 0)) or (S.info_saldo .. uang(saldo))
     T(info, 810, 286, 15, C.abuTeks, "kanan")
   end
-  tombol(60, 463, 236, 77, "hijau", S.ok_t, S["ok_" .. L], "cek", "cek", u.sel == 3)
+  tombol(60, 463, 236, 77, "hijau", S.ok_t, S["ok_" .. L], "cek", "cek", u.sel == (L == "transfer" and 4 or 3))
 end
 
 ---------------------------------------------------------------- GAMBAR: layar sidik jari
@@ -659,15 +660,18 @@ local function tarik(n)
   pesan("ok", string.format(S.m_tarik, uang(n), uang(saldo)))
 end
 
-local function kirim(n)
-  if n < 1 then pesan("gagal", S.m_isi); return end
-  if saldo < n then pesan("gagal", S.m_saldo_kurang); return end
-  if transfer then pesan("gagal", S.m_tf_proses); return end
-  if not (ROLEPLAY and ROLEPLAY.teman and ROLEPLAY.teman()) then pesan("gagal", S.m_tf_sepi); return end
-  BANK.kurang(n)                               -- dipotong dulu; dikembalikan kalau teman tidak membalas
-  transfer = { n = n, at = GetGameTimer() }
-  ROLEPLAY.kirimJob("bank_tf " .. n)
-  pesan("ok", string.format(S.m_tf_kirim, uang(n)))
+-- cari pemain online dari nomor ID di scoreboard
+function BANK.cariPemain(no)
+  if not (no and ROLEPLAY and ROLEPLAY.papan) then return nil end
+  for _, p in ipairs(ROLEPLAY.papan()) do
+    if p.no == no then return p end
+  end
+end
+
+local function kirim(n, no)
+  local p = BANK.cariPemain(no)
+  if not p or no == ROLEPLAY.nomor() then pesan("gagal", S.m_tf_id); return end
+  BANK.kirimKe(n, p.id)
 end
 
 -- transfer ke pemain tertentu (ID pemain 16 hex), dipakai ponsel (phone.lua). Sama dengan kirim(), tetapi tujuannya bukan pemain terdekat.
@@ -683,7 +687,7 @@ function BANK.kirimKe(n, tujuan)
 end
 
 -- jumlah lewat keyboard layar (angka saja)
-local function ketikJumlah(layar)
+local function ketikJumlah(layar, isiID)
   local u = ui
   if not u or u.sembunyi then return end
   u.sembunyi = true
@@ -697,7 +701,12 @@ local function ketikJumlah(layar)
   if status == 1 and ui == u then
     local d = (tostring(N.GET_ONSCREEN_KEYBOARD_RESULT() or ""):gsub("%D", ""))
     local n = floor(tonumber(d) or 0)
-    u.jml[layar] = math.min(n, BATAS_UANG)
+    if isiID then
+      u.ke = n > 0 and n or nil
+      if ROLEPLAY.mintaPapan then ROLEPLAY.mintaPapan() end
+    else
+      u.jml[layar] = math.min(n, BATAS_UANG)
+    end
   end
   if ui == u then u.sembunyi = false end
 end
@@ -736,10 +745,15 @@ local function jalankanUI()
     if tekan(201) then u.layar, u.sel = ({ "setor", "tarik", "transfer" })[u.sel], 2 end
     return
   end
-  -- setor / tarik / transfer: sel 1 = Back, 2 = jumlah, 3 = Confirm
+  -- setor / tarik: sel 1 = Back, 2 = jumlah, 3 = Confirm. transfer: 3 = ID pemain, 4 = Confirm
   local L = u.layar
+  local akhir = L == "transfer" and 4 or 3
+  if L == "transfer" and ROLEPLAY.mintaPapan and now >= (u.cekPapan or 0) then
+    u.cekPapan = now + 2000
+    ROLEPLAY.mintaPapan()                        -- daftar ID pemain online tetap segar
+  end
   if tekan(172) then u.sel = math.max(1, u.sel - 1) end
-  if tekan(173) then u.sel = math.min(3, u.sel + 1) end
+  if tekan(173) then u.sel = math.min(akhir, u.sel + 1) end
   if u.sel == 2 then
     if tekan(174) then geserJumlah(L, -1) end
     if tekan(175) then geserJumlah(L, 1) end
@@ -748,11 +762,12 @@ local function jalankanUI()
   if tekan(201) then
     if u.sel == 1 then u.layar, u.sel = "umum", 1
     elseif u.sel == 2 then CreateThread(function() ketikJumlah(L) end)
+    elseif L == "transfer" and u.sel == 3 then CreateThread(function() ketikJumlah(L, true) end)
     else
       local n = u.jml[L] or 0
       u.jml[L] = 0
       u.layar, u.sel = "umum", 1
-      if L == "setor" then setor(n) elseif L == "tarik" then tarik(n) else kirim(n) end
+      if L == "setor" then setor(n) elseif L == "tarik" then tarik(n) else kirim(n, u.ke) end
     end
   end
 end
