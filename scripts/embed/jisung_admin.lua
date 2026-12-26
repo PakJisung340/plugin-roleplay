@@ -36,9 +36,83 @@ local function muat(nama)
   return model
 end
 
-local function pindah(x, y, z)
-  N.SET_ENTITY_COORDS_NO_OFFSET(yangDigerakkan(), x, y, z, false, false, false)
+-- yang dipindah saat teleport: mobil hanya kalau aku sopirnya. Sebagai pembonceng cukup badanku (mobilnya dipegang PS4 sopir).
+local function yangDipindah()
+  local v = mobil()
+  if v and N.GET_PED_IN_VEHICLE_SEAT(v, -1) == me() then return v end
+  return me()
 end
+
+local function pindah(x, y, z)
+  N.SET_ENTITY_COORDS_NO_OFFSET(yangDipindah(), x, y, z, false, false, false)
+end
+
+-- duduk lagi di mobil pemain sopirId setelah teleport. Mobil tiruannya baru muncul setelah posisi baru sampai lewat server.
+local function naikLagi(sopirId, kursi, x, y)
+  CreateThread(function()
+    N.FREEZE_ENTITY_POSITION(me(), true)            -- jangan jatuh selagi tanah belum termuat
+    local batas = GetGameTimer() + 10000
+    while GetGameTimer() < batas do
+      local P = ROLEPLAY.semua()[sopirId]
+      local r = P and P.remote
+      if r and P.veh and N.DOES_ENTITY_EXIST(P.veh) and math.abs(r.x - x) < 150.0 and math.abs(r.y - y) < 150.0 then
+        local isi = N.GET_PED_IN_VEHICLE_SEAT(P.veh, kursi)
+        if isi ~= 0 and isi ~= nil and isi ~= me() then
+          for k = 0, (N.GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS(P.veh) or 0) - 1 do
+            local p = N.GET_PED_IN_VEHICLE_SEAT(P.veh, k)
+            if p == 0 or p == nil then kursi = k; break end
+          end
+        end
+        N.FREEZE_ENTITY_POSITION(me(), false)
+        N.SET_PED_INTO_VEHICLE(me(), P.veh, kursi)
+        return
+      end
+      Wait(200)
+    end
+    N.FREEZE_ENTITY_POSITION(me(), false)
+  end)
+end
+
+-- catat siapa saja yang semobil denganku SEBELUM teleport
+local function semobil()
+  local v = mobil()
+  if not v then return nil end
+  local g = { penumpang = {} }
+  for k = -1, (N.GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS(v) or 0) - 1 do
+    local ped = N.GET_PED_IN_VEHICLE_SEAT(v, k)
+    if ped == me() then
+      g.kursiku = k
+      if k == -1 then g.sopir = ROLEPLAY.id() end
+    elseif ped and ped ~= 0 then
+      for id, P in pairs(ROLEPLAY.semua()) do
+        if P.ped == ped then
+          g.penumpang[#g.penumpang + 1] = { id = id, kursi = k }
+          if k == -1 then g.sopir = id end
+        end
+      end
+    end
+  end
+  return g
+end
+
+-- setelah teleport: suruh yang tadi semobil ikut pindah
+local function ajak(g, x, y, z)
+  if not g or not g.sopir then return end
+  for _, p in ipairs(g.penumpang) do
+    local cmd = string.format("ikut %s %.2f %.2f %.2f %d", g.sopir, x, y, z, p.kursi)
+    ROLEPLAY.kirimKe(p.id, cmd)
+    CreateThread(function() Wait(400); ROLEPLAY.kirimKe(p.id, cmd) end)      -- diulang: paket UDP bisa hilang
+  end
+  if g.kursiku and g.kursiku >= 0 then naikLagi(g.sopir, g.kursiku, x, y) end
+end
+
+local function teleport(x, y, z)
+  local g = semobil()
+  pindah(x, y, z)
+  ajak(g, x, y, z)
+end
+
+local ikutTerakhir = 0
 
 local function pulihkan()
   -- sedang sekarat: kematian.lua menahan darah di 101, jadi bangunkan lewat sistem itu (darah penuh)
@@ -87,13 +161,20 @@ ROLEPLAY.perintah = function(isi)
     if NOTIF and NOTIF.layar then NOTIF.layar(pribadi, 8000, "PESAN PRIBADI") else native.notify("PESAN PRIBADI\n" .. pribadi) end
     return
   end
-  local cmd, a, b, c = table.unpack((function()
+  local cmd, a, b, c, d, e = table.unpack((function()
     local t = {}
     for w in isi:gmatch("%S+") do t[#t+1] = w end
     return t
   end)())
   if cmd == "freeze" then on.dibekukan = a == "1"; N.FREEZE_ENTITY_POSITION(yangDigerakkan(), on.dibekukan)
-  elseif cmd == "bring" and tonumber(a) and tonumber(b) and tonumber(c) then pindah(tonumber(a), tonumber(b), tonumber(c))
+  elseif cmd == "bring" and tonumber(a) and tonumber(b) and tonumber(c) then teleport(tonumber(a), tonumber(b), tonumber(c))
+  elseif cmd == "ikut" and a and tonumber(b) and tonumber(c) and tonumber(d) and tonumber(e) then
+    if GetGameTimer() - ikutTerakhir < 3000 then return end      -- kiriman ulang
+    ikutTerakhir = GetGameTimer()
+    local x, y, z, kursi = tonumber(b), tonumber(c), tonumber(d), math.tointeger(tonumber(e))
+    if not kursi then return end
+    pindah(x, y, z + 0.5)
+    if kursi >= 0 then naikLagi(a, kursi, x, y) end
   elseif cmd == "heal" then pulihkan()
   elseif cmd == "revive" then hidupkan()
   elseif cmd == "kill" then N.SET_ENTITY_HEALTH(me(), 0)
@@ -307,7 +388,8 @@ local UTILITY = {
     local blip = N.GET_FIRST_BLIP_INFO_ID(8)
     if not N.DOES_BLIP_EXIST(blip) then pesan = "Pasang waypoint dulu"; return end
     local x, y = N.GET_BLIP_INFO_ID_COORD(blip)
-    local e, out, z = yangDigerakkan(), native.alloc(4), nil
+    local g = semobil()
+    local e, out, z = yangDipindah(), native.alloc(4), nil
     N.FREEZE_ENTITY_POSITION(e, true)
     for h = 1000, 0, -50 do           -- cari ketinggian sampai tanah termuat
       pindah(x, y, h + 0.0)
@@ -318,6 +400,7 @@ local UTILITY = {
     native.free(out)
     pindah(x, y, (z or 200.0) + 1.0)
     N.FREEZE_ENTITY_POSITION(e, false)
+    ajak(g, x, y, (z or 200.0) + 1.0)
   end),
   aksi("Bunuh diri", function() N.SET_ENTITY_HEALTH(me(), 0) end),
   aksi("Revive", hidupkan),
@@ -476,7 +559,7 @@ local function menuPemain(id)
     aksi("Spectate", function() mulaiSpectate(id) end),
     aksi("Datangi (goto)", function()
       local p = cariPemain(id)
-      if p then pindah(p.x + 2.0, p.y, p.z + 0.5) else pesan = "Pemain sudah keluar" end
+      if p then teleport(p.x + 2.0, p.y, p.z + 0.5) else pesan = "Pemain sudah keluar" end
     end),
     aksi("Tarik ke sini (bring)", function()
       local x, y, z = N.GET_ENTITY_COORDS(me(), true)
