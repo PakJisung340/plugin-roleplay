@@ -13,7 +13,7 @@ local DAFTAR_BLOKIR = { "scripthook", "beachmenu156", "velora", "oxagon_156", "d
 local CEK_MOD_MS = 5000   -- periksa ulang selama roleplay (PRX yang dimuat belakangan ikut tertangkap)
 local TANPA_PAUSE = true  -- true = pause/map tidak membekukan dunia (seperti GTA Online). Matikan kalau game error
 local PING_MS   = 1000    -- cek server tiap 1 detik saat roleplay
-local MATI_MS   = 15000   -- server dianggap mati setelah diam selama ini
+local MATI_MS   = 8000    -- server dianggap mati setelah diam selama ini
 
 local MAGIC = "MABAR1"
 -- Nomor build plugin ini. JANGAN diedit manual: workflow build-prx.yml mengisinya dengan nomor run GitHub Actions
@@ -598,6 +598,7 @@ local function receive(now, maxPkt)
     if jenis == MAGIC .. "r" and RADIO then RADIO.terima(d:sub(8)) end   -- radio.lua
     if jenis == MAGIC .. "Q" then
       dikick = true
+      if d:sub(8) == "putus" then ROLEPLAY.putus = true end       -- relay memutus karena paket tidak sampai
       if d:sub(8) == "mati" then ROLEPLAY.relayMati = true end      -- relay dimatikan, bukan kick
     end
     if jenis == MAGIC .. "E" and d:sub(8, 8) == "0" then dikick = true; ROLEPLAY.buildLama = d:sub(10) end   -- server mewajibkan build lebih baru
@@ -2457,7 +2458,8 @@ local function keStoryMode()
   local alasan = modMasuk and ("PRX terlarang: " .. modMasuk)
                  or ROLEPLAY.buildLama and ("build kamu sudah lama\nwajib update ke build " .. ROLEPLAY.buildLama .. " atau lebih baru")
                  or ROLEPLAY.relayMati and "server mati"
-                 or dikick and "kamu di-kick admin" or "server mati"
+                 or ROLEPLAY.putus and "koneksi internet terputus"
+                 or dikick and "kamu di-kick admin" or "koneksi ke server terputus"
   langkah("1 lapor ke relay")
   if idPemain then pcall(native.udp_send, MAGIC .. "Z" .. idPemain) end   -- relay melepas slot dan memberi tahu teman
   aktif = false                              -- hentikan loop milik roleplay.lua sendiri
