@@ -167,7 +167,7 @@ static int patch_jisung(int *title_ok)
     char line[128];
     snprintf(line, sizeof line, "patch: r=%d titleid=%.15s versi=%.5s", r, info.titleid, info.version);
     plat_log(line);
-    *title_ok = r == 0 && strncmp(info.titleid, "CUSA00419", 9) == 0;
+    *title_ok = r == 0 && (strncmp(info.titleid, "CUSA00419", 9) == 0 || strncmp(info.titleid, "CUSA00411", 9) == 0);
     return *title_ok && strncmp(info.version, "01.59", 5) == 0;
 }
 
@@ -225,7 +225,7 @@ static void *init_thread(void *arg)
     char line[96];
     (void)arg;
 
-    plat_log("=== roleplay start (CUSA00419; layout v2 build 1.57 + v1 cadangan) ===");
+    plat_log("=== roleplay start (CUSA00419/CUSA00411; layout v2 build 1.57 + v1 cadangan) ===");
     if (!plat_log_ok())
         plat_notify("Roleplay: log tidak bisa ditulis ke\n/data/GoldHEN/scripthook\nCoded by Said Awali");
     int title_ok = 0;
