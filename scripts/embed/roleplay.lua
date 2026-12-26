@@ -595,13 +595,14 @@ local function receive(now, maxPkt)
     if not d then return end
     if d:sub(1, 6) == MAGIC then lastServer = now end   -- balasan apa pun = server hidup
     -- ping server: selisih kirim "L" sampai balasan pertama yang bukan posisi teman
-    if pingKirim and d:sub(1, 6) == MAGIC and d:sub(1, 7) ~= MAGIC .. "S" and d:sub(1, 7) ~= MAGIC .. "P" and d:sub(1, 7) ~= MAGIC .. "V" and d:sub(1, 7) ~= MAGIC .. "G" and d:sub(1, 7) ~= MAGIC .. "R" and d:sub(1, 7) ~= MAGIC .. "f" and d:sub(1, 7) ~= MAGIC .. "B" and d:sub(1, 7) ~= MAGIC .. "T" and d:sub(1, 7) ~= MAGIC .. "a" and d:sub(1, 7) ~= MAGIC .. "U" and d:sub(1, 7) ~= MAGIC .. "d" and d:sub(1, 7) ~= MAGIC .. "k" and d:sub(1, 7) ~= MAGIC .. "b" and d:sub(1, 7) ~= MAGIC .. "h" and d:sub(1, 7) ~= MAGIC .. "t" and d:sub(1, 7) ~= MAGIC .. "s" and d:sub(1, 7) ~= MAGIC .. "r" and d:sub(1, 7) ~= MAGIC .. "w" and d:sub(1, 7) ~= MAGIC .. "m" and d:sub(1, 7) ~= MAGIC .. "g" then
+    if pingKirim and d:sub(1, 6) == MAGIC and d:sub(1, 7) ~= MAGIC .. "S" and d:sub(1, 7) ~= MAGIC .. "P" and d:sub(1, 7) ~= MAGIC .. "V" and d:sub(1, 7) ~= MAGIC .. "G" and d:sub(1, 7) ~= MAGIC .. "R" and d:sub(1, 7) ~= MAGIC .. "f" and d:sub(1, 7) ~= MAGIC .. "B" and d:sub(1, 7) ~= MAGIC .. "T" and d:sub(1, 7) ~= MAGIC .. "a" and d:sub(1, 7) ~= MAGIC .. "U" and d:sub(1, 7) ~= MAGIC .. "d" and d:sub(1, 7) ~= MAGIC .. "k" and d:sub(1, 7) ~= MAGIC .. "b" and d:sub(1, 7) ~= MAGIC .. "h" and d:sub(1, 7) ~= MAGIC .. "t" and d:sub(1, 7) ~= MAGIC .. "s" and d:sub(1, 7) ~= MAGIC .. "r" and d:sub(1, 7) ~= MAGIC .. "w" and d:sub(1, 7) ~= MAGIC .. "j" and d:sub(1, 7) ~= MAGIC .. "m" and d:sub(1, 7) ~= MAGIC .. "g" then
       pingMs = now - pingKirim; pingKirim = nil
     end
     local jenis = d:sub(1, 7)
     if jenis == MAGIC .. "g" and MODIF then pcall(MODIF.terima, d:sub(8)) end   -- modif.lua
     if jenis == MAGIC .. "A" then ROLEPLAY.admin = d:sub(8, 8) == "1" end      -- dari server.cfg
     if jenis == MAGIC .. "w" and SINKRON_DUNIA and SINKRON_DUNIA.terima then SINKRON_DUNIA.terima(d:sub(8)) end   -- jam + cuaca dari server (sinkron_dunia.lua)
+    if jenis == MAGIC .. "j" and SINKRON_DUNIA and SINKRON_DUNIA.terimaJam then SINKRON_DUNIA.terimaJam(d:sub(8)) end   -- jam nyata WIB
     if jenis == MAGIC .. "r" and RADIO then RADIO.terima(d:sub(8)) end   -- radio.lua
     if jenis == MAGIC .. "Q" then
       dikick = true
