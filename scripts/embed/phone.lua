@@ -893,11 +893,14 @@ local function layarNomorAksi()
   if not t then kembali(); return end
   judul(t.nama, t.nomor)
   local function selesai() hapusTawaran(t); ui.tawaran = nil; kembali() end
-  local function bukaKontak()                                 -- ke layar kontak itu: Kirim pesan / Telepon
+  local function bukaKontak()                                 -- ke daftar Kontak, kursor di kontak yang baru disimpan
     hapusTawaran(t); ui.tawaran = nil
-    ui.kontakPilih = { nomor = t.nomor, nama = t.nama }
-    ui.layar, ui.sel, ui.off = "kontak_aksi", 1, 0
-    ui.riwayat = { { layar = "home", sel = 1, off = 0 }, { layar = "kontak", sel = 1, off = 0 } }
+    local sel = 2 + (#masukNomor > 0 and 1 or 0)              -- baris di atas daftar: Tambah, Bagikan, (Nomor dibagikan)
+    for i, k in ipairs(kontakUrut()) do
+      if k.nomor == t.nomor then sel = sel + i; break end
+    end
+    ui.layar, ui.sel, ui.off = "kontak", sel, 0
+    ui.riwayat = { { layar = "home", sel = 1, off = 0 } }
   end
   local items = {
     { judul = "Simpan kontak", ikon = "ic_kontak", aksi = function()
