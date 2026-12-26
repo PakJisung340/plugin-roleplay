@@ -176,7 +176,13 @@ function PVP.perbarui(now, P)
         P.banAt[i] = nil
       end
     end
-    if baru ~= 0 then kirim(P.id, "t", baru, 0, 0) end
+    if baru ~= 0 then catat("pvp: ban " .. baru .. " milik " .. P.id .. " pecah, dikirim") end
+    local tunggu = 0                                          -- belum dikonfirmasi: kirim ulang tiap detik (UDP bisa hilang)
+    for i in pairs(P.banAt) do tunggu = tunggu | (1 << i) end
+    if tunggu ~= 0 and (baru ~= 0 or now - (P.banKirim or 0) >= 1000) and not sayaSekarat() then
+      P.banKirim = now
+      kirim(P.id, "t", tunggu, 0, 0)
+    end
   end
 
   -- kirim yang terkumpul
@@ -219,9 +225,11 @@ function PVP.terima(atk, jenis, a, b, c)
     if not ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) then return end
     local v = N.GET_VEHICLE_PED_IS_IN(ped, false)
     if N.GET_PED_IN_VEHICLE_SEAT(v, -1) ~= ped then return end
+    N.SET_VEHICLE_TYRES_CAN_BURST(v, true)
     for i = 0, 5 do
-      if ((a or 0) & (1 << i)) ~= 0 then N.SET_VEHICLE_TYRE_BURST(v, i, true, 1000.0) end
+      if ((a or 0) & (1 << i)) ~= 0 and not banPecah(v, i) then N.SET_VEHICLE_TYRE_BURST(v, i, true, 1000.0) end
     end
+    catat("pvp: ban ditembak " .. tostring(atk) .. ", diminta " .. tostring(a) .. ", sekarang pecah " .. maskBan(v))
     penyerang, penyerangAt = atk, GetGameTimer()
     return
   end
