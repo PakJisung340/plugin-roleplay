@@ -18,7 +18,6 @@
 #define DIR_GH    "/data/GoldHEN"
 #define PRX       DIR_GH "/plugins/roleplay.prx"
 #define INI       DIR_GH "/plugins.ini"
-#define SEKSI     "[CUSA00419]"
 #define MAKS      (32 * 1024 * 1024)
 
 static void notif(const char *fmt, ...)
@@ -163,11 +162,11 @@ static int tulis(const char *path, const void *d, size_t n)
 }
 
 /* Daftarkan plugin di plugins.ini tanpa menghapus baris lain. 0 = sukses. */
-static int daftar_ini(void)
+static int daftar_seksi(const char *seksi)
 {
-    size_t n = 0, pos = 0, m = strlen(SEKSI);
+    size_t n = 0, pos = 0, m = strlen(seksi);
     char *lama = (char *)baca(INI, &n), *baru, *p, *sisip = NULL;
-    int hasil;
+    int hasil, di_seksi = 0;
     struct stat st;
     if (!lama && stat(INI, &st) == 0) return -1;          /* ada tapi tidak terbaca: jangan ditimpa */
     for (p = lama; p && *p; ) {
@@ -175,8 +174,9 @@ static int daftar_ini(void)
         size_t l = akhir ? (size_t)(akhir - p) : strlen(p);
         char *berikut = akhir ? akhir + 1 : p + l;
         while (l && (p[l-1] == '\r' || p[l-1] == ' ')) l--;
-        if (l == strlen(PRX) && !strncmp(p, PRX, l)) { free(lama); return 0; }
-        if (l == m && !strncmp(p, SEKSI, m)) sisip = berikut;
+        if (l && p[0] == '[') di_seksi = l == m && !strncmp(p, seksi, m);
+        if (di_seksi && l == strlen(PRX) && !strncmp(p, PRX, l)) { free(lama); return 0; }
+        if (l == m && !strncmp(p, seksi, m)) sisip = berikut;
         p = berikut;
     }
     if (!(baru = malloc(n + 256))) { free(lama); return -1; }
@@ -187,12 +187,19 @@ static int daftar_ini(void)
         pos += sprintf(baru + pos, "%s\n%s", PRX, sisip);
     } else {
         if (n) { memcpy(baru, lama, n); pos = n; if (baru[pos-1] != '\n') baru[pos++] = '\n'; }
-        pos += sprintf(baru + pos, "%s\n%s\n", SEKSI, PRX);
+        pos += sprintf(baru + pos, "%s\n%s\n", seksi, PRX);
     }
     hasil = tulis(INI, baru, pos);
     free(baru);
     free(lama);
     return hasil;
+}
+
+static int daftar_ini(void)
+{
+    int a = daftar_seksi("[CUSA00419]");
+    int b = daftar_seksi("[CUSA00411]");
+    return a || b ? -1 : 0;
 }
 
 static void proses(void)
