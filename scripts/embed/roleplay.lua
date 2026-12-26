@@ -58,6 +58,10 @@ BLIP_AMAN = BLIP_AMAN or {}                  -- blip milik job.lua: tidak boleh 
 local aktif = false                           -- true selama berada di roleplay
 local lastServer = 0                          -- terakhir kali ada balasan dari server
 
+-- harus di atas semua pemakainya: fungsi local yang dipakai sebelum didefinisikan dianggap global nil
+local function dist(ax, ay, az, bx, by, bz)
+  return math.sqrt((ax-bx)^2 + (ay-by)^2 + (az-bz)^2)
+end
 local dikick = false
 local modMasuk                                -- diisi kalau PRX terlarang muncul di tengah sesi
 local namaPemain                              -- nama karakter (diisi sekali saat pertama masuk Roleplay)
@@ -264,9 +268,6 @@ local function protect(e)
   N.SET_ENTITY_INVINCIBLE(e, true)
 end
 
-local function dist(ax, ay, az, bx, by, bz)
-  return math.sqrt((ax-bx)^2 + (ay-by)^2 + (az-bz)^2)
-end
 
 -- penanda di kolom model_mobil: pengirim adalah PENUMPANG di mobil yang sedang disetir pemain lain
 local PENUMPANG = -1
