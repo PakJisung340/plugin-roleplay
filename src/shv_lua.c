@@ -796,6 +796,13 @@ static int l_volsuara(lua_State *l)
 /* native.micradio(bool): izinkan D-pad kiri sebagai tombol bicara radio (radio.lua) */
 static int l_micradio(lua_State *l) { mic_set_radio(lua_toboolean(l, 1)); return 0; }
 /* native.micaktif(bool): nyalakan/matikan mic, dipanggil roleplay.lua saat masuk/keluar Roleplay */
+/* native.headset() -> true / false, nil kalau belum / tidak bisa diketahui */
+static int l_headset(lua_State *l)
+{
+    int h = mic_headset();
+    if (h < 0) lua_pushnil(l); else lua_pushboolean(l, h);
+    return 1;
+}
 static int l_micaktif(lua_State *l) { mic_set_aktif(lua_toboolean(l, 1)); return 0; }
 
 int shv_lua_init(void)
@@ -812,7 +819,7 @@ int shv_lua_init(void)
         { "writefile", l_writefile }, { "readfile", l_readfile }, { "pluginsini", l_pluginsini }, { "crashlog", l_crashlog }, { "meminfo", l_meminfo },
         { "idmesin", l_idmesin }, { "udp_open", l_udp_open }, { "udp_send", l_udp_send }, { "udp_recv", l_udp_recv }, { "udp_close", l_udp_close },
         { "dlc_tambah", l_dlc_tambah }, { "dlc_proses", l_dlc_proses }, { "dlc_simpan", l_dlc_simpan }, { "dlc_mulai", l_dlc_mulai }, { "dlc_tulis", l_dlc_tulis }, { "dlc_tutup", l_dlc_tutup }, { "dlc_ada", l_dlc_ada }, { "dlc_hapus", l_dlc_hapus },
-        { "ptt", l_ptt }, { "micaktif", l_micaktif }, { "micradio", l_micradio }, { "volsuara", l_volsuara }, { "modules", l_modules }, { "keluar", l_keluar },
+        { "ptt", l_ptt }, { "micaktif", l_micaktif }, { "headset", l_headset }, { "micradio", l_micradio }, { "volsuara", l_volsuara }, { "modules", l_modules }, { "keluar", l_keluar },
         { NULL, NULL }
     };
     char *list = NULL; size_t len = 0;
