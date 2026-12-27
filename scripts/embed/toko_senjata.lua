@@ -55,16 +55,16 @@ local TOKO = {
 
 -- Daftar jual (tabel weashops zone GunShop di db.sql). { kode game, nama tampil, harga }
 local BARANG = {
-  { "WEAPON_PISTOL", "Pistol", 300 },
-  { "WEAPON_VINTAGEPISTOL", "Vintage Pistol", 60 },
-  { "WEAPON_HATCHET", "Kapak", 90 },
-  { "WEAPON_DAGGER", "Belati", 100 },
-  { "WEAPON_KNIFE", "Pisau", 50 },
-  { "WEAPON_SWITCHBLADE", "Pisau Lipat", 1400 },
-  { "WEAPON_FLASHLIGHT", "Senter", 3400 },
-  { "WEAPON_HAMMER", "Palu", 10000 },
-  { "WEAPON_CROWBAR", "Linggis", 18000 },
-  { "WEAPON_BAT", "Pemukul", 100 },
+  { "WEAPON_PISTOL", "Pistol", 300000 },
+  { "WEAPON_VINTAGEPISTOL", "Vintage Pistol", 250000 },
+  { "WEAPON_HATCHET", "Kapak", 140000 },
+  { "WEAPON_DAGGER", "Belati", 120000 },
+  { "WEAPON_KNIFE", "Pisau", 100000 },
+  { "WEAPON_SWITCHBLADE", "Pisau Lipat", 130000 },
+  { "WEAPON_FLASHLIGHT", "Senter", 100000 },
+  { "WEAPON_HAMMER", "Palu", 150000 },
+  { "WEAPON_CROWBAR", "Linggis", 160000 },
+  { "WEAPON_BAT", "Pemukul", 110000 },
 }
 
 ---------------------------------------------------------------- umum
