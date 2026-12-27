@@ -106,6 +106,16 @@ function OBROLAN.berita(jobId, pesan)
   while #daftar > MAKS_TAMPIL do table.remove(daftar, 1) end
 end
 
+-- Tweet dari ponsel (phone.lua): kotak biru di kiri layar, sama seperti Berita Langit
+function OBROLAN.twit(nama, pesan)
+  nama = bersihkan(nama):gsub("|", "")
+  if nama == "" then nama = "Warga" end
+  pesan = bersihkan(pesan, 200)
+  if pesan == "" then return end
+  daftar[#daftar + 1] = { baris = bungkus("Twitter | @" .. nama .. " : " .. pesan), warna = { 29, 155, 240, 130 }, at = GetGameTimer() }
+  while #daftar > MAKS_TAMPIL do table.remove(daftar, 1) end
+end
+
 -- paket dari relay: "<b|i>|<nama>|<pesan>"
 function OBROLAN.terima(raw)
   local jenis, nama, pesan = tostring(raw or ""):match("^([bi])|([^|]*)|(.*)$")
