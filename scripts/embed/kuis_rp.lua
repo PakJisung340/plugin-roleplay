@@ -16,7 +16,7 @@
 -- Tanda "sudah lulus" disimpan di database PC bersama data karakter (baris "kuis_rp=1" di players.json, lewat
 -- ROLEPLAY.simpanKuis di roleplay.lua), jadi starter pack hanya diberikan SEKALI per karakter. relay.py tidak perlu diubah.
 --
--- Tombol: D-pad ATAS / BAWAH pilih jawaban, X jawab / lanjut.
+-- Tombol: D-pad ATAS / BAWAH pilih jawaban, X jawab / lanjut, KOTAK tampilkan / sembunyikan clue.
 
 local N = Native
 
@@ -36,7 +36,7 @@ local JARAK_GAMBAR = 100.0
 local JARAK_AKSI   = 1.6
 local STARTER_ITEM  = { { "nasipadang", 10, "Nasi Padang" }, { "esteh", 10, "Es Teh" } }
 
-local TOMBOL_ATAS, TOMBOL_BAWAH, TOMBOL_OK = 172, 173, 201
+local TOMBOL_ATAS, TOMBOL_BAWAH, TOMBOL_OK, TOMBOL_CLUE = 172, 173, 201, 203
 
 ---------------------------------------------------------------- soal (html/questions.js)
 local SOAL = {
@@ -64,6 +64,21 @@ local SOAL = {
       "Tidak merasa bersalah jika di laporkan oleh warga lain", "Berbuat onar di Discord" }, 1 },
 }
 local HURUF = { "A", "B", "C", "D" }
+-- clue per soal, urutannya sama dengan SOAL
+local CLUE = {
+  "Cari jarak yang paling pendek di antara pilihan.",
+  "Bank besar butuh polisi paling banyak di antara pilihan.",
+  "Report dipakai untuk masalah teknis game, bukan urusan cerita RP.",
+  "Kota nyaman kalau sesama pemain saling menjaga sikap.",
+  "Fear RP: nyawa karaktermu lebih penting daripada gengsi.",
+  "Cari cara di dalam kota (IC), memakai profesi warga lain.",
+  "Warga yang bertanggung jawab berani menerima akibatnya.",
+  "Warga baru sebaiknya cari penghasilan yang sah dulu.",
+  "Warga biasa mengutamakan keselamatan dan tidak ikut campur.",
+  "Akui kesalahanmu dan jangan diulangi.",
+}
+for i, s in ipairs(SOAL) do s.clue = CLUE[i] end
+local lihatClue = false
 
 ---------------------------------------------------------------- alat bantu
 local function ya(v) return v == true or (type(v) == "number" and v ~= 0) end
@@ -122,7 +137,7 @@ local function acak()
   end
   daftar = {}
   for i = 1, math.min(JUMLAH_SOAL, #SOAL) do daftar[i] = SOAL[idx[i]] end
-  nomor, pilih, benar = 1, 1, 0
+  nomor, pilih, benar, lihatClue = 1, 1, 0, false
 end
 
 local function bekukan(nyala)
@@ -236,7 +251,10 @@ local function gambarSoal()
     end
     y = y + tinggi + 0.012
   end
-  teks("D-PAD ATAS / BAWAH : pilih        X : jawab", 0.5, 0.855, 0.36, 170, 170, 170, true)
+  if lihatClue and s.clue then
+    for j, b in ipairs(bungkus("Clue: " .. s.clue, 70)) do teks(b, 0.5, 0.775 + (j - 1) * 0.034, 0.40, 255, 210, 90, true) end
+  end
+  teks("D-PAD ATAS / BAWAH : pilih      X : jawab      KOTAK : clue", 0.5, 0.855, 0.36, 170, 170, 170, true)
 end
 
 local function gambarHasil()
@@ -375,7 +393,9 @@ CreateThread(function()
           gambarSoal()
           if tekan(TOMBOL_ATAS) then pilih = (pilih - 2) % 4 + 1 end
           if tekan(TOMBOL_BAWAH) then pilih = pilih % 4 + 1 end
+          if tekan(TOMBOL_CLUE) then lihatClue = not lihatClue end
           if tekan(TOMBOL_OK) then
+            lihatClue = false
             if pilih == daftar[nomor][3] then benar = benar + 1 end
             if nomor >= #daftar then
               lulus = benar >= LULUS_MIN
