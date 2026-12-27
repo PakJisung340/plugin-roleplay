@@ -204,6 +204,7 @@ local function buatEntitas(plat, t)
   if not ada(v) then return nil end
   N.SET_ENTITY_AS_MISSION_ENTITY(v, true, true)
   N.SET_VEHICLE_ON_GROUND_PROPERLY(v, 5.0)
+  if RESOURCE and RESOURCE.samakan then RESOURCE.samakan(v, t.model) end   -- tuning resource.cfg, sebelum warna / tampilan sinkron
   local teks = VEHICLESHOP.angkaKePlat(plat)
   N.SET_VEHICLE_NUMBER_PLATE_TEXT(v, teks)
   VEHICLESHOP.catatPlat(v, teks)
