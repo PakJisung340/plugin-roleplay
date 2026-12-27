@@ -199,12 +199,37 @@ local function RR(x, y, w, h, c, a)
   S(shape, x, y, w, h, c, a)
 end
 
--- badan ponsel: bingkai hitam bulat (relatif ke layar: mulai -20, -20)
+-- badan ponsel: bingkai hitam bulat (relatif ke layar: mulai -20, -20). Lengkung bingkai dan layar sepusat, jadi sudut
+-- layar tidak keluar dari bingkai.
+local R_LAYAR = 46                 -- radius sudut layar (pp)
+local R_BADAN = R_LAYAR + 20       -- radius sudut bingkai (maks 68 supaya sudut kotak layar tetap di dalam bingkai)
+
 local function badan()
   if dictSiap("phone_ui") then
-    N.DRAW_SPRITE("phone_ui", "rr_tall", SX0 + nx(215), SY0 + ny(430), nx(470), ny(900), 0.0, 12, 12, 14, 255)
+    local d = R_BADAN * 2
+    for _, x in ipairs({ -20, 450 - d }) do
+      for _, y in ipairs({ -20, 880 - d }) do S("bulat", x, y, d, d, C.badan) end
+    end
+    R(-20 + R_BADAN, -20, 470 - d, 900, C.badan)
+    R(-20, -20 + R_BADAN, R_BADAN, 900 - d, C.badan)
+    R(450 - R_BADAN, -20 + R_BADAN, R_BADAN, 900 - d, C.badan)
   else
     R(-20, -20, 470, 900, C.badan)
+  end
+end
+
+-- dipanggil SESUDAH isi layar digambar: menutup empat sudut layar dengan warna bingkai mengikuti lengkungan
+local function sudutLayar()
+  if not dictSiap("phone_ui") then return end       -- cadangan tanpa tekstur: bingkai dan layar sama-sama kotak
+  local langkah = 4
+  for y = 0, R_LAYAR - 1, langkah do
+    local t = math.min(langkah, R_LAYAR - y)
+    local d = R_LAYAR - y - t / 2
+    local w = R_LAYAR - math.sqrt(math.max(0, R_LAYAR * R_LAYAR - d * d))
+    if w >= 0.5 then
+      R(0, y, w, t, C.badan); R(430 - w, y, w, t, C.badan)
+      R(0, 860 - y - t, w, t, C.badan); R(430 - w, 860 - y - t, w, t, C.badan)
+    end
   end
 end
 
@@ -514,7 +539,7 @@ local function judul(teks, kanan)
 end
 
 local function petunjuk(teks)
-  T(teks or "X pilih    O kembali", 215, 838, 14, C.abu, "tengah")
+  T(teks or "X pilih    O kembali", 215, 830, 13, C.abu, "tengah")
 end
 
 local function navAngka(n)
@@ -626,7 +651,7 @@ local function home()
     RR(14, 782, 402, 44, C.hijau)
     T("Sedang telepon: " .. panggil.nama, 215, 804, 17, C.putih, "tengah")
   end
-  petunjuk("X buka    O tutup    Segitiga sembunyikan")
+  petunjuk("X buka   O tutup   Segitiga sembunyi")
   local n = #APPS
   if tekan(174) then ui.sel = ui.sel - 1; if ui.sel < 1 then ui.sel = n end end
   if tekan(175) then ui.sel = ui.sel + 1; if ui.sel > n then ui.sel = 1 end end
@@ -1715,6 +1740,7 @@ CreateThread(function()
         else
           ui.layar = "home"
         end
+        if not penuhLayar then sudutLayar() end
         if ui then hpTick((panggil and panggil.status == "on") and "telp" or "baca") else hpTick(nil) end
         if ui and tekan(204) and ui.layar ~= "telepon" and ui.layar ~= "kamera" then          -- Segitiga: sembunyikan (telepon tetap jalan)
           if panggil then panggil.sembunyi = true end
