@@ -1057,7 +1057,7 @@ function menuArsenal()
   local item = {}
   local boleh = senjataBoleh()
   item[#item + 1] = { "Paket standar (stun, tongkat, pistol)", function()
-    if not state.duty then lapor("nyalakan duty dulu"); return end
+    if not bekerja(1) then lapor("armory hanya untuk polisi yang sedang duty"); return end
     for _, w in ipairs(PAKET_STANDAR) do
       for _, a in ipairs(ARSENAL) do if a[1] == w and (not boleh or boleh[w]) then beriSenjata(a[1], a[3]) end end
     end
@@ -1066,7 +1066,7 @@ function menuArsenal()
   for _, a in ipairs(ARSENAL) do
     if not boleh or boleh[a[1]] then
     item[#item + 1] = { a[2], function()
-      if not state.duty then lapor("nyalakan duty dulu"); return end
+      if not bekerja(1) then lapor("armory hanya untuk polisi yang sedang duty"); return end
       beriSenjata(a[1], a[3], a[2] .. " diambil")
     end }
     end
@@ -1089,7 +1089,7 @@ function menuArsenalMafia()
   local item = {}
   for _, a in ipairs(JOB.SENJATA_MAFIA) do
     item[#item + 1] = { a[2], function()
-      if not state.duty then lapor("nyalakan duty dulu"); return end
+      if not (state.duty and JOB.mafia(state.job)) then lapor("gudang hanya untuk anggota mafia yang sedang duty"); return end
       if not ya(N.HAS_PED_GOT_WEAPON(me(), native.joaat(a[1]), false)) then JOB.pinjamanMafia[a[1]] = true end
       beriSenjata(a[1], a[3], a[2] .. " diambil")
     end }
