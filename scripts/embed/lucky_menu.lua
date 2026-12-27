@@ -1393,13 +1393,21 @@ function DORONG.mulai(v)
   local arah = oy < 0 and 1.0 or -1.0          -- di belakang: maju, di depan: mundur
   DORONG.jalan = true
   CreateThread(function()
+    local platDorong, ay, az
+    local function kabari(maju)                 -- pemain lain: posisi mobil + tempatku menempel
+      if not (platDorong and ay and ada(v) and ROLEPLAY.kirimJob) then return end
+      local vx, vy, vz = N.GET_ENTITY_COORDS(v, true)
+      ROLEPLAY.kirimJob(string.format("dorong_mobil %d %.2f %.2f %.2f %.1f %.2f %.2f %d",
+        platDorong, vx, vy, vz, N.GET_ENTITY_HEADING(v), ay, az, maju), "*")
+    end
     local ok, err = pcall(function()
       local dict = "missfinale_c2ig_11"
       local punya = muatAnim(dict)
       N.FREEZE_ENTITY_POSITION(v, false)
       N.SET_VEHICLE_HANDBRAKE(v, false)
       local jarak = math.max(1.6, math.min(6.0, math.abs(oy)))
-      N.ATTACH_ENTITY_TO_ENTITY(ped, v, 0, 0.0, -arah * jarak, math.max(-0.2, math.min(1.6, oz)),
+      ay, az = -arah * jarak, math.max(-0.2, math.min(1.6, oz))
+      N.ATTACH_ENTITY_TO_ENTITY(ped, v, 0, 0.0, ay, az,
         0.0, 0.0, arah > 0 and 0.0 or 180.0, false, false, false, true, 2, true)
       if punya then N.TASK_PLAY_ANIM(ped, dict, "pushcar_offcliff_m", 2.0, -8.0, -1, 35, 0.0, false, false, false) end
       lapor("Mendorong kendaraan\nanalog kiri: belok   O: berhenti")
@@ -1414,11 +1422,8 @@ function DORONG.mulai(v)
         local now = GetGameTimer()
         if now - kirimAt >= 200 then
           kirimAt = now
-          local plat = DUNIA and DUNIA.dorong and DUNIA.dorong(v)
-          if plat and ROLEPLAY.kirimJob then
-            local vx, vy, vz = N.GET_ENTITY_COORDS(v, true)
-            ROLEPLAY.kirimJob(string.format("dorong_mobil %d %.2f %.2f %.2f %.1f", plat, vx, vy, vz, N.GET_ENTITY_HEADING(v)), "*")
-          end
+          platDorong = DUNIA and DUNIA.dorong and DUNIA.dorong(v)
+          kabari(1)
         end
         Wait(0)
       end
@@ -1428,6 +1433,8 @@ function DORONG.mulai(v)
     N.DETACH_ENTITY(p, true, true)
     N.CLEAR_PED_TASKS(p)
     if ada(v) then N.SET_VEHICLE_FORWARD_SPEED(v, 0.0) end
+    pcall(kabari, 0); pcall(kabari, 0)          -- dua kali: UDP bisa hilang
+    if DUNIA and DUNIA.dorongSelesai then pcall(DUNIA.dorongSelesai, platDorong) end
     DORONG.jalan = false
   end)
 end
