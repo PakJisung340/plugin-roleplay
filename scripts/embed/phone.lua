@@ -1328,15 +1328,56 @@ local function kamFilter(arah)
   elseif kam.filterAktif then N.CLEAR_TIMECYCLE_MODIFIER(); kam.filterAktif = false end
 end
 
+-- foto sungguhan lewat fungsi Snapmatic bawaan game: ambil gambar -> simpan ke Galeri GTA -> salinan kecil untuk ditampilkan di ponsel.
+-- Status native: 0 = berhasil, 1 = masih proses, 2 = gagal.
+local memotret = false
+local fotoMemori = nil          -- { jam, filter } foto yang salinannya masih ada di memori game (hanya foto terakhir)
+
+local function tungguFoto(cekStatus)
+  local t = GetGameTimer()
+  while GetGameTimer() - t < 8000 do
+    local st = cekStatus()
+    if st == 0 then return true end
+    if st == 2 then return false end
+    Wait(0)
+  end
+  return false
+end
+
+local function ambilGambar(jam, filter)
+  memotret = true
+  CreateThread(function()
+    local ok, e = pcall(function()
+      Wait(100)                                   -- tunggu bingkai dan tombol hilang dari layar
+      N.FREE_MEMORY_FOR_HIGH_QUALITY_PHOTO()
+      if not (ya(N.BEGIN_TAKE_HIGH_QUALITY_PHOTO()) and tungguFoto(N.GET_STATUS_OF_TAKE_HIGH_QUALITY_PHOTO)) then
+        memotret = false; lapor("Gagal mengambil gambar", "error"); return
+      end
+      memotret = false
+      local tersimpan = ya(N.SAVE_HIGH_QUALITY_PHOTO(0)) and tungguFoto(N.GET_STATUS_OF_SAVE_HIGH_QUALITY_PHOTO)
+      fotoMemori = nil
+      N.FREE_MEMORY_FOR_LOW_QUALITY_PHOTO()
+      if ya(N.BEGIN_CREATE_LOW_QUALITY_COPY_OF_PHOTO(0)) and tungguFoto(N.GET_STATUS_OF_CREATE_LOW_QUALITY_COPY_OF_PHOTO) then
+        fotoMemori = { jam = jam, filter = filter }
+      end
+      N.FREE_MEMORY_FOR_HIGH_QUALITY_PHOTO()
+      lapor(tersimpan and "Foto tersimpan di Galeri GTA" or "Foto tidak bisa disimpan ke Galeri GTA", tersimpan and "success" or "error")
+    end)
+    memotret = false
+    if not ok and log then log("kamera: " .. tostring(e)) end
+  end)
+end
+
 local function jepret()
   local now = GetGameTimer()
   if #data.foto >= MAKS_FOTO then lapor("Galeri penuh (" .. MAKS_FOTO .. " foto). Hapus foto lama dulu.", "error"); return end
-  if now - kam.tJepret < 2500 then return end
+  if memotret or now - kam.tJepret < 2500 then return end
   kam.tJepret, kam.flash = now, now
   bunyi("Camera_Shoot", "Phone_SoundSet_Franklin")
   local hh, mm = JAM_NYATA()
   local jam = hh * 60 + mm
   kirim(string.format("f+ %d|%d|%d|%s", kam.filter, jam, kam.selfie and 1 or 0, namaLokasi()))
+  ambilGambar(jam, kam.filter)
 end
 
 local function kamera()
@@ -1372,6 +1413,8 @@ local function kamera()
       N.CELL_CAM_SET_SELFIE_MODE_DISTANCE_SCALING(kam.jarak)
     end
   end
+
+  if memotret then return end       -- layar bersih selagi gambar diambil
 
   -- bingkai
   local L, R_, A, B = 0.05, 0.95, 0.07, 0.80
@@ -1486,6 +1529,8 @@ local function fotoDetail()
   statusBar()
   T("Foto #" .. f.id, 215, 70, 22, C.putih, "tengah")
   fotoGambar(f, 15, 100, 400, 400)
+  local terbaru = daftar[1]
+  local adaGambar = fotoMemori and f == terbaru and f.jam == fotoMemori.jam and f.filter == fotoMemori.filter
   if not (f.tekstur and dictSiap("phone_foto")) then
     T("(gambar foto belum tersedia di server;", 215, 292, 14, C.putih, "tengah", 200)
     T("yang tampil hanya catatan foto)", 215, 316, 14, C.putih, "tengah", 200)
@@ -1501,7 +1546,8 @@ local function fotoDetail()
   else
     ui.hapusTunggu = nil
   end
-  petunjuk("Kiri/kanan foto lain    Kotak hapus    O kembali")
+  petunjuk(adaGambar and "X lihat gambar    Kotak hapus    O kembali" or "Kiri/kanan foto lain    Kotak hapus    O kembali")
+  if adaGambar and tekan(201) then keLayar("lihatfoto"); return end
   if tekan(174) and idx < #daftar then ui.fotoId = daftar[idx + 1].id; ui.hapusTunggu = nil end
   if tekan(175) and idx > 1 then ui.fotoId = daftar[idx - 1].id; ui.hapusTunggu = nil end
   if tekan(203) then
@@ -1590,12 +1636,20 @@ local function layarLayanan()
 end
 
 ---------------------------------------------------------------- buka / tutup
+local function lihatFoto()
+  if not fotoMemori then kembali(); return end
+  N.HIDE_HUD_AND_RADAR_THIS_FRAME()
+  N.DRAW_LOW_QUALITY_PHOTO_TO_PHONE(false, 0)
+  layarTeks("O kembali", 0.5, 0.955, 0.34, C.putih, true)
+  if tekan(202) then kembali() end
+end
+
 local LAYAR = {
   home = home, telepon = telepon, panggilan = layarPanggilan, kontak = kontak, kontak_aksi = kontakAksi, pesan = pesan, thread = thread,
   pilih_kontak = pilihKontak,
   bagi = layarBagi, nomor_masuk = layarNomorMasuk, nomor_aksi = layarNomorAksi,
   bank = bank, bank_kontak = bankKontak, twitter = function() feed("twitter") end, yellow = function() feed("yellow") end,
-  kalkulator = kalkulator, gps = gps, setelan = setelan, kamera = kamera, galeri = galeri, foto = fotoDetail, layanan = layarLayanan,
+  kalkulator = kalkulator, gps = gps, setelan = setelan, kamera = kamera, galeri = galeri, foto = fotoDetail, lihatfoto = lihatFoto, layanan = layarLayanan,
 }
 
 local function bisaBuka()
@@ -1757,7 +1811,7 @@ CreateThread(function()
           if k >= 1 then ui.tBuka = nil else geser = (1 - k) ^ 3 * 0.55 end
         end
         SY0 = SYB + geser
-        local penuhLayar = ui.layar == "kamera"
+        local penuhLayar = ui.layar == "kamera" or ui.layar == "lihatfoto"
         if not penuhLayar then
           badan()
           if ui.layar ~= "home" then R(0, 0, 430, 860, C.bg) end
