@@ -711,6 +711,8 @@ function JOB.pesan(isi, dari)
   elseif cmd == "pulih" then
     if dari then sekaratDari[dari] = nil end
     if next(sekaratDari) == nil then hapusBlip(blipPasien); blipPasien = nil end
+  elseif cmd == "derek" then
+    if DUNIA and DUNIA.terimaDerek then DUNIA.terimaDerek(t, dari) end
   elseif cmd == "fixkend" then
     if DUNIA and DUNIA.terimaPerbaikan then DUNIA.terimaPerbaikan(t) end
   elseif cmd == "revive" then
@@ -943,13 +945,15 @@ local function aksiFlatbed()
     N.SET_ENTITY_COORDS_NO_OFFSET(muatan, x, y, z, false, false, false)
     N.SET_VEHICLE_ON_GROUND_PROPERLY(muatan, 5.0)
     muatan = nil
+    if DUNIA and DUNIA.derekSelesai then DUNIA.derekSelesai() end
     lapor("kendaraan diturunkan")
   else
     local x, y, z = N.GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(fb, 0.0, -7.0, 0.0)
-    local v = N.GET_CLOSEST_VEHICLE(x, y, z, 6.0, 0, 70)
+    local v = DUNIA and DUNIA.cariDerek and DUNIA.cariDerek(x, y, z, fb) or N.GET_CLOSEST_VEHICLE(x, y, z, 6.0, 0, 70)
     if not ada(v) or v == fb then lapor("tidak ada kendaraan di belakang flatbed"); return end
     N.ATTACH_ENTITY_TO_ENTITY(v, fb, 20, -0.5, -5.0, 1.0, 0.0, 0.0, 0.0, false, false, false, false, 20, true)
     muatan = v
+    if DUNIA and DUNIA.derekMulai then DUNIA.derekMulai(v, fb) end
     lapor("kendaraan dinaikkan ke flatbed")
   end
 end
