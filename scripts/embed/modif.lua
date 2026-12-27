@@ -150,7 +150,11 @@ local function tutup(simpan)
   local m = menu
   menu = nil
   lepas(m)
-  if not m or not ada(m.v) then return end
+  if not m then return end
+  if not simpan then                                 -- batal: pemain lain kembali melihat tampilan semula
+    for _ = 1, 2 do kirim("v " .. m.kunci:gsub("%-", " ") .. " " .. gabung(m.awal)) end
+  end
+  if not ada(m.v) then return end
   if simpan then
     local s = gabung(m.t)
     data[m.kunci] = s
@@ -184,6 +188,14 @@ local function jalankan()
     end
   end
   gambar(m)
+  -- realtime: kirim pilihan ke pemain lain begitu berubah (paling cepat tiap 200 ms), diulang tiap 1 dtk karena UDP bisa hilang
+  local now, isi = GetGameTimer(), gabung(m.t)
+  local lewat = now - (m.kirimAt or 0)
+  if (isi ~= m.terkirim and lewat >= 200) or lewat >= 1000 then
+    m.kirimAt, m.terkirim = now, isi
+    local model, plat = m.kunci:match("^(%d+)%-(%d+)$")
+    kirim("v " .. model .. " " .. plat .. " " .. isi)
+  end
   if tekan(202) then tutup(false)
   elseif tekan(201) then
     if b.simpan then tutup(true); lapor("modifikasi disimpan")
@@ -242,6 +254,13 @@ function MODIF.terima(isi)
   end
   local id, m2, mod2 = isi:match("^ t (%x+) (%d+) (%S+)")
   if id then sopir[id] = mod2 ~= "-" and { model = tonumber(m2), mod = mod2 } or nil; return end
+  local siapa, m3, p3, mod3 = isi:match("^ v (%x+) (%d+) (%d+) (%S+)")   -- pratinjau dari mekanik yang sedang memilih
+  if siapa then
+    sopir[siapa] = { model = tonumber(m3), mod = mod3 }
+    data[m3 .. "-" .. p3] = mod3
+    ditanya[siapa] = GetGameTimer()                  -- jangan tanya data tersimpan dulu, supaya pratinjau tidak tertimpa
+    return
+  end
   if isi == " tolak" then lapor("modifikasi ditolak server\nkamu harus Mechanic dan sedang duty") end
 end
 
@@ -283,10 +302,10 @@ CreateThread(function()
   while true do
     if aktif() then
       if menu then
-        if not ada(menu.v) or (KEMATIAN and KEMATIAN.sekarat) then lepas(menu); menu = nil else jalankan() end
+        if not ada(menu.v) or (KEMATIAN and KEMATIAN.sekarat) then tutup(false) else jalankan() end
       end
       local now = GetGameTimer()
-      if now - terakhir >= 500 then
+      if now - terakhir >= 200 then
         terakhir = now
         local ok, e = pcall(periksa, now)
         if not ok and type(log) == "function" then pcall(log, "modif: error: " .. tostring(e)) end
