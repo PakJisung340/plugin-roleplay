@@ -18,8 +18,8 @@
 local N = Native
 
 ---------------------------------------------------------------- pengaturan
-local HARGA_MOBIL   = 300         -- Config.Prices.drive      (asli 15000)
-local HARGA_MOTOR   = 200         -- Config.Prices.drive_bike (asli 10000)
+local HARGA_MOBIL   = 1500         -- Config.Prices.drive      (asli 15000)
+local HARGA_MOTOR   = 1000         -- Config.Prices.drive_bike (asli 10000)
 local MAKS_SALAH    = 5           -- Config.MaxErrors: pelanggaran sebanyak ini atau lebih = gagal
 local BATAS_MS      = 20 * 60 * 1000   -- tes praktik dibatalkan kalau lewat waktu ini
 local KELUAR_MAKS_MS = 12000      -- turun dari kendaraan lebih lama dari ini = gagal
