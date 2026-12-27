@@ -194,6 +194,21 @@ end
 ---------------------------------------------------------------- dipanggil job.lua / roleplay.lua
 function MODIF.terbuka() return menu ~= nil end
 
+-- dipakai jisung_admin.lua: kirim tuning kendaraan yang sudah tercatat ke server supaya sama di semua layar
+function MODIF.simpan(v)
+  if not (v and ada(v)) then return end
+  for _, m in ipairs((DUNIA and DUNIA.semua and DUNIA.semua()) or {}) do
+    if m[1] == v then
+      local model, plat = hash32(N.GET_ENTITY_MODEL(v)), m[2]
+      local kunci, s = model .. "-" .. plat, gabung(baca(v))
+      data[kunci] = s
+      terpasang[v] = kunci .. "=" .. s
+      for _ = 1, 2 do kirim("s " .. model .. " " .. plat .. " " .. s) end     -- dua kali: UDP bisa hilang
+      return
+    end
+  end
+end
+
 function MODIF.buka()
   if menu then return end
   local ped = me()
