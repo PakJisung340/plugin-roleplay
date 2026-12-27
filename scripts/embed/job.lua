@@ -172,6 +172,7 @@ local WARUNG_BARANG = {
   { kode = "boba",       nama = "Boba",        harga = 80,   lapar = 5,  haus = 30 },
   { kode = "radio",      nama = "Radio",       harga = 1500,  lapar = 0,  haus = 0 },
   { kode = "ponsel",     nama = "HP",          harga = 3000, lapar = 0,  haus = 0 },
+  { kode = "kitperbaikan", nama = "Kit Perbaikan", harga = 15000, lapar = 0, haus = 0 },
 }
 
 ---------------------------------------------------------------- alat bantu
