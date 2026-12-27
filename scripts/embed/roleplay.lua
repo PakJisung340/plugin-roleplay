@@ -2270,7 +2270,7 @@ local function skinMenu(v, daftar, judul, petunjuk, bolehBatal)
   while true do
     N.DISABLE_ALL_CONTROL_ACTIONS(0)
     N.HIDE_HUD_AND_RADAR_THIS_FRAME()
-    local function pressed(c) return N.IS_DISABLED_CONTROL_JUST_PRESSED(0, c) end
+    local function pressed(c) return not ROLEPLAY.tanpaHeadset and N.IS_DISABLED_CONTROL_JUST_PRESSED(0, c) end
 
     if pressed(172) then sel = (sel - 2) % #daftar + 1 end
     if pressed(173) then sel = sel % #daftar + 1 end
