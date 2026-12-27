@@ -10,7 +10,7 @@ local MIN_POLISI     = { 2, 3, 5 }   -- polisi duty minimal: warung, bank kecil,
 local COOLDOWN_MS    = 2400000    -- per tempat (Config.TimerBeforeNewRob = 2400 detik)
 local WAKTU          = 300        -- detik bertahan (secondsRemaining)
 local JARAK_MAKS     = 5.0        -- keluar sejauh ini = batal
-local HADIAH         = { { 2000, 4000 }, { 8000, 15000 }, { 25000, 35000 } }   -- warung, bank kecil, bank besar
+local HADIAH         = { { 250000, 250000 }, { 350000, 350000 }, { 600000, 600000 } }   -- warung, bank kecil, bank besar
 
 local TEMPAT = {
   { x = 1736.32, y = 6419.47, z = 35.03, jenis = 1, nama = "Warung (Paleto Bay)" },
