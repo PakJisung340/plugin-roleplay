@@ -45,7 +45,7 @@ C.GarageBlip     = { Sprite = 290, Color = 38, Scale = 1.0, Display = 2, ShortRa
 C.PoundBlip      = { Sprite = 67,  Color = 64, Scale = 1.0, Display = 2, ShortRange = false }
 C.UseDamageMult  = true      -- true = biaya simpan mobil rusak lebih mahal
 C.DamageMult     = 5         -- makin besar makin mahal
-C.CarPoundPrice  = 30000     -- biaya ambil mobil di asuransi (juga dasar hitung biaya perbaikan)
+C.CarPoundPrice  = 5000     -- biaya ambil mobil di asuransi (juga dasar hitung biaya perbaikan)
 C.UseCarBlips    = true
 
 -- Marker = titik ambil (jalan kaki) | Spawner = tempat mobil muncul | Deleter = titik simpan | Heading = arah mobil muncul
