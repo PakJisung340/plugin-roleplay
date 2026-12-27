@@ -187,11 +187,97 @@ local function platDari(v)
   for plat, d in pairs(dunia) do if d.e == v then return plat end end
 end
 
+---------------------------------------------------------------- anti mobil dobel
+-- Setiap entitas yang pernah mewakili sebuah plat ditandai. Satu plat = satu mobil di layarku, sejauh apa pun posisinya.
+local jejak = {}             -- entitas -> { plat, model }
+
+local function tandai(e, plat)
+  if ada(e) and plat then jejak[e] = { plat = plat, model = hash32(N.GET_ENTITY_MODEL(e)) } end
+end
+
+local function platJejak(e)
+  local j = jejak[e]
+  if not j then return nil end
+  if ada(e) and hash32(N.GET_ENTITY_MODEL(e)) == j.model then return j.plat end
+  jejak[e] = nil                                   -- entitas sudah hilang / nomornya dipakai benda lain
+end
+
+local function dipakaiTeman(e)                      -- mobil tiruan yang sedang disetir pemain lain
+  for _, m in ipairs((ROLEPLAY.mobilTeman and ROLEPLAY.mobilTeman()) or {}) do
+    if m[2] == e then return true end
+  end
+  return false
+end
+
+local function buang(e)
+  if ROLEPLAY.lupakanParkir then ROLEPLAY.lupakanParkir(e) end
+  jejak[e] = nil
+  hapusEntitasLokal(e)
+end
+
+-- entitas yang sudah ada untuk mobil ini: (entitas, false), atau (nil, true) kalau harus menunggu
+local function sudahAda(plat, t)
+  local hasil
+  for e in pairs(jejak) do
+    if platJejak(e) == plat then
+      if dipakaiTeman(e) then return nil, true end   -- kabar "sudah turun" belum sampai: jangan buat yang kedua
+      if kosong(e) then hasil = e end
+    end
+  end
+  if hasil then return hasil, false end
+  -- mobil yang belum pernah berplat (mis. spawn menu) lalu didaftarkan orang lain: pakai mobil / salinanku yang di dekat situ
+  local calon = { ROLEPLAY.mobilKu and ROLEPLAY.mobilKu.e }
+  for _, k in ipairs(ROLEPLAY.parkir or {}) do calon[#calon + 1] = k.veh end
+  for _, e in pairs(calon) do
+    if ada(e) and not platDari(e) and not platJejak(e) and kosong(e) and hash32(N.GET_ENTITY_MODEL(e)) == hash32(t.model) then
+      local x, y, z = N.GET_ENTITY_COORDS(e, true)
+      if dist(x, y, z, t.x, t.y, t.z) < 12.0 then return e, false end
+    end
+  end
+  return nil, false
+end
+
+-- sapuan: tandai mobil tercatat, lalu buang salinan kosong kalau plat yang sama sudah punya mobil lain
+local function sapuDobel()
+  local utama = {}
+  for plat, d in pairs(dunia) do
+    if ada(d.e) then tandai(d.e, plat); utama[plat] = d.e end
+  end
+  for e in pairs(jejak) do
+    local plat = platJejak(e)
+    if plat and dipakaiTeman(e) then
+      local d = dunia[plat]
+      if d and d.e ~= e and ada(d.e) and kosong(d.e) and not kuTempati(d.e) then
+        buang(d.e); dunia[plat] = nil               -- yang asli sedang disetir teman: bayangan parkirku dibuang
+      end
+      utama[plat] = e
+    end
+  end
+  for e in pairs(jejak) do
+    local plat = platJejak(e)
+    if plat and utama[plat] and utama[plat] ~= e and kosong(e) and not kuTempati(e) and not dipakaiTeman(e) then
+      buang(e)
+    end
+  end
+end
+
 -- nil = belum bisa (model masih dimuat) / gagal; selain itu entitas mobilnya
 local function buatEntitas(plat, t)
   local v, tunggu
-  if ROLEPLAY.serahParkir then v, tunggu = ROLEPLAY.serahParkir(t.model, t.x, t.y, t.z) end   -- pakai salinan yang sudah ada
+  v, tunggu = sudahAda(plat, t)                                  -- pakai yang sudah ada, di mana pun posisinya
   if tunggu then return nil end
+  if v then
+    if ROLEPLAY.lupakanParkir then ROLEPLAY.lupakanParkir(v) end
+    N.FREEZE_ENTITY_POSITION(v, false)
+    local x, y, z = N.GET_ENTITY_COORDS(v, true)
+    if dist(x, y, z, t.x, t.y, t.z) > JARAK_GESER then
+      N.SET_ENTITY_COORDS_NO_OFFSET(v, t.x, t.y, t.z, false, false, false)
+      N.SET_ENTITY_HEADING(v, t.h)
+    end
+  elseif ROLEPLAY.serahParkir then
+    v, tunggu = ROLEPLAY.serahParkir(t.model, t.x, t.y, t.z)
+    if tunggu then return nil end
+  end
   if not v and t.dinas then                     -- mobil asli yang belum tercatat di layarku (spawn menu lain): pakai itu
     local c = N.GET_CLOSEST_VEHICLE(t.x, t.y, t.z, 6.0, t.model, 127)
     if ada(c) and kosong(c) and not platDari(c) then v = c end
@@ -212,6 +298,7 @@ local function buatEntitas(plat, t)
   if (t.hp or 1000) < 1000 then N.SET_VEHICLE_ENGINE_HEALTH(v, (t.hp or 1000) + 0.0) end
   if t.bbm and BENSIN and BENSIN.set then BENSIN.set(v, t.bbm) end        -- isi bensin sama dengan yang dilaporkan relay
   terapkanTampil(v, t)
+  tandai(v, plat)
   return v
 end
 
@@ -248,7 +335,9 @@ function DUNIA.kenali(v)
   if not (ada(v) and aktif()) then return nil end
   local ada_plat = platDari(v)
   if ada_plat then return ada_plat end
-  local salinan = false
+  local tanda = platJejak(v)
+  if tanda and not (dunia[tanda] or target[tanda]) then tanda = nil end
+  local salinan = tanda ~= nil
   for _, k in ipairs(ROLEPLAY.parkir or {}) do salinan = salinan or k.veh == v end
   if not salinan then return nil end              -- kendaraan biasa / spawn: bukan salinan, biarkan
   local model = hash32(N.GET_ENTITY_MODEL(v))
@@ -259,11 +348,12 @@ function DUNIA.kenali(v)
     local j = dist(x, y, z, px, py, pz)
     if j < terdekat then plat, terdekat = p, j end
   end
-  for p, d in pairs(dunia) do
+  if tanda then plat = tanda end
+  for p, d in pairs(tanda and {} or dunia) do
     if not ada(d.e) then coba(p, d.model, d.x, d.y, d.z)
     elseif kosong(d.e) and not kuTempati(d.e) then coba(p, d.model, N.GET_ENTITY_COORDS(d.e, true)) end
   end
-  for p, t in pairs(target) do
+  for p, t in pairs(tanda and {} or target) do
     if not dunia[p] then coba(p, t.model, t.x, t.y, t.z) end
   end
   if not plat then return nil end
@@ -473,6 +563,13 @@ end
 -- Mobil sengaja dikeluarkan dari dunia (masuk garasi, dijual, disita). Pemanggil yang menghapus entitasnya.
 function DUNIA.lepas(plat)
   if not plat then return end
+  local utama = dunia[plat] and dunia[plat].e          -- yang ini dihapus oleh pemanggil
+  for e in pairs(jejak) do
+    if platJejak(e) == plat then
+      if e ~= utama and kosong(e) and not kuTempati(e) and not dipakaiTeman(e) then buang(e) end
+      jejak[e] = nil
+    end
+  end
   dunia[plat], target[plat] = nil, nil
   dinasKu[plat] = nil
   tomb[plat] = GetGameTimer() + TOMB_MS
@@ -685,6 +782,7 @@ end
 function DUNIA.serahkan(e)
   for plat, d in pairs(dunia) do
     if d.e == e and N.GET_PED_IN_VEHICLE_SEAT(e, -1) ~= me() then
+      tandai(e, plat)
       dunia[plat], target[plat] = nil, nil
       tomb[plat] = GetGameTimer() + 1500     -- snapshot lama jangan membuat bayangan kedua
       -- bayangan parkir bisa sedang dibekukan (jauh), mesinnya mati, sirinenya dibisukan. Kembalikan ke kondisi
@@ -726,6 +824,10 @@ function DUNIA.snapshot(isi)
             hapusEntitasLokal(d.e)
             dunia[plat] = nil
           end
+          -- tandai mobil tiruan yang disetirnya dengan plat ini, supaya sesudah dia turun tidak dibuat lagi
+          for _, m in ipairs((ROLEPLAY.mobilTeman and ROLEPLAY.mobilTeman()) or {}) do
+            if m[1] == drv and ada(m[2]) and hash32(N.GET_ENTITY_MODEL(m[2])) == hash32(math.tointeger(tonumber(model))) then tandai(m[2], plat) end
+          end
           target[plat] = nil
         elseif not (tomb[plat] and now < tomb[plat]) then
           target[plat] = { model = math.tointeger(tonumber(model)), x = tonumber(x), y = tonumber(y), z = tonumber(z),
@@ -755,6 +857,7 @@ local function bersih()
   for _, g in pairs(pendorong) do lepasPendorong(g) end
   dunia, target, tomb, ownDunia, kusetir, dinasKu, pendorong = {}, {}, {}, nil, nil, {}, {}
   DUNIA.kudorong = nil
+  jejak = {}
 end
 
 local function tick(now)
@@ -842,6 +945,8 @@ local function tick(now)
       dunia[plat] = nil                        -- bayangan hilang: nanti dibuat ulang dari snapshot
     end
   end
+
+  sapuDobel()
 
   -- 3. buat / geser bayangan mobil dari snapshot
   for plat, t in pairs(target) do
