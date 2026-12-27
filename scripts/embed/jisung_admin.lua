@@ -289,7 +289,7 @@ isiMenuServer()
 
 local KENDARAAN = {
   { "Munculkan mobil", MENU_SERVER },
-  aksi("Perbaiki", function() local v = mobil(); if v then N.SET_VEHICLE_FIXED(v); N.SET_VEHICLE_ENGINE_ON(v, true, true, false) end end),
+  aksi("Perbaiki", function() local v = mobil(); if v then N.SET_VEHICLE_FIXED(v); N.SET_VEHICLE_ENGINE_ON(v, true, true, false); if DUNIA and DUNIA.siarPerbaikan then DUNIA.siarPerbaikan(v) end end end),
   aksi("Bersihkan", function() local v = mobil(); if v then N.SET_VEHICLE_DIRT_LEVEL(v, 0.0) end end),
   aksi("Max performa", function()
     local v = mobil(); if not v then return end
