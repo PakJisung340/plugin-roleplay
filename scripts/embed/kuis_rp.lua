@@ -30,8 +30,8 @@ local STARTER_MOTOR = "bf400"                     -- harus ada di daftar KENDARA
 
 -- titik kuis (dekat spawn pertama di bandara, depan terminal LSIA: BANDARA di roleplay.lua = -1037.7, -2737.8, 20.17)
 local TITIK_KUIS   = { x = -1035.0, y = -2733.6, z = 20.17 }
--- tempat motor starter muncul (di samping titik kuis, menghadap sama dengan arah spawn)
-local TITIK_MOTOR  = { x = -1031.6, y = -2735.7, z = 20.17, h = 328.0 }
+-- tempat motor starter muncul (pemain langsung didudukkan di atasnya)
+local TITIK_MOTOR  = { x = -1028.24, y = -2731.38, z = 20.16, h = 247.3 }
 local JARAK_GAMBAR = 100.0
 local JARAK_AKSI   = 1.6
 local STARTER_ITEM  = { { "nasipadang", 10, "Nasi Padang" }, { "esteh", 10, "Es Teh" } }
@@ -153,11 +153,11 @@ local function beriStarter()
   CreateThread(function()
     local ok, err = pcall(function()
       if not (VEHICLESHOP and VEHICLESHOP.beriLangsung) then error("dealer belum siap") end
-      if not VEHICLESHOP.beriLangsung(STARTER_MOTOR, TITIK_MOTOR, "starter pack") then
+      if not VEHICLESHOP.beriLangsung(STARTER_MOTOR, TITIK_MOTOR, "starter pack", true) then
         pesanGagal = "Motor belum bisa diberikan (daftar kendaraan penuh atau model belum terpasang). Tekan X untuk mencoba lagi."
         return
       end
-      local baris = { "Motor BF400 (sudah muncul di dekat titik kuis)" }
+      local baris = { "Motor BF400 (kamu sudah duduk di atasnya)" }
       if JOB and JOB.tambahUang then
         JOB.tambahUang(STARTER_UANG)
         baris[#baris + 1] = rupiah(STARTER_UANG) .. " uang tunai"
