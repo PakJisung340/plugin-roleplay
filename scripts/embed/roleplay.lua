@@ -171,6 +171,13 @@ function ROLEPLAY.tinggalkan(P)
   if PVP and PVP.lepasMobil then PVP.lepasMobil(P) end
 end
 
+-- kendaraan ini sekarang dicatat mobil_dunia.lua: keluarkan dari daftar salinan
+function ROLEPLAY.lupakanParkir(v)
+  for i = #ROLEPLAY.parkir, 1, -1 do
+    if ROLEPLAY.parkir[i].veh == v then table.remove(ROLEPLAY.parkir, i) end
+  end
+end
+
 -- salinan yang ditinggal, model sama dan di dekat (x,y,z), kursi sopir kosong: dikeluarkan dari daftar dan dikembalikan
 function ROLEPLAY.ambilParkir(model, x, y, z)
   for i = #ROLEPLAY.parkir, 1, -1 do
@@ -884,6 +891,7 @@ local function updateSatu(now, P, dekat)
 
   -- sedang naik kendaraan (gerak.lua): biarkan animasi buka pintu dan naik selesai
   if NAIK and NAIK.tahan and NAIK.tahan(now, P) then return end
+  if DUNIA and DUNIA.tahanDorong and DUNIA.tahanDorong(P) then return end   -- sedang mendorong kendaraan (mobil_dunia.lua)
 
   -- penumpang: dudukkan di kursi penumpang mobil yang dia naiki (mobil yang kusetir, atau mobil pemain lain di dekatnya)
   if r.veh == PENUMPANG then
