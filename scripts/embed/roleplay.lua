@@ -1512,13 +1512,14 @@ local function matikanAtmToko()
   CreateThread(function()
     local hashAtm = {}
     for i, nama in ipairs(MODEL_ATM) do hashAtm[i] = native.joaat(nama) end
-    local dekat, cek = false, 0
+    local dekat, cek, kantorPolisi = false, 0, false
     while aktif do
       local now = GetGameTimer()
       if now - cek >= 250 then
         cek = now
         for _, name in ipairs(SCRIPT_ATM_TOKO) do N.TERMINATE_ALL_SCRIPTS_WITH_THIS_NAME(name) end
         local x, y, z = N.GET_ENTITY_COORDS(N.PLAYER_PED_ID(), true)
+        kantorPolisi = (x - 454.6) ^ 2 + (y + 1017.4) ^ 2 < 70.0 * 70.0
         dekat = false
         for _, h in ipairs(hashAtm) do
           local o = N.GET_CLOSEST_OBJECT_OF_TYPE(x, y, z, RADIUS_ATM, h, false, false, false)
@@ -1531,6 +1532,8 @@ local function matikanAtmToko()
           end
         end
       end
+      -- tulisan bawaan GTA ("Not enough cash") di sekitar garasi kantor polisi; script roleplay tidak memakai kotak bantuan
+      if kantorPolisi then N.CLEAR_HELP(true) end
       if dekat then
         for _, c in ipairs(KONTROL_ATM_TOKO) do N.DISABLE_CONTROL_ACTION(0, c, true) end
         N.CLEAR_HELP(true)                                  -- hapus tulisan "tekan D-pad kanan" dari toko bawaan
