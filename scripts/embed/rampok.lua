@@ -106,12 +106,20 @@ local function akhiriBobol()
   N.CLEAR_PED_TASKS(me())
 end
 
+-- Berita Langit Polisi otomatis: tampil di layar semua pemain begitu perampokan dimulai
+local function beritaRampok(t)
+  if OBROLAN and OBROLAN.berita then
+    OBROLAN.berita(1, "TELAH TERJADI PERAMPOKAN DI " .. t.nama:upper() .. " WARGA DI HARAPKAN MENJAUH DARI LOKASI PERAMPOKAN")
+  end
+end
+
 local function mulaiRampok(i)
   local t = TEMPAT[i]
   local h = HADIAH[t.jenis]
   rampok = { i = i, akhir = GetGameTimer() + WAKTU * 1000, hadiah = math.random(h[1], h[2]) }
   habis[i] = GetGameTimer() + COOLDOWN_MS
   ROLEPLAY.kirimJob("rampok_mulai " .. i, "*")
+  beritaRampok(t)                              -- perampok sendiri juga melihat beritanya
   lapor("merampok " .. t.nama .. "\nalarm terkirim, bertahan!")
 end
 
@@ -179,6 +187,7 @@ function RAMPOK.pesan(t, dari)
   if n and TEMPAT[n] then
     if cmd == "rampok_mulai" then
       habis[n] = GetGameTimer() + COOLDOWN_MS
+      beritaRampok(TEMPAT[n])
       if JOB.job() == 1 and JOB.duty() then
         local p = TEMPAT[n]
         hapusBlip(blipPolisi[n])
