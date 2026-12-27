@@ -22,7 +22,7 @@
 --   * Kendaraan dinas yang tidak dijaga siapa pun (pemain yang memegangnya keluar) dihapus relay setelah ~90 detik.
 --   * Dikembalikan / duty off -> DUNIA.lepasEntitas() (sudah dipanggil job.lua dan pekerjaan.lua) -> hilang di semua layar.
 --
--- Mobil lain yang dibuat script lain (hasil spawn admin, mobil NPC) tetap tidak ikut.
+-- Mobil lain yang dibuat script lain (spawn menu lain, mobil NPC) ikut tercatat begitu ada pemain yang mendorongnya.
 
 local N = Native
 
@@ -54,6 +54,7 @@ local ownDunia = nil         -- { [plat] = true }: mobil milikku yang masih terc
 local dinasKu = {}             -- plat -> { ganti = fungsi(entitasBaru) }: kendaraan dinas yang kudaftarkan (script job menunjuk ke entitasnya)
 local dinasSeq = 0             -- nomor urut plat dinas yang kubuat sesi ini
 local kusetir = nil          -- plat mobil yang sedang kusetir
+local pendorong = {}         -- ID pemain lain yang sedang mendorong -> { plat, x, y, z, h, ay, oz, laju, at, ped }
 local bufA, bufB = native.alloc(4), native.alloc(4)
 local bufL1, bufL2 = native.alloc(4), native.alloc(4)
 local idbuf = native.alloc(4)
@@ -182,11 +183,19 @@ local function terapkanTampil(v, t)
   end)
 end
 
+local function platDari(v)
+  for plat, d in pairs(dunia) do if d.e == v then return plat end end
+end
+
 -- nil = belum bisa (model masih dimuat) / gagal; selain itu entitas mobilnya
 local function buatEntitas(plat, t)
   local v, tunggu
   if ROLEPLAY.serahParkir then v, tunggu = ROLEPLAY.serahParkir(t.model, t.x, t.y, t.z) end   -- pakai salinan yang sudah ada
   if tunggu then return nil end
+  if not v and t.dinas then                     -- mobil asli yang belum tercatat di layarku (spawn menu lain): pakai itu
+    local c = N.GET_CLOSEST_VEHICLE(t.x, t.y, t.z, 6.0, t.model, 127)
+    if ada(c) and kosong(c) and not platDari(c) then v = c end
+  end
   if not v then
     if not modelSiap(t.model) then return nil end
     v = N.CREATE_VEHICLE(t.model, t.x, t.y, t.z, t.h, false, false, false)
@@ -210,10 +219,6 @@ local function hapusEntitasLokal(e)
   N.SET_ENTITY_AS_MISSION_ENTITY(e, true, true)
   native.poke(idbuf, "i32", e)
   N.DELETE_VEHICLE(idbuf)
-end
-
-local function platDari(v)
-  for plat, d in pairs(dunia) do if d.e == v then return plat end end
 end
 
 ---------------------------------------------------------------- API untuk script lain
@@ -259,30 +264,120 @@ function DUNIA.lepas(plat)
 end
 
 -- Sama, tapi dicari lewat entitasnya. Mengembalikan plat kalau mobil itu memang tercatat.
--- mobil parkir yang sedang kudorong (lucky_menu.lua): kulaporkan posisinya. Mengembalikan platnya.
+-- Kendaraan yang sedang kudorong (lucky_menu.lua): kulaporkan posisinya. Mengembalikan platnya.
+-- Berlaku untuk SEMUA kendaraan: yang belum tercatat (spawn admin / menu lain) didaftarkan dulu sebagai kendaraan sementara.
 function DUNIA.dorong(v)
   local plat = platDari(v)
-  if not plat then return nil end
+  if not plat then
+    if ROLEPLAY.lupakanParkir then ROLEPLAY.lupakanParkir(v) end
+    plat = DUNIA.daftarDinas(v)
+    if not plat then return nil end
+  end
   local d = dunia[plat]
-  d.auth, target[plat] = true, nil
+  d.auth, d.dorongT, target[plat] = true, nil, nil
+  DUNIA.kudorong = plat
   if GetGameTimer() - d.lapor >= 500 then laporMobil(plat, 1, d) end
   return plat
 end
 
--- mobil yang didorong pemain lain: ikuti dengan kecepatan (meluncur), bukan lompat
-function DUNIA.didorong(plat, x, y, z, h)
-  local d = dunia[plat]
-  if not (d and ada(d.e)) or plat == kusetir or not kosong(d.e) then return end
-  local ex, ey, ez = N.GET_ENTITY_COORDS(d.e, true)
-  if d.beku then N.FREEZE_ENTITY_POSITION(d.e, false); d.beku = false end
-  if dist(ex, ey, ez, x, y, z) > 5.0 then
-    N.SET_ENTITY_COORDS_NO_OFFSET(d.e, x, y, z, false, false, false)
-  else
-    local _, _, vz = N.GET_ENTITY_VELOCITY(d.e)
-    N.SET_ENTITY_VELOCITY(d.e, (x - ex) * 4.0, (y - ey) * 4.0, vz or 0.0)
+-- aku berhenti mendorong: posisi akhir langsung dilaporkan ke relay
+function DUNIA.dorongSelesai(plat)
+  DUNIA.kudorong = nil
+  local d = plat and dunia[plat]
+  if d and ada(d.e) and kosong(d.e) then laporMobil(plat, 1, d) end
+end
+
+local DICT_DORONG, ANIM_DORONG = "missfinale_c2ig_11", "pushcar_offcliff_m"
+
+local function lepasPendorong(g)
+  if ada(g.ped) then
+    N.DETACH_ENTITY(g.ped, true, true)
+    N.CLEAR_PED_TASKS(g.ped)
   end
-  N.SET_ENTITY_HEADING(d.e, h)
-  target[plat] = nil
+  g.ped = nil
+end
+
+-- kabar dari pemain lain yang mendorong (job.lua). maju = false: dia sudah berhenti.
+function DUNIA.didorong(dari, plat, x, y, z, h, ay, oz, maju)
+  if not dari then return end
+  local now = GetGameTimer()
+  local g = pendorong[dari]
+  if g and g.plat ~= plat then lepasPendorong(g); g = nil end
+  local d = dunia[plat]
+  if not maju then
+    if g then lepasPendorong(g) end
+    pendorong[dari] = nil
+    if d and ada(d.e) and kosong(d.e) and plat ~= DUNIA.kudorong then
+      N.SET_ENTITY_COORDS_NO_OFFSET(d.e, x, y, z, false, false, false)
+      N.SET_ENTITY_HEADING(d.e, h)
+      N.SET_VEHICLE_FORWARD_SPEED(d.e, 0.0)
+      N.SET_VEHICLE_ON_GROUND_PROPERLY(d.e, 5.0)
+      d.x, d.y, d.z, d.h, d.dorongT = x, y, z, h, nil
+      target[plat] = nil
+    end
+    return
+  end
+  local laju = 0.0                              -- kecepatan asli dihitung dari dua kabar berurutan (0 kalau tertahan tembok)
+  if g and now > g.at then laju = math.min(1.8, dist(g.x, g.y, g.z, x, y, z) * 1000.0 / (now - g.at)) end
+  pendorong[dari] = { plat = plat, x = x, y = y, z = z, h = h, ay = ay, oz = oz, laju = laju, at = now, ped = g and g.ped }
+end
+
+-- tiap frame: mobil meluncur halus mengikuti pendorongnya, dan ped pendorong menempel dengan animasi dorong
+local function jalankanDorong(now)
+  local semua = ROLEPLAY.semua and ROLEPLAY.semua() or {}
+  for id, g in pairs(pendorong) do
+    local d = dunia[g.plat]
+    if now - g.at > 1200 then                    -- kabar berhenti (putus / paket hilang)
+      lepasPendorong(g)
+      pendorong[id] = nil
+    elseif d and ada(d.e) and kosong(d.e) then
+      local v = d.e
+      if g.plat ~= DUNIA.kudorong then
+        d.dorongT, target[g.plat] = now + 1500, nil      -- jangan ditimpa snapshot / laporanku sendiri
+        if d.beku then N.FREEZE_ENTITY_POSITION(v, false); d.beku = false end
+        local arah = g.ay < 0 and 1.0 or -1.0
+        local r = math.rad(g.h)
+        local ux, uy = -math.sin(r) * arah, math.cos(r) * arah
+        local maju = g.laju * math.min(0.4, (now - g.at) / 1000.0)
+        local tx, ty = g.x + ux * maju, g.y + uy * maju
+        local ex, ey, ez = N.GET_ENTITY_COORDS(v, true)
+        if dist(ex, ey, ez, tx, ty, g.z) > 5.0 then
+          N.SET_ENTITY_COORDS_NO_OFFSET(v, tx, ty, g.z, false, false, false)
+          N.SET_ENTITY_HEADING(v, g.h)
+        else
+          local _, _, vz = N.GET_ENTITY_VELOCITY(v)
+          local sekarang = N.GET_ENTITY_HEADING(v)
+          local beda = (g.h - sekarang + 180.0) % 360.0 - 180.0
+          if math.abs(beda) > 1.0 then N.SET_ENTITY_HEADING(v, (sekarang + beda * 0.15) % 360.0) end
+          N.SET_VEHICLE_HANDBRAKE(v, false)
+          N.SET_VEHICLE_FORWARD_SPEED(v, arah * g.laju)          -- roda ikut berputar
+          N.SET_ENTITY_VELOCITY(v, ux * g.laju + (tx - ex) * 3.0, uy * g.laju + (ty - ey) * 3.0, vz or 0.0)
+        end
+      end
+      local P = semua[id]
+      local ped = P and P.ped
+      if ada(ped) and not ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) then
+        if g.ped ~= ped or not ya(N.IS_ENTITY_ATTACHED(ped)) then
+          g.ped = ped
+          N.CLEAR_PED_TASKS(ped)
+          N.ATTACH_ENTITY_TO_ENTITY(ped, v, 0, 0.0, g.ay, g.oz, 0.0, 0.0, g.ay < 0 and 0.0 or 180.0,
+            false, false, false, true, 2, true)
+        end
+        N.REQUEST_ANIM_DICT(DICT_DORONG)
+        if ya(N.HAS_ANIM_DICT_LOADED(DICT_DORONG)) and not ya(N.IS_ENTITY_PLAYING_ANIM(ped, DICT_DORONG, ANIM_DORONG, 3)) then
+          N.TASK_PLAY_ANIM(ped, DICT_DORONG, ANIM_DORONG, 4.0, -8.0, -1, 35, 0.0, false, false, false)
+        end
+      end
+    else
+      lepasPendorong(g)                           -- mobil belum ada di layarku / sudah ada sopirnya
+    end
+  end
+end
+
+-- roleplay.lua: true = ped pemain ini sedang menempel mendorong, jangan digerakkan dengan task jalan
+function DUNIA.tahanDorong(P)
+  local g = P and pendorong[P.id]
+  return g ~= nil and g.ped == P.ped
 end
 
 function DUNIA.lepasEntitas(v)
@@ -439,7 +534,9 @@ end
 
 ---------------------------------------------------------------- loop
 local function bersih()
-  dunia, target, tomb, ownDunia, kusetir, dinasKu = {}, {}, {}, nil, nil, {}
+  for _, g in pairs(pendorong) do lepasPendorong(g) end
+  dunia, target, tomb, ownDunia, kusetir, dinasKu, pendorong = {}, {}, {}, nil, nil, {}, {}
+  DUNIA.kudorong = nil
 end
 
 local function tick(now)
@@ -483,7 +580,9 @@ local function tick(now)
         if plat == kusetir then
           if now - d.lapor >= JEDA_JALAN then laporMobil(plat, 2, d) end
         elseif kosong(d.e) then
-          if now - d.lapor >= JEDA_PARKIR then
+          if d.dorongT and now < d.dorongT then
+            -- sedang didorong pemain lain: dia yang melaporkan posisinya
+          elseif now - d.lapor >= JEDA_PARKIR then
             laporMobil(plat, 1, d)
           elseif now - d.lapor >= 250 then
             -- sirine / lampu / pintu / mesin berubah saat parkir: laporkan SEKARANG (tidak menunggu laporan berkala)
@@ -576,5 +675,17 @@ CreateThread(function()
       bersih()
     end
     Wait(TICK_MS)
+  end
+end)
+
+CreateThread(function()
+  while true do
+    if aktif() and next(pendorong) then
+      local ok, err = pcall(jalankanDorong, GetGameTimer())
+      if not ok then catat("mobil_dunia: dorong: " .. tostring(err)) end
+      Wait(0)
+    else
+      Wait(100)
+    end
   end
 end)
