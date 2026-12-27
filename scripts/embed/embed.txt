@@ -17,6 +17,7 @@ item_tambahan.lua
 inventory.lua
 radio.lua
 tenang.lua
+gta_mati.lua
 gerak.lua
 kematian.lua
 job_titik.lua
