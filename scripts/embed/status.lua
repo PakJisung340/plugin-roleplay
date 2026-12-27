@@ -10,8 +10,8 @@
 
 local N = Native
 
-local LAPAR_MENIT = 45      -- lama bar lapar dari penuh sampai kosong
-local HAUS_MENIT  = 30      -- lama bar haus dari penuh sampai kosong
+local LAPAR_MENIT = 90      -- lama bar lapar dari penuh sampai kosong
+local HAUS_MENIT  = 90      -- lama bar haus dari penuh sampai kosong
 local SIMPAN_MS   = 10000   -- simpan ke database PC tiap ini
 local HP_SEKARAT  = 101     -- saat lapar/haus habis, darah dijatuhkan ke angka ini; kematian.lua lalu membuat pemain pingsan/sekarat
 local BAR_PULIH   = 15      -- bar yang masih kosong diisi segini setelah ditolong medis (supaya tidak langsung sekarat lagi)
