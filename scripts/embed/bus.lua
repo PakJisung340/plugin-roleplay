@@ -1,14 +1,14 @@
 -- bus.lua: job Supir Bus (id 18), port lucky_bis (esx-blarglebus) ke plugin Roleplay.
 -- Ambil job di Job Center -> datangi terminal (ikon bus) -> D-pad KANAN mulai rute -> berhenti di tiap halte
 -- -> setelah halte terakhir kembali ke terminal untuk bayaran. Batalkan: D-pad KANAN di terminal (bayaran penumpang ditarik).
--- Tanpa NPC: penumpang hanya berupa hitungan (ongkos tetap dibayar per orang yang naik).
+-- Tanpa NPC: penumpang hanya berupa hitungan. Upah dibayar setelah rute selesai.
 
 local N = Native
 local ID_JOB, R_TERMINAL, R_HALTE = 18, 6.0, 8.0
 local MODEL_BUS = { "bus", "coach", "airbus" }
 
 local RUTE = {
-  { nama = "Rute Kantor Gubernur", kapasitas = 1, upah = 15000, perOrang = 1000,
+  { nama = "Rute Kantor Gubernur", kapasitas = 1, upah = 30000,
     pintu = { 2, 3 }, awal = { x = -347.08, y = 1156.25, z = 325.54, h = 14.36 }, jalur = {
       { nama = "Rute Kantor Gubernur", warna = 1, halte = {
         { x = -299.15, y = -1514.86, z = 28.57, turun = "none" },
@@ -23,7 +23,7 @@ local RUTE = {
         { x = 271.72, y = -220.22, z = 53.97, turun = "all" },
       } },
     } },
-  { nama = "Rute Danau Buatan", kapasitas = 1, upah = 15000, perOrang = 1000,
+  { nama = "Rute Danau Buatan", kapasitas = 1, upah = 30000,
     pintu = { 2, 3 }, awal = { x = 1710.76, y = 3771.75, z = 34.41, h = 303.45 }, jalur = {
       { nama = "Rute Danau Buatan", warna = 2, halte = {
         { x = 301.72, y = 2611.77, z = 44.48, turun = "none" },
@@ -40,7 +40,7 @@ local RUTE = {
         { x = -405.6, y = 1194.94, z = 325.88, turun = "all" },
       } },
     } },
-  { nama = "Rute Bandara", kapasitas = 1, upah = 7500, perOrang = 1000,
+  { nama = "Rute Bandara", kapasitas = 1, upah = 30000,
     pintu = { 2, 3 }, awal = { x = -974.41, y = -2703.57, z = 13.87, h = 60.47 }, jalur = {
       { nama = "Rute Bandara", warna = 1, halte = {
         { x = 167.35, y = -1353.94, z = 29.3, turun = "none" },
@@ -49,7 +49,7 @@ local RUTE = {
         { x = -413.82, y = 1171.33, z = 325.83, turun = "none" },
       } },
     } },
-  { nama = "Rute Panam", kapasitas = 1, upah = 20000, perOrang = 1000,
+  { nama = "Rute Panam", kapasitas = 1, upah = 30000,
     pintu = { 0, 1, 2, 3 }, awal = { x = 653.93, y = 676.51, z = 128.91, h = 160.73 }, jalur = {
       { nama = "Rute Panam", warna = 82, halte = {
         { x = 1184.98, y = -722.35, z = 59.26, turun = "all" },
@@ -67,7 +67,7 @@ local RUTE = {
         { x = 706.31, y = 643.53, z = 129.11, turun = "all" },
       } },
     } },
-  { nama = "Rute Kota", kapasitas = 1, upah = 5000, perOrang = 100,
+  { nama = "Rute Kota", kapasitas = 1, upah = 30000,
     pintu = { 0, 1, 2, 3 }, awal = { x = 297.47, y = -1204.28, z = 29.2, h = 0.16 }, jalur = {
       { nama = "Metro Yellow Line", warna = 42, halte = {
         { x = 263.72, y = -1194.29, z = 29.36, turun = "all" },
@@ -264,9 +264,7 @@ local function layaniHalte(t)
   t.penumpang = t.penumpang + naik
   N.SET_VEHICLE_DOORS_SHUT(t.bus, false)
   if naik > 0 then
-    local uang = naik * t.rute.perOrang
-    JOB.tambahUang(uang); t.dibayar = t.dibayar + uang
-    lapor(naik .. " penumpang naik\n+$" .. uang)
+    lapor(naik .. " penumpang naik")          -- tanpa ongkos: upah dibayar setelah rute selesai
   end
   if terakhir then
     t.pulang = true
@@ -289,7 +287,7 @@ local function mulaiRute(r)
   N.SET_VEHICLE_ON_GROUND_PROPERLY(v, 5.0)
   N.SET_VEHICLE_COLOURS(v, jalur.warna, jalur.warna)
   N.SET_PED_INTO_VEHICLE(me(), v, -1)
-  local t = { rute = r, jalur = jalur, bus = v, penumpang = 0, dibayar = 0, mulai = GetGameTimer() }
+  local t = { rute = r, jalur = jalur, bus = v, penumpang = 0, mulai = GetGameTimer() }
   tugas = t
   if DUNIA and DUNIA.daftarDinas then pcall(DUNIA.daftarDinas, v, { ganti = function(baru) t.bus = baru end }) end
   keHalte(t, 1)
@@ -320,13 +318,13 @@ local function langkah()
   if not ada(t.bus) then selesaiRute(); lapor("bus hilang, rute dibatalkan"); return end
   local diBus = N.GET_VEHICLE_PED_IS_IN(me(), false) == t.bus
   local sisa = t.pulang and "kembali ke terminal" or ("halte " .. t.nomor .. "/" .. #t.jalur.halte)
-  teks(t.jalur.nama .. " | " .. sisa .. " | $" .. t.dibayar, 0.03, 0.4)
+  teks(t.jalur.nama .. " | " .. sisa .. " | upah $" .. t.rute.upah, 0.03, 0.4)
   if not diBus then teks("Naik ke bus untuk melanjutkan", 0.84, 0.45) end
 
   -- batalkan di terminal (10 detik pertama dikunci supaya tidak langsung batal)
   if not t.pulang and GetGameTimer() - t.mulai > 10000 and lingkaran(t.rute.awal, R_TERMINAL) then
-    teks("[D-pad Kanan] Batalkan rute (-$" .. t.dibayar .. ")", 0.88, 0.45)
-    if AKSI.tekan() then JOB.kurangUang(t.dibayar); selesaiRute(); lapor("rute dibatalkan"); return end
+    teks("[D-pad Kanan] Batalkan rute (tanpa upah)", 0.88, 0.45)
+    if AKSI.tekan() then selesaiRute(); lapor("rute dibatalkan"); return end
   end
 
   if t.pulang then
@@ -334,7 +332,7 @@ local function langkah()
       local upah = t.rute.upah
       selesaiRute()
       JOB.tambahUang(upah)
-      lapor("rute tuntas\nbonus +$" .. upah)
+      lapor("rute tuntas\nupah +$" .. upah)
     end
     return
   end
