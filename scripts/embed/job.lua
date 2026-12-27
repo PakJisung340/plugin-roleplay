@@ -39,42 +39,42 @@ local function hapusBlipAman(b)
 end
 
 ---------------------------------------------------------------- pengaturan
-local START_UANG     = 500        -- uang pemain baru
+local START_UANG     = 2000        -- uang pemain baru
 local GAJI_MS        = 600000     -- gaji dibayar tiap ini selama duty (10 menit)
 local TOMBOL_MENU    = 204        -- SEGITIGA: dipakai hanya bersama L1 (menu job). Tombol aksi: AKSI.tekan() di bawah
 local RADIUS         = 1.8        -- jarak berdiri di lingkaran
-local TARIF_DASAR    = 50         -- taxi (antar teman): argo awal
-local TARIF_METER    = 0.08       -- taxi (antar teman): tambahan per meter ($8 per 100 m)
+local TARIF_DASAR    = 200         -- taxi (antar teman): argo awal
+local TARIF_METER    = 1.0       -- taxi (antar teman): tambahan per meter ($8 per 100 m)
 local UPAH_REVIVE    = 2000       -- medis: upah menolong pasien sekarat (Config.ReviveReward esx_ambulancejob)
 local UPAH_HEAL      = 0          -- medis: esx_ambulancejob tidak memberi upah untuk heal (hanya revive)
 -- obati kecil = darah + maksimal/8, obati besar = penuh (esx_ambulancejob:heal 'small' / 'big')
-local UPAH_SERVIS    = 150        -- mechanic: upah memperbaiki kendaraan rusak milik teman / kendaraan di jalan
+local UPAH_SERVIS    = 500        -- mechanic: upah memperbaiki kendaraan rusak milik teman / kendaraan di jalan
 local JEDA_SERVIS_MS = 120000     -- kendaraan yang sama baru bisa dibayar lagi setelah ini
 local BORGOL_MAKS_MS = 600000     -- borgol lepas sendiri setelah ini
 local TAWARAN_MS     = 25000      -- tawaran / tagihan hangus setelah ini
 -- (HUD job kini digambar ala esx_customui di gambarHud; uang tidak ditampilkan)
 
 local OBJEK_MAKS     = 12         -- jumlah objek (kerucut, barikade, paku ban) yang boleh terpasang sekaligus
-local TAGIHAN        = { 100, 250, 500, 1000 }
+local TAGIHAN        = { 500, 1000, 2500, 5000, 10000 }
 
 local JOBCENTER = { x = -429.15, y = 1110.83, z = 326.7, sprite = 351 }   -- Galileo (pintu gedung San Andreas Times; sebelumnya Legion Square)
 
 -- id = urutan. base = lingkaran markas. armada = { { model, nama }, ... } (model addon yang belum terpasang akan ditolak sendiri).
 local JOBS = {
-  { id = 1, nama = "Polisi",   blip = "Kantor Polisi",       gaji = 400, sprite = 60,  warna = 3,  base = { x = 454.6,  y = -1017.4, z = 28.4 },
+  { id = 1, nama = "Polisi",   blip = "Kantor Polisi",       gaji = 2500, sprite = 60,  warna = 3,  base = { x = 454.6,  y = -1017.4, z = 28.4 },
     armada = { { "police", "Mobil patroli" }, { "police2", "Patroli Buffalo" }, { "police3", "Patroli Interceptor" },
                { "policeb", "Motor polisi" }, { "riot", "Mobil huru-hara" },
                { "mazda6", "Sedan polisi (addon)" }, { "r1200rtp", "Motor polantas (addon)" } },
     heli = { model = "polmav", nama = "Helikopter polisi", ambil = { x = 461.1, y = -981.5, z = 43.6 },
              spawn = { x = 449.5, y = -981.2, z = 43.7, h = 92.6 } } },
-  { id = 2, nama = "Mechanic", blip = "Bengkel Mechanic",    gaji = 300, sprite = 446, warna = 47, base = { x = -347.3, y = -133.4,  z = 39.0 },
+  { id = 2, nama = "Mechanic", blip = "Bengkel Mechanic",    gaji = 2000, sprite = 446, warna = 47, base = { x = -347.3, y = -133.4,  z = 39.0 },
     armada = { { "flatbed", "Truk derek (flatbed)" }, { "towtruck", "Mobil derek" }, { "slamvan3", "SlamVan" } } },
-  { id = 3, nama = "Medis",    blip = "Rumah Sakit Pillbox", gaji = 400, sprite = 61,  warna = 1,  base = { x = 299.3,  y = -582.3,  z = 43.26 },
+  { id = 3, nama = "Medis",    blip = "Rumah Sakit Pillbox", gaji = 2500, sprite = 61,  warna = 1,  base = { x = 299.3,  y = -582.3,  z = 43.26 },
     spawn = { x = 294.4, y = -585.6, z = 43.2, h = 338.6 },   -- kendaraan medis muncul di depan Pillbox Hill Medical Center
     armada = { { "ambulance", "Ambulans" }, { "baller", "Mobil medis" }, { "klx151", "Motor medis (addon)" } } },
-  { id = 4, nama = "Taxi",     blip = "Pangkalan Taxi",      gaji = 250, sprite = 198, warna = 5,  base = { x = 909.5,  y = -177.0,  z = 74.2 },
+  { id = 4, nama = "Taxi",     blip = "Pangkalan Taxi",      gaji = 1500, sprite = 198, warna = 5,  base = { x = 909.5,  y = -177.0,  z = 74.2 },
     armada = { { "taxi", "Taxi" } } },
-  { id = 5, nama = "Pedagang", blip = "Warung Pedagang (khusus duty)", gaji = 150, sprite = 52,  warna = 5,  base = { x = 195.2,  y = -934.0,  z = 30.7 },
+  { id = 5, nama = "Pedagang", blip = "Warung Pedagang (khusus duty)", gaji = 1000, sprite = 52,  warna = 5,  base = { x = 195.2,  y = -934.0,  z = 30.7 },
     armada = { { "bodhi2", "Tahu bulat" }, { "cruiser", "Sepeda cilok" } } },
   -- Job bebas (esx_jobs): bebas = true -> boleh dipilih sendiri di Job Center, tanpa gaji tetap (penghasilan dari mengantar barang),
   -- base = ruang ganti (duty ON/OFF di markas). Zona kerja, kendaraan, dan item ada di pekerjaan.lua. blip markas dipasang pekerjaan.lua.
@@ -121,10 +121,10 @@ local ARSENAL = {
 local PAKET_STANDAR = { "weapon_stungun", "weapon_nightstick", "weapon_combatpistol" }
 
 local DENDA = {   -- seperti menu denda esx_policejob
-  { "Pelanggaran lalu lintas", 200 },
-  { "Pelanggaran ringan",      500 },
-  { "Pelanggaran sedang",      1000 },
-  { "Pelanggaran berat",       2500 },
+  { "Pelanggaran lalu lintas", 1000 },
+  { "Pelanggaran ringan",      2500 },
+  { "Pelanggaran sedang",      5000 },
+  { "Pelanggaran berat",       10000 },
 }
 
 local OBJEK_DEF = {   -- kode (dikirim ke teman) = { model, nama }
@@ -161,21 +161,21 @@ local WARUNG = {
 }
 
 local BARANG = {   -- yang dijual pedagang ke teman dan di warung
-  { kode = "roti",   nama = "Roti",        harga = 40, lapar = 35, haus = 0 },
-  { kode = "burger", nama = "Burger",      harga = 70, lapar = 60, haus = 0 },
-  { kode = "air",    nama = "Air mineral", harga = 25, lapar = 0,  haus = 40 },
-  { kode = "soda",   nama = "Soda",        harga = 45, lapar = 5,  haus = 30 },
+  { kode = "roti",   nama = "Roti",        harga = 80, lapar = 35, haus = 0 },
+  { kode = "burger", nama = "Burger",      harga = 150, lapar = 60, haus = 0 },
+  { kode = "air",    nama = "Air mineral", harga = 50, lapar = 0,  haus = 40 },
+  { kode = "soda",   nama = "Soda",        harga = 90, lapar = 5,  haus = 30 },
 }
 
 -- Barang Warung Umum (dibeli di lingkaran hijau). Terpisah dari BARANG: Pedagang tetap menjual roti / burger / air / soda ke teman.
 -- lapar / haus harus sama dengan item_tambahan.lua (radio dan ponsel barang biasa, tidak bisa dimakan).
 local WARUNG_BARANG = {
-  { kode = "nasgor",     nama = "Nasi Goreng", harga = 65,   lapar = 45, haus = 0 },
-  { kode = "nasipadang", nama = "Nasi Padang", harga = 85,   lapar = 55, haus = 0 },
-  { kode = "esteh",      nama = "Es Teh",      harga = 25,   lapar = 0,  haus = 30 },
-  { kode = "boba",       nama = "Boba",        harga = 40,   lapar = 5,  haus = 30 },
-  { kode = "radio",      nama = "Radio",       harga = 300,  lapar = 0,  haus = 0 },
-  { kode = "ponsel",     nama = "HP",          harga = 1200, lapar = 0,  haus = 0 },
+  { kode = "nasgor",     nama = "Nasi Goreng", harga = 130,   lapar = 45, haus = 0 },
+  { kode = "nasipadang", nama = "Nasi Padang", harga = 180,   lapar = 55, haus = 0 },
+  { kode = "esteh",      nama = "Es Teh",      harga = 50,   lapar = 0,  haus = 30 },
+  { kode = "boba",       nama = "Boba",        harga = 80,   lapar = 5,  haus = 30 },
+  { kode = "radio",      nama = "Radio",       harga = 1500,  lapar = 0,  haus = 0 },
+  { kode = "ponsel",     nama = "HP",          harga = 3000, lapar = 0,  haus = 0 },
 }
 
 ---------------------------------------------------------------- alat bantu
@@ -1508,31 +1508,31 @@ function JOB.bukaBrankas() menuBrankas() end
 -- Black market (port esx_blackmarket): hanya job mafia. Ubah barang dan harga di sini. Dibayar uang tunai.
 JOB.PASAR_GELAP = {
   pos = { x = 1915.44, y = 582.79, z = 175.37 },
-  barang = { { kode = "dietrich", nama = "Lockpick", harga = 1000 } },
+  barang = { { kode = "dietrich", nama = "Lockpick", harga = 2500 } },
   senjata = {                                  -- per kategori: { kode, nama, harga, peluru }. Hanya pistol, SMG, dan senapan.
     { "Pistol", {
-      { "weapon_pistol", "Pistol", 3000, 60 },
-      { "weapon_combatpistol", "Combat pistol", 4000, 60 },
-      { "weapon_appistol", "AP pistol", 12000, 90 },
-      { "weapon_pistol50", "Pistol .50", 8000, 60 },
-      { "weapon_heavypistol", "Heavy pistol", 9000, 60 },
-      { "weapon_snspistol", "SNS pistol", 5000, 60 },
-      { "weapon_vintagepistol", "Vintage pistol", 6000, 60 },
-      { "weapon_revolver", "Revolver", 10000, 60 },
+      { "weapon_pistol", "Pistol", 9000, 60 },
+      { "weapon_combatpistol", "Combat pistol", 12000, 60 },
+      { "weapon_appistol", "AP pistol", 36000, 90 },
+      { "weapon_pistol50", "Pistol .50", 24000, 60 },
+      { "weapon_heavypistol", "Heavy pistol", 27000, 60 },
+      { "weapon_snspistol", "SNS pistol", 15000, 60 },
+      { "weapon_vintagepistol", "Vintage pistol", 18000, 60 },
+      { "weapon_revolver", "Revolver", 30000, 60 },
     } },
     { "SMG", {
-      { "weapon_machinepistol", "Machine pistol", 15000, 90 },
-      { "weapon_microsmg", "Micro SMG", 16000, 150 },
-      { "weapon_minismg", "Mini SMG", 17000, 150 },
-      { "weapon_smg", "SMG", 20000, 150 },
+      { "weapon_machinepistol", "Machine pistol", 45000, 90 },
+      { "weapon_microsmg", "Micro SMG", 48000, 150 },
+      { "weapon_minismg", "Mini SMG", 51000, 150 },
+      { "weapon_smg", "SMG", 60000, 150 },
     } },
     { "Senapan", {
-      { "weapon_assaultrifle", "Assault rifle", 30000, 120 },
-      { "weapon_carbinerifle", "Carbine rifle", 32000, 120 },
-      { "weapon_specialcarbine", "Special carbine", 35000, 120 },
-      { "weapon_compactrifle", "Compact rifle", 28000, 120 },
-      { "weapon_musket", "Musket", 12000, 30 },
-      { "weapon_heavysniper", "Heavy sniper", 100000, 20 },
+      { "weapon_assaultrifle", "Assault rifle", 90000, 120 },
+      { "weapon_carbinerifle", "Carbine rifle", 96000, 120 },
+      { "weapon_specialcarbine", "Special carbine", 105000, 120 },
+      { "weapon_compactrifle", "Compact rifle", 84000, 120 },
+      { "weapon_musket", "Musket", 36000, 30 },
+      { "weapon_heavysniper", "Heavy sniper", 300000, 20 },
     } },
   },
 }
