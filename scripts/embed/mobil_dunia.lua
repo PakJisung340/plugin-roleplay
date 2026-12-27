@@ -259,6 +259,32 @@ function DUNIA.lepas(plat)
 end
 
 -- Sama, tapi dicari lewat entitasnya. Mengembalikan plat kalau mobil itu memang tercatat.
+-- mobil parkir yang sedang kudorong (lucky_menu.lua): kulaporkan posisinya. Mengembalikan platnya.
+function DUNIA.dorong(v)
+  local plat = platDari(v)
+  if not plat then return nil end
+  local d = dunia[plat]
+  d.auth, target[plat] = true, nil
+  if GetGameTimer() - d.lapor >= 500 then laporMobil(plat, 1, d) end
+  return plat
+end
+
+-- mobil yang didorong pemain lain: ikuti dengan kecepatan (meluncur), bukan lompat
+function DUNIA.didorong(plat, x, y, z, h)
+  local d = dunia[plat]
+  if not (d and ada(d.e)) or plat == kusetir or not kosong(d.e) then return end
+  local ex, ey, ez = N.GET_ENTITY_COORDS(d.e, true)
+  if d.beku then N.FREEZE_ENTITY_POSITION(d.e, false); d.beku = false end
+  if dist(ex, ey, ez, x, y, z) > 5.0 then
+    N.SET_ENTITY_COORDS_NO_OFFSET(d.e, x, y, z, false, false, false)
+  else
+    local _, _, vz = N.GET_ENTITY_VELOCITY(d.e)
+    N.SET_ENTITY_VELOCITY(d.e, (x - ex) * 4.0, (y - ey) * 4.0, vz or 0.0)
+  end
+  N.SET_ENTITY_HEADING(d.e, h)
+  target[plat] = nil
+end
+
 function DUNIA.lepasEntitas(v)
   local plat = v and platDari(v)
   if plat then DUNIA.lepas(plat) end
