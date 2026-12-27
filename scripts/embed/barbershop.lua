@@ -1,13 +1,13 @@
 -- barbershop.lua: port esx_barbershop untuk PS4, aktif selama mode Roleplay.
 --   * 7 tempat cukur dengan ikon peta (sprite 71, warna 51) dan NPC tukang cukur (S_F_M_Fembarber). D-pad KANAN di depan NPC.
---   * Menu skin terbatas (rambut, warna, jenggot, alis, lipstik) -> bayar $5000. Batal / uang kurang: tampilan kembali.
+--   * Menu skin terbatas (rambut, warna, jenggot, alis, lipstik) -> bayar $1500. Batal / uang kurang: tampilan kembali.
 --   * SINKRON: ROLEPLAY.setPakaian mengirim tampilan ke pemain lain lewat relay dan menyimpannya di database PC.
 --   * Ikon pangkas rambut bawaan game disembunyikan supaya blip tidak dobel.
 --   * Riasan lain dan anting dari esx_barbershop tidak ada di sistem skin roleplay.lua, jadi tidak ikut.
 
 local N = Native
 
-local HARGA          = 5000      -- Config.Price
+local HARGA          = 1500      -- Config.Price
 local JARAK_AKSI     = 1.8
 local JARAK_MUNCUL   = 110.0
 local JARAK_HILANG   = 160.0
