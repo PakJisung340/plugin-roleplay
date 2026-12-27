@@ -330,6 +330,135 @@ function DUNIA.terimaPerbaikan(t)
   if target[plat] then target[plat].hp = 1000 end
 end
 
+---------------------------------------------------------------- derek (flatbed)
+local derekKu = nil          -- muatanku: { v, fb, plat, platFb, at }
+local derekLain = {}         -- plat -> { at, dari, platFb, e }: mobil yang sedang diderek pemain lain
+
+-- kendaraan kosong terdekat dari titik ini: pribadi, spawn admin, dinas, salinan, maupun yang belum tercatat
+function DUNIA.cariDerek(x, y, z, fb)
+  local hasil, terdekat = nil, 7.0
+  local function coba(v)
+    if not (v and ada(v)) or v == fb or not kosong(v) then return end
+    local vx, vy, vz = N.GET_ENTITY_COORDS(v, true)
+    local j = dist(x, y, z, vx, vy, vz)
+    if j < terdekat then hasil, terdekat = v, j end
+  end
+  for _, d in pairs(dunia) do coba(d.e) end
+  for _, k in ipairs(ROLEPLAY.parkir or {}) do coba(k.veh) end
+  for v in pairs(KENDARAAN_PLUGIN or {}) do coba(v) end
+  coba(N.GET_CLOSEST_VEHICLE(x, y, z, 7.0, 0, 127))
+  coba(N.GET_CLOSEST_VEHICLE(x, y, z, 7.0, 0, 70))
+  return hasil
+end
+
+local function platUntuk(v) return DUNIA.kenali(v) or DUNIA.daftarDinas(v) end
+
+local function kirimDerek(on, k)
+  if not (ROLEPLAY and ROLEPLAY.kirimJob) then return end
+  local x, y, z = k.x, k.y, k.z
+  if ada(k.v) then x, y, z = N.GET_ENTITY_COORDS(k.v, true) end
+  if not x then return end
+  ROLEPLAY.kirimJob(string.format("derek %d %d %d %d %.1f %.1f %.1f", on, k.plat, k.model, k.platFb, x, y, z), "*")
+end
+
+function DUNIA.derekMulai(v, fb)
+  if not (ada(v) and ada(fb) and aktif()) then return end
+  local plat, platFb = platUntuk(v), platUntuk(fb)
+  if not plat then return end
+  local d = dunia[plat]
+  if d then d.auth, d.derek = true, true end                   -- selama diderek, posisinya aku yang melaporkan
+  derekKu = { v = v, fb = fb, plat = plat, platFb = platFb or 0, model = hash32(N.GET_ENTITY_MODEL(v)), at = 0 }
+end
+
+function DUNIA.derekSelesai()
+  local k = derekKu
+  derekKu = nil
+  if not k then return end
+  local d = dunia[k.plat]
+  if d then
+    d.derek = nil
+    if ada(d.e) then laporMobil(k.plat, 1, d) end             -- parkir di tempat diturunkan
+  end
+  kirimDerek(0, k); kirimDerek(0, k)                           -- dua kali: UDP bisa hilang
+end
+
+local function lepasDerekLain(plat, x, y, z)
+  local r = derekLain[plat]
+  derekLain[plat] = nil
+  local d = dunia[plat]
+  if d then d.derek = nil end
+  local e = r and r.e
+  if not (e and ada(e)) then return end
+  N.DETACH_ENTITY(e, true, true)
+  if x then
+    N.SET_ENTITY_COORDS_NO_OFFSET(e, x, y, z, false, false, false)
+    if d then d.x, d.y, d.z = x, y, z end
+  end
+  N.SET_VEHICLE_ON_GROUND_PROPERLY(e, 5.0)
+end
+
+-- diterima job.lua: "derek <1|0> <plat> <model> <platFlatbed> <x> <y> <z>"
+function DUNIA.terimaDerek(t, dari)
+  local on, plat, platFb = tonumber(t[2]), math.tointeger(tonumber(t[3])), math.tointeger(tonumber(t[5]))
+  local x, y, z = tonumber(t[6]), tonumber(t[7]), tonumber(t[8])
+  if not (aktif() and dari and on and plat and platFb and x and y and z) then return end
+  if on == 0 then
+    if derekLain[plat] then lepasDerekLain(plat, x, y, z) end
+    return
+  end
+  local r = derekLain[plat] or {}
+  r.at, r.dari, r.platFb = GetGameTimer(), dari, platFb
+  derekLain[plat] = r
+end
+
+-- tempelkan salinan muatan ke salinan flatbed di layarku (diulang: salinan bisa baru muncul / dibuat ulang)
+local function pasangDerek(now)
+  for plat, r in pairs(derekLain) do
+    if now - r.at > 6000 then
+      lepasDerekLain(plat)                                     -- mekanik putus / tidak ada kabar
+    else
+      local d = dunia[plat]
+      if d and ada(d.e) then
+        d.auth, d.derek, r.e = false, true, d.e
+        local fb
+        for _, m in ipairs((ROLEPLAY.mobilTeman and ROLEPLAY.mobilTeman()) or {}) do
+          if m[1] == r.dari then fb = m[2] end
+        end
+        if not (fb and ada(fb)) then fb = dunia[r.platFb] and dunia[r.platFb].e end
+        if fb and ada(fb) and fb ~= d.e and not ya(N.IS_ENTITY_ATTACHED_TO_ENTITY(d.e, fb)) then
+          N.FREEZE_ENTITY_POSITION(d.e, false)
+          d.beku = false
+          N.ATTACH_ENTITY_TO_ENTITY(d.e, fb, 20, -0.5, -5.0, 1.0, 0.0, 0.0, 0.0, false, false, false, false, 20, true)
+        end
+      end
+    end
+  end
+end
+
+CreateThread(function()
+  while true do
+    if aktif() then
+      local now = GetGameTimer()
+      local k = derekKu
+      if k then
+        if not (ada(k.v) and ada(k.fb) and ya(N.IS_ENTITY_ATTACHED_TO_ENTITY(k.v, k.fb))) then
+          DUNIA.derekSelesai()                                 -- diturunkan / hilang lewat jalur lain
+        elseif now - k.at >= 1000 then
+          k.at = now
+          k.x, k.y, k.z = N.GET_ENTITY_COORDS(k.v, true)
+          local d = dunia[k.plat]
+          if d and ada(d.e) then d.auth, d.derek = true, true; laporMobil(k.plat, 1, d) end
+          kirimDerek(1, k)
+        end
+      end
+      pasangDerek(now)
+    else
+      derekKu, derekLain = nil, {}
+    end
+    Wait(250)
+  end
+end)
+
 -- Pemilik mengunci / membuka kendaraan (lucky_menu.lua): laporkan SEKARANG. Kalau entitasnya bayangan dari snapshot (bukan yang
 -- kulaporkan), pemilik yang menguncinya otomatis jadi pemegang laporannya, supaya status kunci sampai ke semua pemain.
 function DUNIA.kunciUbah(v)
@@ -681,7 +810,7 @@ local function tick(now)
         end
       end
       -- mobil kosong yang jauh dibekukan supaya tidak jatuh menembus peta (collision belum termuat)
-      if plat ~= kusetir and kosong(d.e) then
+      if plat ~= kusetir and kosong(d.e) and not d.derek then
         local ex, ey, ez = N.GET_ENTITY_COORDS(d.e, true)
         if ex then
           local jr = dist(px, py, pz, ex, ey, ez)
@@ -718,7 +847,7 @@ local function tick(now)
   for plat, t in pairs(target) do
     local d = dunia[plat]
     if d and ada(d.e) then
-      if not d.auth and plat ~= kusetir and kosong(d.e) and not kuTempati(d.e) then
+      if not d.auth and not d.derek and plat ~= kusetir and kosong(d.e) and not kuTempati(d.e) then
         local ex, ey, ez = N.GET_ENTITY_COORDS(d.e, true)
         if ex and dist(ex, ey, ez, t.x, t.y, t.z) > JARAK_GESER then
           N.SET_ENTITY_COORDS_NO_OFFSET(d.e, t.x, t.y, t.z, false, false, false)
