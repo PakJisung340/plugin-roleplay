@@ -116,7 +116,11 @@ do
   end
   for _, d in ipairs(DAFTAR) do
     if d.kode == "peluru" then                -- satu item untuk semua senjata; jumlah isi mengikuti jenis senjata
+      d.nama = "Peluru (Clip)"
       d.bahan, d.amunisi, d.ket = false, cocok, "Peluru (pegang senjata, lalu KOTAK)"
+    elseif d.kode == "rompi" then
+      d.nama = "Bulletproof"
+      d.bahan, d.rompi, d.ket = false, true, "Rompi anti peluru (KOTAK pakai, +setengah armor)"
     end
   end
 end
@@ -832,6 +836,41 @@ local function pakaiObat(it)
   end)
 end
 
+-- Bulletproof: animasi merapikan baju di badan, armor bertambah setengah bar saat progress selesai. Batal = item dikembalikan.
+-- Animasinya terdaftar di ANIMSYNC (gerak.lua) supaya pemain lain melihatnya juga.
+local function pakaiRompi(it)
+  if sibuk or (stok[it.kode] or 0) < 1 then return end
+  if sekarat() then notif("tidak bisa memakai rompi saat sekarat"); return end
+  local ped = N.PLAYER_PED_ID()
+  if not ya(N.IS_PED_ON_FOOT(ped)) or ya(N.IS_PED_RAGDOLL(ped)) then notif("pakai rompi harus sambil berdiri"); return end
+  if (tonumber(N.GET_PED_ARMOUR(ped)) or 0) >= 100 then notif("armor masih penuh"); return end
+  if not INVENTORY.kurang(it.kode, 1) then return end
+  sibuk, terbuka = true, false
+  CreateThread(function()
+    local dict, anim, lama = "clothingtie", "try_tie_positive_a", 5000
+    local main = muatAnim(dict)
+    if main then N.TASK_PLAY_ANIM(ped, dict, anim, 8.0, 8.0, lama, 49, 0.0, false, false, false) end
+    local t, selesai = GetGameTimer(), true
+    while GetGameTimer() - t < lama do
+      if not aktif() or sekarat() or ya(N.IS_PED_RAGDOLL(ped)) then selesai = false; break end
+      N.DISABLE_CONTROL_ACTION(0, 24, true)
+      N.DISABLE_CONTROL_ACTION(0, 25, true)
+      N.DISABLE_CONTROL_ACTION(0, 257, true)
+      N.DISABLE_CONTROL_ACTION(0, 23, true)      -- tidak bisa masuk kendaraan selama memakai
+      if PROGRES and PROGRES.gambar then PROGRES.gambar("Memakai Bulletproof", (GetGameTimer() - t) / lama) end
+      Wait(0)
+    end
+    if main then N.STOP_ANIM_TASK(ped, dict, anim, 1.0) end
+    if selesai then
+      N.SET_PED_ARMOUR(ped, math.min(100, math.floor(tonumber(N.GET_PED_ARMOUR(ped)) or 0) + 50))   -- 1 rompi = setengah bar
+      notif("bulletproof dipakai (+setengah armor)")
+    else
+      INVENTORY.tambah(it.kode, 1)
+    end
+    sibuk = false
+  end)
+end
+
 local function pakaiPeluru(it)
   if sibuk or (stok[it.kode] or 0) < 1 then return end
   if sekarat() then notif("tidak bisa mengisi peluru saat sekarat"); return end
@@ -848,7 +887,7 @@ local function pakaiPeluru(it)
   local total = math.max(0, math.floor(tonumber(N.GET_AMMO_IN_PED_WEAPON(ped, h)) or 0))
   if total >= jenis.maks then notif("peluru sudah penuh (maks " .. jenis.maks .. ")"); return end
   if not INVENTORY.kurang(it.kode, 1) then return end
-  local tambah = math.min(jenis.isi, jenis.maks - total)
+  local tambah = math.min(20, jenis.maks - total)          -- 1 clip = 20 peluru (semua senjata)
   sibuk, terbuka = true, false                        -- tutup inventory supaya animasinya terlihat
   CreateThread(function()
     N.SET_PED_AMMO(ped, h, total + tambah)
@@ -859,6 +898,7 @@ local function pakaiPeluru(it)
       and (GetGameTimer() - t < 1500 or ya(N.IS_PED_RELOADING(ped))) do
       N.DISABLE_CONTROL_ACTION(0, 24, true)
       N.DISABLE_CONTROL_ACTION(0, 257, true)
+      if PROGRES and PROGRES.gambar then PROGRES.gambar("Mengisi Peluru", (GetGameTimer() - t) / 2000) end
       Wait(0)
     end
     cacheAt = -10000
@@ -879,6 +919,7 @@ local function pakaiMakanan(it)
   end
   if it.obat then return pakaiObat(it) end
   if it.amunisi then return pakaiPeluru(it) end
+  if it.rompi then return pakaiRompi(it) end
   if it.bahan then notif(it.nama .. " adalah bahan kerja\ntidak bisa dipakai"); return end
   if STATUS then
     local penuh = (it.lapar <= 0 or STATUS.lapar >= 95) and (it.haus <= 0 or STATUS.haus >= 95)
