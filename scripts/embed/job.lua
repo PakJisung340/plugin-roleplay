@@ -711,6 +711,8 @@ function JOB.pesan(isi, dari)
   elseif cmd == "pulih" then
     if dari then sekaratDari[dari] = nil end
     if next(sekaratDari) == nil then hapusBlip(blipPasien); blipPasien = nil end
+  elseif cmd == "fixkend" then
+    if DUNIA and DUNIA.terimaPerbaikan then DUNIA.terimaPerbaikan(t) end
   elseif cmd == "revive" then
     if KEMATIAN and KEMATIAN.tolong and KEMATIAN.tolong() then lapor("medis menolongmu") end
   elseif cmd == "heal" then
@@ -896,7 +898,10 @@ end
 local function aksiServis(v)
   local punyaTeman = milikTeman(v)
   if not progres("Memperbaiki kendaraan...", 6000, "mini@repair", "fixing_a_ped") then return end
+  if DUNIA and DUNIA.siarPerbaikan then DUNIA.siarPerbaikan(v) end     -- semua pemain ikut melihat mobilnya utuh
   if punyaTeman then
+    N.SET_VEHICLE_FIXED(v)
+    N.SET_VEHICLE_DEFORMATION_FIXED(v)
     kabarkan("perbaiki")
     return
   end
