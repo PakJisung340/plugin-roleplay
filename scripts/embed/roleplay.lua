@@ -41,6 +41,35 @@ do                                            -- blok sendiri: script ini sudah 
   KENDARAAN_PLUGIN = buatan
 end
 
+-- KEYBOARD LAYAR (semua script lewat sini): string biasa hanya disalin ke slot sementara yang dipakai ulang oleh teks
+-- HUD tiap frame, padahal keyboard sistem tetap terbuka berdetik-detik. Judul dan isi awal ditaruh di buffer TETAP
+-- supaya tidak tertimpa selama keyboard terbuka. Tiap dibuka dicatat ke log (memori bebas) untuk melacak crash.
+do
+  local asli = N.DISPLAY_ONSCREEN_KEYBOARD
+  local terbuka = false
+  local judul, awal, kosong = native.alloc(64), native.alloc(256), native.alloc(4)
+  local function isi(buf, teks, maks)
+    teks = tostring(teks or ""):sub(1, maks)
+    for i = 1, #teks do native.poke(buf, "u8", teks:byte(i), i - 1) end
+    native.poke(buf, "u8", 0, #teks)
+    return buf
+  end
+  N.DISPLAY_ONSCREEN_KEYBOARD = function(jenis, namaJudul, _, teksAwal, _, _, _, maks)
+    maks = math.max(1, math.min(255, math.tointeger(maks) or 60))
+    local f, d = 0, 0
+    if native.meminfo then f, d = native.meminfo() end
+    log(string.format("roleplay: keyboard: buka (maks %d, memori flex %d KB, direct %d KB)", maks, f // 1024, d // 1024))
+    terbuka = true
+    return asli(jenis, isi(judul, namaJudul, 63), kosong, isi(awal, teksAwal, maks), kosong, kosong, kosong, maks)
+  end
+  local cek = N.UPDATE_ONSCREEN_KEYBOARD
+  N.UPDATE_ONSCREEN_KEYBOARD = function()
+    local st = cek()
+    if terbuka and st ~= 0 then terbuka = false; log("roleplay: keyboard: tutup (status " .. tostring(st) .. ")") end
+    return st
+  end
+end
+
 -- Banyak pemain: tiap pemain lain punya satu tabel di sini, kuncinya ID pemain (16 hex dari relay).
 -- Isi: id, remote (posisi terakhir), ped, veh, pedModel, vehModel (entity di game ini), skinRaw, skinTerapan, gerakRaw,
 --      lastRecv, lastTask, lastSeatTask, frozen (dia pause), jarak (ke aku), pergi (waktu hilang dari jangkauan)
