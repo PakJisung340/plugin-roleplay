@@ -373,7 +373,10 @@ function PHONE.terima(isi)
       local ts, nama, teks = v:match("^(%d+)|([^|]*)|(.*)$")
       if ts then
         local baru = gabungFeed(data.twitter, { ts = tonumber(ts), nama = nama, teks = teks })
-        if baru and t == "T" and not penuh and (not ui or ui.layar ~= "twitter") then lapor("Twitter @" .. nama .. "\n" .. teks, "info") end
+        if baru and t == "T" and not penuh then                 -- tweet baru: tampil di kiri layar
+          if OBROLAN and OBROLAN.twit then OBROLAN.twit(nama, teks)
+          else lapor("Twitter @" .. nama .. "\n" .. teks, "info") end
+        end
       end
     elseif t == "Y" or t == "y" then
       local ts, nama, nomor, teks = v:match("^(%d+)|([^|]*)|(%d+)|(.*)$")
