@@ -216,7 +216,7 @@ function MODIF.buka()
   if not (v and ada(v) and N.GET_PED_IN_VEHICLE_SEAT(v, -1) == ped) then
     lapor("masuk ke kendaraan yang mau dimodif\n(duduk di kursi sopir)"); return
   end
-  local plat
+  local plat = DUNIA and DUNIA.kenali and DUNIA.kenali(v) or nil      -- salinan mobil pelanggan: pakai plat aslinya
   for _, m in ipairs((DUNIA and DUNIA.semua and DUNIA.semua()) or {}) do
     if m[1] == v then plat = m[2]; break end
   end
