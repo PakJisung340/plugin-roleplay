@@ -208,24 +208,24 @@ local function latar(judul)
 end
 
 local function gambarIntro()
-  latar("KUESIONER ROLEPLAY")
-  local baris = {
-    "Selamat datang di kota!",
-    "",
-    "Sebelum bermain, jawab " .. #daftar .. " pertanyaan tentang aturan roleplay.",
-    "Kamu harus menjawab benar minimal " .. LULUS_MIN .. " dari " .. #daftar .. " soal.",
-    "",
-    "Yang lulus mendapat STARTER PACK:",
-    "Motor BF400 (langsung muncul), " .. rupiah(STARTER_UANG) .. ", Nasi Padang x10, Es Teh x10.",
-  }
-  for i, b in ipairs(baris) do teks(b, 0.5, 0.20 + (i - 1) * 0.052, 0.45, 235, 235, 235, true) end
+  latar("PERTANYAAN SEPUTAR ROLEPLAY")
+  teks("JAWAB PERTANYAAN DENGAN BENAR", 0.5, 0.20, 0.60, 255, 210, 90, true)
+  teks("MAKA ANDA AKAN MENDAPATKAN:", 0.5, 0.25, 0.60, 255, 210, 90, true)
+  local hadiahInfo = { "Motor " .. STARTER_MOTOR:upper(), rupiah(STARTER_UANG) .. " uang tunai" }
+  for _, it in ipairs(STARTER_ITEM) do hadiahInfo[#hadiahInfo + 1] = it[3] .. " x" .. it[2] end
+  for i, b in ipairs(hadiahInfo) do
+    local y = 0.34 + (i - 1) * 0.062
+    N.DRAW_RECT(0.5, y + 0.020, 0.44, 0.052, 36, 42, 54, 255)
+    teks(b, 0.5, y, 0.46, 255, 255, 255, true)
+  end
+  teks("Jawab benar minimal " .. LULUS_MIN .. " dari " .. #daftar .. " soal.", 0.5, 0.68, 0.42, 200, 200, 200, true)
   N.DRAW_RECT(0.5, 0.80, 0.30, 0.055, 235, 235, 235, 255)
   teks("X : MULAI", 0.5, 0.783, 0.45, 20, 20, 20, true)
 end
 
 local function gambarSoal()
   local s = daftar[nomor]
-  latar("KUESIONER ROLEPLAY")
+  latar("PERTANYAAN SEPUTAR ROLEPLAY")
   teks(string.format("Pertanyaan %d dari %d", nomor, #daftar), 0.17, 0.165, 0.38, 170, 200, 230, false)
   -- bar kemajuan
   N.DRAW_RECT(0.5, 0.205, 0.66, 0.008, 50, 60, 75, 255)
@@ -258,7 +258,7 @@ local function gambarSoal()
 end
 
 local function gambarHasil()
-  latar("HASIL KUESIONER")
+  latar("HASIL PERTANYAAN")
   local total = #daftar
   teks(string.format("Nilai kamu: %d dari %d benar", benar, total), 0.5, 0.20, 0.6, 255, 255, 255, true)
   if lulus then
@@ -309,7 +309,7 @@ local function pasangBlipKuis()
   N.SET_BLIP_SCALE(b, 1.0)
   N.SET_BLIP_AS_SHORT_RANGE(b, true)
   N.BEGIN_TEXT_COMMAND_SET_BLIP_NAME("STRING")
-  N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME("Kuesioner Roleplay")
+  N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME("Pertanyaan Seputar Roleplay")
   N.END_TEXT_COMMAND_SET_BLIP_NAME(b)
   if BLIP_AMAN then BLIP_AMAN[b] = true end
   blipKuis = b
@@ -364,7 +364,7 @@ CreateThread(function()
           end
           if d < JARAK_AKSI and GetGameTimer() - siapSejak > 4000
              and ya(N.IS_PED_ON_FOOT(ped)) and not ya(N.IS_PED_RAGDOLL(ped)) then
-            teks("D-pad KANAN: Kuesioner Roleplay", 0.5, 0.90, 0.40, 255, 255, 255, true)
+            teks("D-pad KANAN: Pertanyaan Seputar Roleplay", 0.5, 0.90, 0.40, 255, 255, 255, true)
             if AKSI and AKSI.tekan() then
               acak()
               fase = "intro"
