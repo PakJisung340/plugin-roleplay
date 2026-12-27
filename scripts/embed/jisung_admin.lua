@@ -268,6 +268,7 @@ local function munculkanMobil(d)
   mobilAdmin, mobilKu = hasil, hasil
   if DUNIA and DUNIA.daftarDinas then
     DUNIA.daftarDinas(hasil, { ganti = function(baru) mobilAdmin, mobilKu = baru, baru end })
+    if MODIF and MODIF.simpan then MODIF.simpan(hasil) end
   end
   pesan = d.label .. " siap"
 end
@@ -295,6 +296,7 @@ local KENDARAAN = {
     N.SET_VEHICLE_MOD_KIT(v, 0)
     for _, t in ipairs({ 11, 12, 13, 15, 16 }) do N.SET_VEHICLE_MOD(v, t, N.GET_NUM_VEHICLE_MODS(v, t) - 1, false) end
     N.TOGGLE_VEHICLE_MOD(v, 18, true)
+    if MODIF and MODIF.simpan then MODIF.simpan(v) end
   end),
   aksi("Max semua tuning", function()
     local v = mobil(); if not v then return end
@@ -304,6 +306,7 @@ local KENDARAAN = {
       if n > 0 then N.SET_VEHICLE_MOD(v, t, n - 1, false) end
     end
     N.TOGGLE_VEHICLE_MOD(v, 18, true)
+    if MODIF and MODIF.simpan then MODIF.simpan(v) end
   end),
 }
 
