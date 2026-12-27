@@ -728,10 +728,10 @@ function VEHICLESHOP.beri(id, siapa, platCustom)    -- id = id= di resource.cfg
   end)
   return true
 end
--- kendaraan langsung muncul di koordinat pos ({x,y,z,h}), TIDAK masuk garasi: sama seperti keluarkanMobil (hasil beli) tapi pemain tidak
--- dimasukkan ke kendaraan. Tercatat sebagai milik pemain (status di luar garasi, plat baru) sehingga bisa disimpan ke garasi nanti.
+-- kendaraan langsung muncul di koordinat pos ({x,y,z,h}), TIDAK masuk garasi: sama seperti keluarkanMobil (hasil beli) dan pemain hanya
+-- dimasukkan ke kendaraan kalau naik = true. Tercatat sebagai milik pemain (status di luar garasi, plat baru) sehingga bisa disimpan ke garasi nanti.
 -- Dipanggil dari thread (menunggu model dimuat). true kalau kendaraan berhasil dibuat.
-function VEHICLESHOP.beriLangsung(model, pos, siapa)
+function VEHICLESHOP.beriLangsung(model, pos, siapa, naik)
   if not aktif() then return false end
   local data
   for _, v in ipairs(KENDARAAN) do if v.model == model then data = v break end end
@@ -754,6 +754,10 @@ function VEHICLESHOP.beriLangsung(model, pos, siapa)
     milik[#milik + 1] = { model = hash(model), plat = angka, warna = 0, luar = 1 }   -- luar = di luar garasi
     simpanMilik()
     if DUNIA and DUNIA.daftar then DUNIA.daftar(v, angka) end
+  end
+  if naik then
+    N.SET_PED_INTO_VEHICLE(N.PLAYER_PED_ID(), v, -1)       -- langsung jadi pengendara
+    N.SET_VEHICLE_ENGINE_ON(v, true, true, false)
   end
   lapor((siapa or "admin") .. " memberimu " .. data.name .. "\nplat " .. VEHICLESHOP.angkaKePlat(angka))
   return true
