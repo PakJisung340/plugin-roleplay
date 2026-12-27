@@ -120,10 +120,27 @@ local function pulihkan()
   N.SET_ENTITY_HEALTH(me(), N.GET_ENTITY_MAX_HEALTH(me()))
 end
 
+local sedangHidupkan = false
 local function hidupkan()
-  if not N.IS_ENTITY_DEAD(me()) then pulihkan(); return end
-  local x, y, z = N.GET_ENTITY_COORDS(me(), true)
-  N.NETWORK_RESURRECT_LOCAL_PLAYER(x, y, z, N.GET_ENTITY_HEADING(me()), true, false)
+  -- sekarat: transisi layar hitam sudah dijalankan kematian.lua
+  if KEMATIAN and KEMATIAN.sekarat then pulihkan(); return end
+  if sedangHidupkan then return end
+  sedangHidupkan = true
+  CreateThread(function()
+    local function ya(v) return v == true or (type(v) == "number" and v ~= 0) end
+    N.DO_SCREEN_FADE_OUT(1500)
+    local t = GetGameTimer()
+    while not ya(N.IS_SCREEN_FADED_OUT()) and GetGameTimer() - t < 3000 do Wait(0) end
+    if ya(N.IS_ENTITY_DEAD(me())) then
+      local x, y, z = N.GET_ENTITY_COORDS(me(), true)
+      N.NETWORK_RESURRECT_LOCAL_PLAYER(x, y, z, N.GET_ENTITY_HEADING(me()), true, false)
+      Wait(0)
+    end
+    pulihkan()
+    Wait(2500)
+    N.DO_SCREEN_FADE_IN(2500)
+    sedangHidupkan = false
+  end)
 end
 
 local function beriSenjata(nama)
