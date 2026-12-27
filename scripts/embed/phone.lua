@@ -1755,6 +1755,7 @@ local menuTerakhirAt = -100000       -- terakhir kali ada menu lain terbuka (men
 local MENU_JEDA_MS = 350
 
 local function menuLainTerbukaLangsung()
+  if MODIF and MODIF.terbuka and MODIF.terbuka() then return true end   -- menu modif mekanik memakai D-pad atas
   for _, m in ipairs(MENU_LAIN) do
     local t = _G[m[1]]
     local f = type(t) == "table" and t[m[2]]
