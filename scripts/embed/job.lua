@@ -668,6 +668,9 @@ function JOB.pesan(isi, dari)
     if RADIO then RADIO.bicaraTeman(tonumber(t[2]), t[3] == "1") end
   elseif cmd == "kunci_mobil" then                      -- lucky_menu.lua: bunyi kunci mobil pemain lain
     if KUNCI_SUARA then KUNCI_SUARA.teman(tonumber(t[2]), tonumber(t[3])) end
+  elseif cmd == "dorong_mobil" then                     -- lucky_menu.lua: mobil parkir didorong pemain lain
+    local p, x, y, z, h = math.tointeger(tonumber(t[2])), tonumber(t[3]), tonumber(t[4]), tonumber(t[5]), tonumber(t[6])
+    if p and x and y and z and h and DUNIA and DUNIA.didorong then DUNIA.didorong(p, x + 0.0, y + 0.0, z + 0.0, h + 0.0) end
   elseif cmd and cmd:sub(1, 7) == "rampok_" then
     if RAMPOK then RAMPOK.pesan(t, dari) end
   elseif cmd == "sekarat" then
