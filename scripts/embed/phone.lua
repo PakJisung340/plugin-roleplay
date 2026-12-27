@@ -1561,6 +1561,16 @@ function PHONE.buka(layar)
   bunyi("Pull_Out", "Phone_SoundSet_Default")
 end
 
+-- pesan warga ke layanan ikut masuk ke aplikasi Pesan petugas, atas nama nomor pengirim
+function PHONE.pesanLayananMasuk(nomor, teks)
+  data.pesan[#data.pesan + 1] = { ts = 0, arah = "i", lawan = nomor, teks = teks, baca = false }
+end
+
+function PHONE.bukaPesan(nomor)
+  PHONE.buka("pesan")
+  if ui then ui.lawan = nomor; keLayar("thread") end
+end
+
 function PHONE.tutup()
   if not ui then return end
   kamBersih()
