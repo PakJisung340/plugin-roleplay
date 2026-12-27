@@ -242,6 +242,49 @@ function DUNIA.daftar(v, plat)
   laporMobil(plat, 2, d)
 end
 
+-- Aku memakai SALINAN mobil pemain lain yang belum punya plat di layarku (mis. mekanik naik ke mobil pelanggan untuk dimodif):
+-- cocokkan dengan mobil yang sudah tercatat (model sama, paling dekat), supaya tidak didaftarkan sebagai mobil kedua.
+function DUNIA.kenali(v)
+  if not (ada(v) and aktif()) then return nil end
+  local ada_plat = platDari(v)
+  if ada_plat then return ada_plat end
+  local salinan = false
+  for _, k in ipairs(ROLEPLAY.parkir or {}) do salinan = salinan or k.veh == v end
+  if not salinan then return nil end              -- kendaraan biasa / spawn: bukan salinan, biarkan
+  local model = hash32(N.GET_ENTITY_MODEL(v))
+  local x, y, z = N.GET_ENTITY_COORDS(v, true)
+  local plat, terdekat = nil, 15.0
+  local function coba(p, m, px, py, pz)
+    if hash32(m) ~= model or not (px and py and pz) then return end
+    local j = dist(x, y, z, px, py, pz)
+    if j < terdekat then plat, terdekat = p, j end
+  end
+  for p, d in pairs(dunia) do
+    if not ada(d.e) then coba(p, d.model, d.x, d.y, d.z)
+    elseif kosong(d.e) and not kuTempati(d.e) then coba(p, d.model, N.GET_ENTITY_COORDS(d.e, true)) end
+  end
+  for p, t in pairs(target) do
+    if not dunia[p] then coba(p, t.model, t.x, t.y, t.z) end
+  end
+  if not plat then return nil end
+  local d = dunia[plat]
+  if not d then d = { dinas = target[plat].dinas, bbm = target[plat].bbm }; dunia[plat] = d end
+  if d.e and d.e ~= v then hapusEntitasLokal(d.e) end
+  d.e, d.auth, d.lahir, d.lapor, d.beku = v, true, GetGameTimer(), 0, false
+  simpanPose(d)
+  target[plat] = nil
+  ROLEPLAY.lupakanParkir(v)
+  pcall(function()
+    local teks = VEHICLESHOP.angkaKePlat(plat)
+    N.SET_VEHICLE_NUMBER_PLATE_TEXT(v, teks)
+    VEHICLESHOP.catatPlat(v, teks)
+  end)
+  hubungkanGarasi(plat, v)
+  local k = dinasKu[plat]
+  if k and k.ganti then pcall(k.ganti, v) end
+  return plat
+end
+
 -- Pemilik mengunci / membuka kendaraan (lucky_menu.lua): laporkan SEKARANG. Kalau entitasnya bayangan dari snapshot (bukan yang
 -- kulaporkan), pemilik yang menguncinya otomatis jadi pemegang laporannya, supaya status kunci sampai ke semua pemain.
 function DUNIA.kunciUbah(v)
@@ -548,7 +591,7 @@ local function tick(now)
   local sedangDi
   if ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) then
     local v = N.GET_VEHICLE_PED_IS_IN(ped, false)
-    if ada(v) and N.GET_PED_IN_VEHICLE_SEAT(v, -1) == ped then sedangDi = platDari(v) end
+    if ada(v) and N.GET_PED_IN_VEHICLE_SEAT(v, -1) == ped then sedangDi = DUNIA.kenali(v) or platDari(v) end
     -- salinan parkir dibuat dengan sirine dibisukan: selama aku sopirnya, suaranya harus terdengar
     if ada(v) and N.GET_PED_IN_VEHICLE_SEAT(v, -1) == ped then N.SET_VEHICLE_HAS_MUTED_SIRENS(v, false) end
   end
