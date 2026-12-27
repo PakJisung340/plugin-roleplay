@@ -1368,10 +1368,50 @@ local function ambilGambar(jam, filter)
   end)
 end
 
+-- album: semua foto yang tersimpan di Galeri GTA (lama dan baru), dimuat satu per satu dari penyimpanan game
+local album = { slot = {}, i = 1, sibuk = false, pesan = "", tampil = false }
+
+local function albumMuat(arah)          -- arah nil = baca ulang daftar, mulai dari foto pertama di daftar
+  if album.sibuk or memotret then return end
+  album.sibuk, album.tampil, album.pesan = true, false, "Memuat foto..."
+  CreateThread(function()
+    local ok, e = pcall(function()
+      if not arah then
+        album.slot, album.i = {}, 1
+        N.CLEAR_STATUS_OF_SORTED_LIST_OPERATION()
+        local daftarOk = ya(N.QUEUE_OPERATION_TO_CREATE_SORTED_LIST_OF_PHOTOS(false))
+          and tungguFoto(function() return N.GET_STATUS_OF_SORTED_LIST_OPERATION(false) end)
+        if not daftarOk then album.pesan = "Galeri GTA tidak bisa dibaca"; return end
+        for slot = 0, (tonumber(N.GET_MAXIMUM_NUMBER_OF_PHOTOS()) or 0) - 1 do
+          if ya(N.DOES_THIS_PHOTO_SLOT_CONTAIN_A_VALID_PHOTO(slot)) then album.slot[#album.slot + 1] = slot end
+        end
+      elseif #album.slot > 0 then
+        album.i = (album.i - 1 + arah) % #album.slot + 1
+      end
+      local slot = album.slot[album.i]
+      if not slot then album.pesan = "Belum ada foto di Galeri GTA"; return end
+      fotoMemori = nil
+      N.FREE_MEMORY_FOR_LOW_QUALITY_PHOTO()
+      N.FREE_MEMORY_FOR_HIGH_QUALITY_PHOTO()
+      if ya(N.LOAD_HIGH_QUALITY_PHOTO(slot))
+        and tungguFoto(function() return N.GET_LOAD_HIGH_QUALITY_PHOTO_STATUS(slot) end)
+        and ya(N.BEGIN_CREATE_LOW_QUALITY_COPY_OF_PHOTO(0))
+        and tungguFoto(N.GET_STATUS_OF_CREATE_LOW_QUALITY_COPY_OF_PHOTO) then
+        album.tampil, album.pesan = true, ""
+      else
+        album.pesan = "Foto ini gagal dimuat"
+      end
+      N.FREE_MEMORY_FOR_HIGH_QUALITY_PHOTO()
+    end)
+    album.sibuk = false
+    if not ok then album.pesan = "Foto gagal dimuat"; if log then log("album: " .. tostring(e)) end end
+  end)
+end
+
 local function jepret()
   local now = GetGameTimer()
   if #data.foto >= MAKS_FOTO then lapor("Galeri penuh (" .. MAKS_FOTO .. " foto). Hapus foto lama dulu.", "error"); return end
-  if memotret or now - kam.tJepret < 2500 then return end
+  if memotret or album.sibuk or now - kam.tJepret < 2500 then return end
   kam.tJepret, kam.flash = now, now
   bunyi("Camera_Shoot", "Phone_SoundSet_Franklin")
   local hh, mm = JAM_NYATA()
@@ -1484,7 +1524,8 @@ local function galeri()
   if n == 0 then
     T("Belum ada foto.", 215, 380, 20, C.abu, "tengah")
     T("Ambil foto lewat aplikasi Kamera.", 215, 416, 15, C.abu, "tengah")
-    petunjuk("O kembali")
+    petunjuk("Kotak gambar foto    O kembali")
+    if tekan(203) then keLayar("album"); albumMuat() end
     if tekan(202) then kembali() end
     return
   end
@@ -1510,7 +1551,8 @@ local function galeri()
       end
     end
   end
-  petunjuk("X buka    O kembali")
+  petunjuk("X buka    Kotak gambar foto    O kembali")
+  if tekan(203) then keLayar("album"); albumMuat(); return end
   if tekan(172) then ui.sel = math.max(1, ui.sel - 3) end
   if tekan(173) then ui.sel = math.min(n, ui.sel + 3) end
   if tekan(174) then ui.sel = math.max(1, ui.sel - 1) end
@@ -1644,12 +1686,27 @@ local function lihatFoto()
   if tekan(202) then kembali() end
 end
 
+local function layarAlbum()
+  N.HIDE_HUD_AND_RADAR_THIS_FRAME()
+  if album.tampil then
+    N.DRAW_LOW_QUALITY_PHOTO_TO_PHONE(false, 0)
+  else
+    layarRect(0, 0, 1, 1, 0, 0, 0, 230)
+    layarTeks(album.pesan, 0.5, 0.48, 0.45, C.putih, true)
+  end
+  local nomor = #album.slot > 0 and (album.i .. " / " .. #album.slot .. "    ") or ""
+  layarTeks(nomor .. "Kiri/kanan foto lain    O kembali", 0.5, 0.955, 0.34, C.putih, true)
+  if tekan(174) then albumMuat(-1) end
+  if tekan(175) then albumMuat(1) end
+  if tekan(202) then kembali() end
+end
+
 local LAYAR = {
   home = home, telepon = telepon, panggilan = layarPanggilan, kontak = kontak, kontak_aksi = kontakAksi, pesan = pesan, thread = thread,
   pilih_kontak = pilihKontak,
   bagi = layarBagi, nomor_masuk = layarNomorMasuk, nomor_aksi = layarNomorAksi,
   bank = bank, bank_kontak = bankKontak, twitter = function() feed("twitter") end, yellow = function() feed("yellow") end,
-  kalkulator = kalkulator, gps = gps, setelan = setelan, kamera = kamera, galeri = galeri, foto = fotoDetail, lihatfoto = lihatFoto, layanan = layarLayanan,
+  kalkulator = kalkulator, gps = gps, setelan = setelan, kamera = kamera, galeri = galeri, foto = fotoDetail, lihatfoto = lihatFoto, album = layarAlbum, layanan = layarLayanan,
 }
 
 local function bisaBuka()
@@ -1811,7 +1868,7 @@ CreateThread(function()
           if k >= 1 then ui.tBuka = nil else geser = (1 - k) ^ 3 * 0.55 end
         end
         SY0 = SYB + geser
-        local penuhLayar = ui.layar == "kamera" or ui.layar == "lihatfoto"
+        local penuhLayar = ui.layar == "kamera" or ui.layar == "lihatfoto" or ui.layar == "album"
         if not penuhLayar then
           badan()
           if ui.layar ~= "home" then R(0, 0, 430, 860, C.bg) end
