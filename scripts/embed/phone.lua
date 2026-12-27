@@ -115,6 +115,101 @@ local function namaKontak(nomor)
   return nomor
 end
 
+local function posisi()
+  local a, b, c = N.GET_ENTITY_COORDS(N.PLAYER_PED_ID(), true)
+  if type(a) == "table" then return tonumber(a.x or a[1]) or 0, tonumber(a.y or a[2]) or 0, tonumber(a.z or a[3]) or 0 end
+  return tonumber(a) or 0, tonumber(b) or 0, tonumber(c) or 0
+end
+
+---------------------------------------------------------------- berbagi lokasi
+-- Pesan lokasi = SMS "@LOK <lid> <x> <y> <live 0/1>"; posisi live datang lewat baris "L" (phone_server.py).
+local LOK = { live = {}, tanda = {}, buf = native.alloc(4) }   -- live[lid] = { x, y, sampai, tUpdate, arah, lawan }; tanda[nomor] = blip
+
+function LOK.baca(teks)
+  local lid, x, y, lv = tostring(teks):match("^@LOK (%d+) (%-?%d+) (%-?%d+) ([01])$")
+  if not lid then return nil end
+  local l = LOK.live[tonumber(lid)]
+  return { x = l and l.x or tonumber(x), y = l and l.y or tonumber(y), live = lv == "1", aktif = l }
+end
+
+function LOK.ringkas(teks)
+  local p = LOK.baca(teks)
+  if not p then return teks end
+  return p.live and "Lokasi live" or "Lokasi"
+end
+
+function LOK.jarak(p)
+  local x, y = posisi()
+  local d = math.sqrt((p.x - x) ^ 2 + (p.y - y) ^ 2)
+  if d >= 1000 then return string.format("%.1f km dari kamu", d / 1000) end
+  return floor(d) .. " m dari kamu"
+end
+
+-- satu blip per pengirim, di lokasi TERAKHIR-nya; tetap ada sesudah live selesai
+function LOK.hapusTanda(nomor)
+  local b = LOK.tanda[nomor]
+  if not b then return end
+  BLIP_AMAN[b] = nil
+  if ya(N.DOES_BLIP_EXIST(b)) then
+    native.poke(LOK.buf, "i32", b)                 -- REMOVE_BLIP menerima pointer, bukan handle
+    N.REMOVE_BLIP(LOK.buf)
+  end
+  LOK.tanda[nomor] = nil
+end
+
+function LOK.tandai(nomor, x, y)
+  local b = LOK.tanda[nomor]
+  if b and ya(N.DOES_BLIP_EXIST(b)) then
+    N.SET_BLIP_COORDS(b, x + 0.0, y + 0.0, 0.0)
+    return
+  end
+  if b then BLIP_AMAN[b] = nil end
+  b = N.ADD_BLIP_FOR_COORD(x + 0.0, y + 0.0, 0.0)
+  N.SET_BLIP_SPRITE(b, 1)
+  N.SET_BLIP_COLOUR(b, 3)
+  N.SET_BLIP_AS_SHORT_RANGE(b, false)
+  N.BEGIN_TEXT_COMMAND_SET_BLIP_NAME("STRING")
+  N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME("Lokasi " .. namaKontak(nomor))
+  N.END_TEXT_COMMAND_SET_BLIP_NAME(b)
+  BLIP_AMAN[b] = true
+  LOK.tanda[nomor] = b
+end
+
+-- live selesai: titik terakhir disimpan di pesan obrolannya
+function LOK.selesai(lid, x, y)
+  for _, p in ipairs(data.pesan) do
+    if p.teks:match("^@LOK " .. lid .. " ") then p.teks = string.format("@LOK %d %d %d 1", lid, x, y) end
+  end
+  LOK.live[lid] = nil
+end
+
+function LOK.update(v)
+  local lid, x, y, sisa, arah, lawan = v:match("^(%d+)|(%-?%d+)|(%-?%d+)|(%d+)|([io])|(%d+)$")
+  if not lid then return end
+  lid, x, y, sisa = tonumber(lid), tonumber(x), tonumber(y), tonumber(sisa)
+  if sisa <= 0 then
+    LOK.selesai(lid, x, y)
+    if arah == "i" and LOK.tanda[lawan] then LOK.tandai(lawan, x, y) end
+    return
+  end
+  local l = LOK.live[lid] or {}
+  LOK.live[lid] = l
+  local now = GetGameTimer()
+  l.x, l.y, l.arah, l.lawan, l.sampai, l.tUpdate = x, y, arah, lawan, now + sisa * 1000, now
+  if arah == "i" then LOK.tandai(lawan, x, y) end
+end
+
+-- live tanpa paket penutup (relay restart) berakhir di titik terakhir; keluar roleplay: semua tanda dibuang
+function LOK.periksa()
+  local now = GetGameTimer()
+  for lid, l in pairs(LOK.live) do
+    if now >= l.sampai or now - l.tUpdate > 20000 then LOK.selesai(lid, l.x, l.y) end
+  end
+  if not aktif() then
+    for nomor in pairs(LOK.tanda) do LOK.hapusTanda(nomor) end
+  end
+end
+
 local function uang(n) return "$" .. tostring(floor(n or 0)) end
 
 local function belumDibaca()
@@ -413,12 +508,21 @@ function PHONE.terima(isi)
       local dari, nama, teks = v:match("^(%d+)|([^|]*)|(.*)$")
       if dari then
         local lihat = ui and ui.layar == "thread" and ui.lawan == dari
+        local lok = LOK.baca(teks)
+        if lok then LOK.tandai(dari, lok.x, lok.y) end
         data.pesan[#data.pesan + 1] = { ts = 0, arah = "i", lawan = dari, teks = teks, baca = lihat and true or false }
         if lihat then kirim("mb " .. dari) else
-          lapor("Pesan dari " .. namaKontak(dari) .. "\n" .. potong(teks, 14, 700), "info")
+          lapor("Pesan dari " .. namaKontak(dari) .. "\n" .. potong(LOK.ringkas(teks), 14, 700), "info")
           bunyi("Text_Arrive_Tone")
         end
       end
+    elseif t == "o" then                                   -- lokasi yang baru kukirim
+      local nomor, teks = v:match("^(%d+)|(.*)$")
+      if nomor then data.pesan[#data.pesan + 1] = { ts = 0, arah = "o", lawan = nomor, teks = teks, baca = true } end
+    elseif t == "L" then
+      LOK.update(v)
+    elseif t == "X" then
+      lapor(v, "error")
     elseif t == "R" then                                   -- telepon masuk
       local nomor, nama = v:match("^(%d+)|(.*)$")
       if nomor then
@@ -1011,7 +1115,7 @@ local function pesan()
   local items = { { judul = "+ Pesan baru", warna = C.biru, aksi = function() keLayar("pilih_kontak") end } }
   for _, c in ipairs(percakapan()) do
     items[#items + 1] = {
-      judul = namaKontak(c.lawan), sub = (c.akhir.arah == "o" and "Kamu: " or "") .. c.akhir.teks, ikon = "ic_pesan",
+      judul = namaKontak(c.lawan), sub = (c.akhir.arah == "o" and "Kamu: " or "") .. LOK.ringkas(c.akhir.teks), ikon = "ic_pesan",
       kanan = c.baru > 0 and (c.baru .. " baru") or nil, warna = c.baru > 0 and C.hijau or C.putih,
       aksi = function() ui.lawan = c.lawan; keLayar("thread") end,
     }
@@ -1059,7 +1163,12 @@ local function thread()
   local i = #msgs - (ui.geser or 0)
   while i >= 1 and y > 118 do
     local p = msgs[i]
+    local lok = LOK.baca(p.teks)
     local baris = bungkus(p.teks, 27)
+    if lok then
+      local status = not lok.live and "Lokasi" or lok.aktif and ("LIVE " .. detik(math.max(0, lok.aktif.sampai - GetGameTimer()))) or "Live berakhir"
+      baris = { status, LOK.jarak(lok) }
+    end
     local h = #baris * 24 + 22
     local masuk = p.arah == "i"
     local w = 300
@@ -1073,7 +1182,8 @@ local function thread()
   if #msgs == 0 then T("Belum ada pesan. Tekan X untuk menulis.", 215, 400, 16, C.abu, "tengah") end
   RR(14, 770, 402, 50, C.kartu)
   T("X  Masukkan pesan...", 215, 795, 18, C.biru, "tengah")
-  petunjuk("X tulis    O kembali    Atas/Bawah gulir")
+  petunjuk("X tulis   Kotak lokasi   O kembali")
+  if tekan(203) then keLayar("lokasi") end
   if tekan(172) then ui.geser = math.min((ui.geser or 0) + 1, math.max(0, #msgs - 1)) end
   if tekan(173) then ui.geser = math.max((ui.geser or 0) - 1, 0) end
   if tekan(201) then
@@ -1081,6 +1191,52 @@ local function thread()
     if teks then PHONE.kirimSms(lawan, teks); ui.geser = 0 end
   end
   if tekan(202) then ui.dibaca = nil; kembali() end
+end
+
+-- menu lokasi dari dalam obrolan (Kotak)
+function LOK.menu()
+  local lawan = ui.lawan
+  if not lawan then kembali(); return end
+  judul("Lokasi", potong(namaKontak(lawan), 15, 110))
+  local function bagi(menit)
+    if pesawat then lapor("Mode pesawat aktif", "warning"); return end
+    kirim("lk " .. lawan .. "|" .. menit)
+    ui.geser = 0
+    kembali()
+  end
+  local items = {
+    { judul = "Kirim lokasi saat ini", ikon = "ic_gps", aksi = function() bagi(0) end },
+    { judul = "Lokasi live 5 menit", ikon = "ic_gps", aksi = function() bagi(5) end },
+    { judul = "Lokasi live 15 menit", ikon = "ic_gps", aksi = function() bagi(15) end },
+  }
+  for i = #data.pesan, 1, -1 do                  -- lokasi terakhir dari lawan bicara
+    local p = data.pesan[i]
+    local lok = p.lawan == lawan and p.arah == "i" and LOK.baca(p.teks)
+    if lok then
+      local sedangLive = false
+      for _, l in pairs(LOK.live) do
+        if l.arah == "i" and l.lawan == lawan then lok.x, lok.y, sedangLive = l.x, l.y, true end
+      end
+      if LOK.tanda[lawan] and not sedangLive then
+        items[#items + 1] = { judul = "Hapus tanda di peta", warna = C.merah, aksi = function() LOK.hapusTanda(lawan); kembali() end }
+      end
+      items[#items + 1] = { judul = "Tandai lokasinya di peta", sub = LOK.jarak(lok), ikon = "ic_gps", aksi = function()
+          N.SET_NEW_WAYPOINT(lok.x + 0.0, lok.y + 0.0)
+          lapor("Waypoint dipasang ke " .. namaKontak(lawan), "success")
+        end }
+      break
+    end
+  end
+  for _, l in pairs(LOK.live) do
+    if l.arah == "o" and l.lawan == lawan then
+      items[#items + 1] = { judul = "Hentikan lokasi live", warna = C.merah, aksi = function() kirim("lx " .. lawan); kembali() end }
+      break
+    end
+  end
+  gambarDaftar(items, 108, 76, 9)
+  petunjuk()
+  navDaftar(items, 9)
+  if ui and tekan(202) then kembali() end
 end
 
 ---------------------------------------------------------------- layar: bank
@@ -1265,7 +1421,7 @@ local function setelan()
       end },
     { judul = "Mode pesawat", kanan = pesawat and "Aktif" or "Mati", ikon = "ic_setelan", aksi = function()
         pesawat = not pesawat
-        if pesawat then tutupPanggilan() end
+        if pesawat then tutupPanggilan(); kirim("lx *") end
       end },
     { judul = "Nada dering dan notifikasi", kanan = senyap and "Mati" or "Aktif", ikon = "ic_setelan", aksi = function() senyap = not senyap end },
     { judul = "Sinkron ulang dengan server", ikon = "ic_setelan", aksi = function() kirim("n"); lapor("Menyinkronkan...", "info") end },
@@ -1285,12 +1441,6 @@ end
 -- Selfie: stik kanan geser bidikan, D-pad atas / bawah dekat / jauh.
 -- X jepret, Segitiga belakang / selfie, kiri / kanan (atau L1 / R1) ganti filter, O kembali ke ponsel.
 -- Nama timecycle modifier di FILTER adalah filter kamera ponsel bawaan GTA; kalau satu nama tidak dikenal game, filter itu tampil seperti Normal.
-local function posisi()
-  local a, b, c = N.GET_ENTITY_COORDS(N.PLAYER_PED_ID(), true)
-  if type(a) == "table" then return tonumber(a.x or a[1]) or 0, tonumber(a.y or a[2]) or 0, tonumber(a.z or a[3]) or 0 end
-  return tonumber(a) or 0, tonumber(b) or 0, tonumber(c) or 0
-end
-
 local function namaLokasi()
   local x, y = posisi()
   local terbaik, jarak = nil, 700.0
@@ -1703,7 +1853,7 @@ end
 
 local LAYAR = {
   home = home, telepon = telepon, panggilan = layarPanggilan, kontak = kontak, kontak_aksi = kontakAksi, pesan = pesan, thread = thread,
-  pilih_kontak = pilihKontak,
+  pilih_kontak = pilihKontak, lokasi = LOK.menu,
   bagi = layarBagi, nomor_masuk = layarNomorMasuk, nomor_aksi = layarNomorAksi,
   bank = bank, bank_kontak = bankKontak, twitter = function() feed("twitter") end, yellow = function() feed("yellow") end,
   kalkulator = kalkulator, gps = gps, setelan = setelan, kamera = kamera, galeri = galeri, foto = fotoDetail, lihatfoto = lihatFoto, album = layarAlbum, layanan = layarLayanan,
@@ -1979,5 +2129,12 @@ CreateThread(function()
     else
       Wait(100)
     end
+  end
+end)
+
+CreateThread(function()
+  while true do
+    Wait(1000)
+    LOK.periksa()
   end
 end)
