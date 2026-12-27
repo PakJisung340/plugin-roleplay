@@ -427,7 +427,8 @@ function ANIMSYNC.hapus(p)
 end
 function ANIMSYNC.pasang(ped, anim, dict)
   local tablet = dict == "amb@code_human_in_bus_passenger_idles@female@tablet@idle_a"   -- tablet menu pause (pausemenu.lua)
-  if not tablet and anim ~= "cellphone_text_read_base" and anim ~= "cellphone_call_listen_base" then return end
+  if not tablet and anim ~= "cellphone_text_read_base" and anim ~= "cellphone_call_listen_base"
+     and anim ~= "cellphone_photo_idle" and not (dict == "cellphone@self" and anim == "selfie") then return end
   if ANIMSYNC.prop[ped] then return end
   ANIMSYNC.prop[ped] = 0
   CreateThread(function()
