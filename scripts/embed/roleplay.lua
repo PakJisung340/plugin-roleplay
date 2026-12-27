@@ -5,7 +5,7 @@ local SERVER_IP = "116.212.73.219"
 local PORT      = 47777
 local SEND_MS   = 50      -- kirim 20x per detik
 local LOST_MS   = 120000  -- teman dianggap keluar setelah diam selama ini (panjang, supaya pause/buka map tidak dianggap keluar)
-local FREEZE_MS = 700     -- data teman berhenti selama ini = dia sedang pause/buka map: tahan di tempat
+local FREEZE_MS = 1500    -- data teman berhenti selama ini = dia sedang pause/buka map: tahan di tempat
 local KOSONGKAN = true    -- false = lalu lintas normal
 local BLOKIR_MOD = true   -- true = pemain yang memuat PRX di DAFTAR_BLOKIR tidak bisa Roleplay
 -- Nama modul yang diblokir, TANPA .prx/.sprx, huruf besar/kecil bebas. Modul lain dibiarkan.
@@ -784,6 +784,28 @@ function GH.geserKe(ped, tx, ty, tz, k)   -- dekatkan ped ke target sebesar k (0
   N.SET_ENTITY_COORDS_NO_OFFSET(ped, x + (tx - x) * k, y + (ty - y) * k, z + (tz - z) * k, false, false, false)
 end
 
+-- Haluskan posisi & putaran pemain lain: paket datang tidak rata (ping naik-turun), jadi target tidak boleh
+-- langsung lompat ke paket terbaru. Tiap frame target meluncur searah kecepatannya, lalu selisihnya dikejar pelan.
+function ROLEPLAY.haluskan(now, P, r, tx, ty, tz)
+  local s = P.halus
+  local laju = math.sqrt(r.vx * r.vx + r.vy * r.vy + r.vz * r.vz)
+  local dt = s and (now - s.at) / 1000.0 or 0.0
+  if not s or dt > 0.5 or s.veh ~= r.veh or dist(s.x, s.y, s.z, tx, ty, tz) > 8.0 + laju * 0.4 then
+    s = { x = tx, y = ty, z = tz, rx = r.rx, ry = r.ry, rz = r.rz }   -- baru / teleport: langsung
+    P.halus = s
+  else
+    local a = 1.0 - math.exp(-dt * 8.0)
+    local age = math.min(now - r.at, 250) / 1000.0
+    local maju = age < 0.25 and dt or 0.0                             -- paket telat: berhenti memperkirakan
+    local x, y, z = s.x + r.vx * maju, s.y + r.vy * maju, s.z + r.vz * maju
+    s.x, s.y, s.z = x + (tx - x) * a, y + (ty - y) * a, z + (tz - z) * a
+    local function sudut(dari, ke) return dari + ((ke - dari + 180.0) % 360.0 - 180.0) * (1.0 - math.exp(-dt * 14.0)) end
+    if r.veh ~= 0 then s.rx, s.ry, s.rz = sudut(s.rx, r.rx), sudut(s.ry, r.ry), sudut(s.rz, r.rz) end
+  end
+  s.at, s.veh = now, r.veh
+  return s.x, s.y, s.z, s, laju
+end
+
 local function updateSatu(now, P, dekat)
   local r = P.remote
   if now - P.lastRecv > LOST_MS then
@@ -943,13 +965,15 @@ local function updateSatu(now, P, dekat)
     local x, y, z = N.GET_ENTITY_COORDS(P.veh, true)
     -- memindah posisi tiap frame membuat roda diam (terlihat saat bonceng). Pindah paksa hanya kalau tertinggal jauh;
     -- selisih kecil dikejar lewat kecepatan, dan SET_VEHICLE_FORWARD_SPEED memutar rodanya.
+    local s, laju
+    tx, ty, tz, s, laju = ROLEPLAY.haluskan(now, P, r, tx, ty, tz)
     local ex, ey, ez = tx - x, ty - y, tz - z
-    if dist(x, y, z, tx, ty, tz) > 5.0 then
+    if dist(x, y, z, tx, ty, tz) > 8.0 + laju * 0.3 then
       N.SET_ENTITY_COORDS_NO_OFFSET(P.veh, tx, ty, tz, false, false, false)
       ex, ey, ez = 0.0, 0.0, 0.0
     end
-    N.SET_ENTITY_ROTATION(P.veh, r.rx, r.ry, r.rz, 2, true)
-    local h = math.rad(r.rz)
+    N.SET_ENTITY_ROTATION(P.veh, s.rx, s.ry, s.rz, 2, true)
+    local h = math.rad(s.rz)
     N.SET_VEHICLE_FORWARD_SPEED(P.veh, -r.vx * math.sin(h) + r.vy * math.cos(h))
     N.SET_ENTITY_VELOCITY(P.veh, r.vx + ex * 4.0, r.vy + ey * 4.0, r.vz + ez * 4.0)
     return
@@ -958,13 +982,14 @@ local function updateSatu(now, P, dekat)
   -- jatuh / tertabrak (gerak.lua): biarkan ragdoll berjalan
   if JATUH and JATUH.tahan and not N.IS_PED_IN_ANY_VEHICLE(P.ped, false) and JATUH.tahan(now, P, tx, ty, tz) then return end
 
+  tx, ty, tz = ROLEPLAY.haluskan(now, P, r, tx, ty, tz)
   local x, y, z = N.GET_ENTITY_COORDS(P.ped, true)
   local err = dist(x, y, z, tx, ty, tz)
   local speed = math.sqrt(r.vx^2 + r.vy^2)
   local mf = P.mf                             -- keadaan gerak dari paket "G" (diisi gerak.lua): loncat, panjat, renang, guling, sprint
   TB.selesai(now, P)                          -- berhenti berkelahi kalau sudah tidak ada ayunan baru
   local berkelahi = P.melee and P.melee.aktif
-  if err > 4.0 or N.IS_PED_IN_ANY_VEHICLE(P.ped, false) then
+  if err > 6.0 or N.IS_PED_IN_ANY_VEHICLE(P.ped, false) then
     if N.IS_PED_IN_ANY_VEHICLE(P.ped, false) then N.CLEAR_PED_TASKS_IMMEDIATELY(P.ped) else N.CLEAR_PED_TASKS(P.ped) end
     N.SET_ENTITY_COORDS_NO_OFFSET(P.ped, tx, ty, tz, false, false, false)
     if P.melee then P.melee.aktif = false end   -- task melee ikut terhapus: dimulai lagi di ayunan berikutnya
