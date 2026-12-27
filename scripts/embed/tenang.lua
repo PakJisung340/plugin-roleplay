@@ -40,12 +40,52 @@ local function matikanParasut(pid)
   N.REMOVE_ALL_PICKUPS_OF_TYPE(native.joaat("PICKUP_PARACHUTE"))
 end
 
--- jerigen bawaan GTA: pickup-nya dihapus dan tidak bisa dibawa (bensin plugin tidak memakai jerigen)
-local function matikanJerigen()
+-- item lantai bawaan GTA (rompi armor dan jerigen bensin): pickup dihapus, tidak bisa dipungut, dan propnya disembunyikan.
+-- Armor dari plugin (menu admin, job) tidak disentuh. Bensin plugin tidak memakai jerigen.
+local PICKUP_LANTAI = { "PICKUP_ARMOUR_STANDARD", "PICKUP_VEHICLE_ARMOUR_STANDARD", "PICKUP_WEAPON_PETROLCAN" }
+local PROP_LANTAI = { "prop_armour_pickup", "prop_bodyarmour_02", "prop_bodyarmour_03", "prop_bodyarmour_04",
+  "prop_bodyarmour_05", "prop_bodyarmour_06", "w_am_jerrycan" }
+local bufProp, cekItem, itemMati = nil, -100000, false
+
+local function aturIzinPickup(pid, boleh)
+  for _, nama in ipairs(PICKUP_LANTAI) do N.SET_PLAYER_PERMITTED_TO_COLLECT_PICKUPS_OF_TYPE(pid, native.joaat(nama), boleh) end
+  for _, nama in ipairs(PROP_LANTAI) do N.SET_LOCAL_PLAYER_PERMITTED_TO_COLLECT_PICKUPS_WITH_MODEL(native.joaat(nama), boleh) end
+end
+
+local function matikanItemLantai(pid)
   local ped = N.PLAYER_PED_ID()
   local jerigen = native.joaat("WEAPON_PETROLCAN")
-  N.REMOVE_ALL_PICKUPS_OF_TYPE(native.joaat("PICKUP_WEAPON_PETROLCAN"))
   if ya(N.HAS_PED_GOT_WEAPON(ped, jerigen, false)) then N.REMOVE_WEAPON_FROM_PED(ped, jerigen) end
+
+  local now = GetGameTimer()
+  if now - cekItem < 500 then return end
+  cekItem = now
+
+  if not itemMati then                       -- cukup sekali: sembunyikan prop bawaan map di seluruh peta
+    itemMati = true
+    for _, nama in ipairs(PROP_LANTAI) do N.CREATE_MODEL_HIDE(0.0, 0.0, 0.0, 10000.0, native.joaat(nama), true) end
+  end
+  aturIzinPickup(pid, false)
+  for _, nama in ipairs(PICKUP_LANTAI) do N.REMOVE_ALL_PICKUPS_OF_TYPE(native.joaat(nama)) end
+
+  -- sisa objek di dekat pemain (mis. pickup yang dijatuhkan NPC) dihapus satu per model tiap putaran
+  bufProp = bufProp or native.alloc(4)
+  local x, y, z = N.GET_ENTITY_COORDS(ped, true)
+  for _, nama in ipairs(PROP_LANTAI) do
+    local o = N.GET_CLOSEST_OBJECT_OF_TYPE(x, y, z, 60.0, native.joaat(nama), false, false, false)
+    if o and o ~= 0 and ya(N.DOES_ENTITY_EXIST(o)) and not ya(N.IS_ENTITY_ATTACHED(o)) then
+      N.SET_ENTITY_AS_MISSION_ENTITY(o, true, true)
+      native.poke(bufProp, "i32", o)
+      N.DELETE_OBJECT(bufProp)
+    end
+  end
+end
+
+local function pulihkanItemLantai(pid)
+  if not itemMati then return end
+  itemMati = false
+  for _, nama in ipairs(PROP_LANTAI) do N.REMOVE_MODEL_HIDE(0.0, 0.0, 0.0, 10000.0, native.joaat(nama), false) end
+  aturIzinPickup(pid, true)
 end
 
 CreateThread(function()
@@ -59,7 +99,7 @@ CreateThread(function()
       matikanRadio()
       matikanParasut(pid)
       N.DISABLE_PLAYER_VEHICLE_REWARDS(pid)                 -- tanpa ini naik mobil polisi dapat shotgun gratis (per frame)
-      matikanJerigen()
+      matikanItemLantai(pid)
       local now = GetGameTimer()
       if now - lambat >= 1000 then
         lambat = now
@@ -75,6 +115,7 @@ CreateThread(function()
       for i = 1, 15 do N.ENABLE_DISPATCH_SERVICE(i, true) end
       N.SET_FRONTEND_RADIO_ACTIVE(true)
       N.SET_AUTO_GIVE_PARACHUTE_WHEN_ENTER_PLANE(pid, true)
+      pulihkanItemLantai(pid)
     end
     Wait(0)
   end
