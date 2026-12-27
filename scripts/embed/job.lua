@@ -934,28 +934,66 @@ local function aksiSita(v)
   lapor("kendaraan disita")
 end
 
+-- muatan masih benar-benar menempel? (kalau lepas lewat jalur lain, dianggap sudah turun)
+function JOB.adaMuatan()
+  if muatan and not (ada(muatan) and ada(JOB.fbMuat) and ya(N.IS_ENTITY_ATTACHED_TO_ENTITY(muatan, JOB.fbMuat))) then muatan = nil end
+  return muatan ~= nil
+end
+
+-- flatbed untuk dimuati dari darat: truk yang terakhir dinaiki, truk dinas, atau flatbed terdekat (maks 20 m dari mobilnya)
+function JOB.cariFlatbed(v)
+  local model = native.joaat("flatbed")
+  local vx, vy, vz = N.GET_ENTITY_COORDS(v, true)
+  local function cocok(fb)
+    if not ada(fb) or fb == v or not samaModel(N.GET_ENTITY_MODEL(fb), model) then return false end
+    local x, y, z = N.GET_ENTITY_COORDS(fb, true)
+    return jarak(vx, vy, vz, x, y, z) < 20.0
+  end
+  local fb = N.GET_VEHICLE_PED_IS_IN(me(), true)
+  if cocok(fb) then return fb end
+  if cocok(kendaraanKerja) then return kendaraanKerja end
+  fb = N.GET_CLOSEST_VEHICLE(vx, vy, vz, 20.0, model, 70)
+  if cocok(fb) then return fb end
+end
+
+function JOB.naikDerek(v, fb)
+  if JOB.adaMuatan() then lapor("flatbed masih ada muatan, turunkan dulu"); return end
+  if not (ada(v) and ada(fb)) or v == fb then lapor("tidak ada kendaraan yang bisa dinaikkan"); return end
+  if samaModel(N.GET_ENTITY_MODEL(v), native.joaat("flatbed")) then lapor("flatbed tidak bisa mengangkut flatbed"); return end
+  local sopir = N.GET_PED_IN_VEHICLE_SEAT(v, -1)
+  if sopir and sopir ~= 0 then lapor("kendaraan masih ada sopirnya"); return end
+  N.FREEZE_ENTITY_POSITION(v, false)                          -- mobil parkir jauh bisa sedang dibekukan
+  N.ATTACH_ENTITY_TO_ENTITY(v, fb, 20, -0.5, -5.0, 1.0, 0.0, 0.0, 0.0, false, false, false, false, 20, true)
+  Wait(100)
+  if not ya(N.IS_ENTITY_ATTACHED_TO_ENTITY(v, fb)) then lapor("gagal menaikkan kendaraan, coba lagi"); return end
+  muatan, JOB.fbMuat = v, fb
+  if DUNIA and DUNIA.derekMulai then DUNIA.derekMulai(v, fb) end
+  lapor("kendaraan dinaikkan ke flatbed")
+end
+
+function JOB.turunDerek()
+  if not JOB.adaMuatan() then lapor("flatbed tidak ada muatan"); return end
+  local v, fb = muatan, JOB.fbMuat
+  N.DETACH_ENTITY(v, true, true)
+  local x, y, z = N.GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(fb, -0.5, -12.0, 0.0)
+  N.SET_ENTITY_COORDS_NO_OFFSET(v, x, y, z, false, false, false)
+  N.SET_VEHICLE_ON_GROUND_PROPERLY(v, 5.0)
+  muatan = nil
+  if DUNIA and DUNIA.derekSelesai then DUNIA.derekSelesai() end
+  lapor("kendaraan diturunkan")
+end
+
+-- dari kursi sopir: angkut mobil yang ada di belakang truk
 local function aksiFlatbed()
   local ped = me()
   if not ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) then return end
   local fb = N.GET_VEHICLE_PED_IS_IN(ped, false)
   if not samaModel(N.GET_ENTITY_MODEL(fb), native.joaat("flatbed")) then lapor("hanya untuk truk flatbed"); return end
-  if ada(muatan) then
-    N.DETACH_ENTITY(muatan, true, true)
-    local x, y, z = N.GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(fb, -0.5, -12.0, 0.0)
-    N.SET_ENTITY_COORDS_NO_OFFSET(muatan, x, y, z, false, false, false)
-    N.SET_VEHICLE_ON_GROUND_PROPERLY(muatan, 5.0)
-    muatan = nil
-    if DUNIA and DUNIA.derekSelesai then DUNIA.derekSelesai() end
-    lapor("kendaraan diturunkan")
-  else
-    local x, y, z = N.GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(fb, 0.0, -7.0, 0.0)
-    local v = DUNIA and DUNIA.cariDerek and DUNIA.cariDerek(x, y, z, fb) or N.GET_CLOSEST_VEHICLE(x, y, z, 6.0, 0, 70)
-    if not ada(v) or v == fb then lapor("tidak ada kendaraan di belakang flatbed"); return end
-    N.ATTACH_ENTITY_TO_ENTITY(v, fb, 20, -0.5, -5.0, 1.0, 0.0, 0.0, 0.0, false, false, false, false, 20, true)
-    muatan = v
-    if DUNIA and DUNIA.derekMulai then DUNIA.derekMulai(v, fb) end
-    lapor("kendaraan dinaikkan ke flatbed")
-  end
+  if JOB.adaMuatan() then JOB.turunDerek(); return end
+  local x, y, z = N.GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(fb, 0.0, -7.0, 0.0)
+  local v = DUNIA and DUNIA.cariDerek and DUNIA.cariDerek(x, y, z, fb) or N.GET_CLOSEST_VEHICLE(x, y, z, 6.0, 0, 70)
+  if not ada(v) or v == fb then lapor("tidak ada kendaraan di belakang flatbed"); return end
+  JOB.naikDerek(v, fb)
 end
 
 local function dalamFlatbed()
@@ -1255,7 +1293,15 @@ function menuMekanik(v)
     item[#item + 1] = { "Bersihkan kendaraan", function() aksiBersih(v) end }
     item[#item + 1] = { "Buka kunci kendaraan", function() aksiBukaKunci(v) end }
     item[#item + 1] = { "Sita kendaraan", function() aksiSita(v) end }
+    if not JOB.adaMuatan() and not samaModel(N.GET_ENTITY_MODEL(v), native.joaat("flatbed")) then
+      item[#item + 1] = { "Naikkan ke flatbed", function()
+        local fb = JOB.cariFlatbed(v)
+        if not fb then lapor("parkir flatbed dulu di dekat mobil ini"); return end
+        JOB.naikDerek(v, fb)
+      end }
+    end
   end
+  if JOB.adaMuatan() then item[#item + 1] = { "Turunkan dari flatbed", function() JOB.turunDerek() end } end
   item[#item + 1] = { "Taruh objek (kerucut, barikade)", function() menuObjek({ "kerucut", "barikade" }) end }
   item[#item + 1] = { "Kirim tagihan", function() menuTagih() end }
   item[#item + 1] = { "Tutup", function() end }
@@ -1908,7 +1954,7 @@ local function tindakanLapangan()
     if dekatTeman(3.0) then return "[D-pad Kanan] Jual ke teman", menuJual end
   end
   if bekerja(2) then
-    if dalamFlatbed() then return "[D-pad Kanan] Flatbed: " .. (ada(muatan) and "turunkan" or "naikkan"), aksiFlatbed end
+    if dalamFlatbed() then return "[D-pad Kanan] Flatbed: " .. (JOB.adaMuatan() and "turunkan" or "naikkan"), aksiFlatbed end
     local v = kendaraanTerdekat()
     if v then return "[D-pad Kanan] Menu mekanik", function() menuMekanik(v) end end
   end
