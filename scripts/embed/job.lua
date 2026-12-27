@@ -45,11 +45,7 @@ local TOMBOL_MENU    = 204        -- SEGITIGA: dipakai hanya bersama L1 (menu jo
 local RADIUS         = 1.8        -- jarak berdiri di lingkaran
 local TARIF_DASAR    = 200         -- taxi (antar teman): argo awal
 local TARIF_METER    = 1.0       -- taxi (antar teman): tambahan per meter ($8 per 100 m)
-local UPAH_REVIVE    = 2000       -- medis: upah menolong pasien sekarat (Config.ReviveReward esx_ambulancejob)
-local UPAH_HEAL      = 0          -- medis: esx_ambulancejob tidak memberi upah untuk heal (hanya revive)
 -- obati kecil = darah + maksimal/8, obati besar = penuh (esx_ambulancejob:heal 'small' / 'big')
-local UPAH_SERVIS    = 500        -- mechanic: upah memperbaiki kendaraan rusak milik teman / kendaraan di jalan
-local JEDA_SERVIS_MS = 120000     -- kendaraan yang sama baru bisa dibayar lagi setelah ini
 local BORGOL_MAKS_MS = 600000     -- borgol lepas sendiri setelah ini
 local TAWARAN_MS     = 25000      -- tawaran / tagihan hangus setelah ini
 -- (HUD job kini digambar ala esx_customui di gambarHud; uang tidak ditampilkan)
@@ -568,7 +564,6 @@ local sekaratDari = {}              -- id pemain -> { x, y, z, at }: pasien yang
 local tawaran                      -- tawaran untuk kita: { jenis = barang | rekrut | tagihan, at, ... }
 local meter                        -- taxi: { tarif, x, y, z }
 local penumpang = false            -- kita sedang naik taxi teman
-local servisTerakhir = {}          -- handle kendaraan -> waktu terakhir dibayar
 
 local function cariBarang(kode)
   for _, b in ipairs(BARANG) do if b.kode == kode then return b end end
@@ -739,7 +734,6 @@ function JOB.pesan(isi, dari)
     if INVENTORY then INVENTORY.balasan(cmd, t[2], t[3], dari) end
   elseif cmd == "heal_ok" then
     if t[3] == "1" then
-      if UPAH_HEAL > 0 then JOB.tambahUang(UPAH_HEAL) end
       lapor("kamu telah mengobati pasien")             -- _U('heal_complete')
     else lapor("pasien tidak sadar") end               -- _U('player_not_conscious')
   elseif cmd == "masuk_mobil" then
@@ -829,7 +823,7 @@ function JOB.pesan(isi, dari)
     kabarkan("perbaiki_ok " .. (rusak and "1" or "0"))
     if rusak then lapor("kendaraanmu diperbaiki mechanic") end
   elseif cmd == "perbaiki_ok" then
-    if t[2] == "1" then JOB.tambahUang(UPAH_SERVIS); lapor("servis selesai\n+" .. rupiah(UPAH_SERVIS))
+    if t[2] == "1" then lapor("servis selesai")
     else lapor("kendaraan tidak rusak") end
   elseif cmd == "tx_naik" then
     if bekerja(4) and ya(N.IS_PED_IN_ANY_VEHICLE(me(), false)) then
@@ -860,38 +854,26 @@ function JOB.pesan(isi, dari)
 end
 
 ---------------------------------------------------------------- aksi lapangan
--- seperti esx_ambulancejob: revive butuh 1 medikit, heal kecil butuh 1 perban (bandage), heal besar butuh 1 medikit;
--- item dibaca dari inventory dokter dan berkurang setelah tindakan selesai. Semua tindakan 10 detik.
-local function punyaItem(kode, pesan)
-  if INVENTORY and INVENTORY.jumlah and INVENTORY.jumlah(kode) > 0 then return true end
-  lapor(pesan)
-  return false
-end
-
+-- Medis (job whitelist) menolong dan mengobati tanpa item: inventory tidak diperiksa dan tidak dikurangi. Semua tindakan 10 detik.
 local function aksiMedis()
-  if not punyaItem("medikit", "kamu tidak punya medikit") then return end              -- _U('not_enough_medikit')
   local sasaran = ROLEPLAY.temanId()
   if not (sasaran and sekaratDari[sasaran]) then lapor("pemain itu tidak pingsan"); return end   -- _U('player_not_unconscious')
   lapor("revive sedang berlangsung")                                                  -- _U('revive_inprogress')
   local ok = progres("Sedang Menyembuhkan", 10000, "mini@cpr@char_a@cpr_str", "cpr_pumpchest")
-  if ok and sasaran and ROLEPLAY.temanId() == sasaran and dekatTeman(4.0) and sekaratDari[sasaran]
-     and INVENTORY.kurang("medikit", 1) then
+  if ok and sasaran and ROLEPLAY.temanId() == sasaran and dekatTeman(4.0) and sekaratDari[sasaran] then
     ROLEPLAY.kirimJob("revive", sasaran)
-    JOB.tambahUang(UPAH_REVIVE)
-    lapor("kamu telah menolong pasien\n+" .. rupiah(UPAH_REVIVE))
+    lapor("kamu telah menolong pasien")
   end
 end
 
 local function aksiObati(level)
   if not dekatTeman(4.0) then lapor("dekati pasien dulu"); return end
-  local kode = level == 2 and "medikit" or "perban"
-  if not punyaItem(kode, level == 2 and "kamu tidak punya medikit" or "kamu tidak punya perban") then return end
   local sasaran = ROLEPLAY.temanId()
   if sasaran and sekaratDari[sasaran] then lapor("pasien tidak sadar, gunakan revive"); return end   -- _U('player_not_conscious')
   lapor("kamu sedang mengobati")                                                       -- _U('heal_inprogress')
   if not progres(level == 2 and "Sedang Menyembuhkan luka berat" or "Sedang menyembuhkan luka kecil", 10000,
                  "amb@medic@standing@tendtodead@idle_a", "idle_a") then return end
-  if sasaran and ROLEPLAY.temanId() == sasaran and dekatTeman(5.0) and INVENTORY.kurang(kode, 1) then
+  if sasaran and ROLEPLAY.temanId() == sasaran and dekatTeman(5.0) then
     ROLEPLAY.kirimJob("heal " .. level, sasaran)
   end
 end
@@ -918,18 +900,10 @@ local function aksiServis(v)
     kabarkan("perbaiki")
     return
   end
-  local sekarang = GetGameTimer()
-  local rusak = (N.GET_VEHICLE_BODY_HEALTH(v) or 1000.0) < 950.0 or (N.GET_VEHICLE_ENGINE_HEALTH(v) or 1000.0) < 950.0
   N.SET_VEHICLE_FIXED(v)
   N.SET_VEHICLE_DEFORMATION_FIXED(v)
   N.SET_VEHICLE_DIRT_LEVEL(v, 0.0)
-  if rusak and sekarang - (servisTerakhir[v] or -JEDA_SERVIS_MS) >= JEDA_SERVIS_MS then
-    servisTerakhir[v] = sekarang
-    JOB.tambahUang(UPAH_SERVIS)
-    lapor("servis selesai\n+" .. rupiah(UPAH_SERVIS))
-  else
-    lapor("kendaraan sudah diperbaiki")
-  end
+  lapor("kendaraan sudah diperbaiki")
 end
 
 local function aksiBersih(v)
