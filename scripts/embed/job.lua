@@ -670,7 +670,10 @@ function JOB.pesan(isi, dari)
     if KUNCI_SUARA then KUNCI_SUARA.teman(tonumber(t[2]), tonumber(t[3])) end
   elseif cmd == "dorong_mobil" then                     -- lucky_menu.lua: mobil parkir didorong pemain lain
     local p, x, y, z, h = math.tointeger(tonumber(t[2])), tonumber(t[3]), tonumber(t[4]), tonumber(t[5]), tonumber(t[6])
-    if p and x and y and z and h and DUNIA and DUNIA.didorong then DUNIA.didorong(p, x + 0.0, y + 0.0, z + 0.0, h + 0.0) end
+    local ay, oz = tonumber(t[7]), tonumber(t[8])
+    if p and x and y and z and h and ay and oz and DUNIA and DUNIA.didorong then
+      DUNIA.didorong(dari, p, x + 0.0, y + 0.0, z + 0.0, h + 0.0, ay + 0.0, oz + 0.0, t[9] == "1")
+    end
   elseif cmd and cmd:sub(1, 7) == "rampok_" then
     if RAMPOK then RAMPOK.pesan(t, dari) end
   elseif cmd == "sekarat" then
