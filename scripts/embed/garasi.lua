@@ -65,6 +65,7 @@ local GARASI_LIST = {
 local ASURANSI_LIST = {
   { nama = "Los_Santos", Marker = { 252.29, 2596.87, 43.82 },                     Spawner = { 258.66, 2589.82, 43.95 },                     Heading = 6.54 },
   { nama = "Paleto_Bay", Marker = { -358.689453125, 6061.7368164063, 30.500108718872 }, Spawner = { -357.16009521484, 6070.4580078125, 31.498247146606 }, Heading = 317.33 },
+  { nama = "Davis",      Marker = { 409.131378, -1622.89417, 28.7812977 },         Spawner = { 409.131378, -1622.89417, 28.7812977 },         Heading = 230.0 },
 }
 
 ---------------------------------------------------------------- locale (teks server ini, dari locales/en.lua)
