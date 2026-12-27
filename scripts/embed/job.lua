@@ -899,8 +899,10 @@ local function milikTeman(v)
 end
 
 local function aksiServis(v)
+  JOB.servisSelesai = false
   local punyaTeman = milikTeman(v)
   if not progres("Memperbaiki kendaraan...", 6000, "mini@repair", "fixing_a_ped") then return end
+  JOB.servisSelesai = true
   if DUNIA and DUNIA.siarPerbaikan then DUNIA.siarPerbaikan(v) end     -- semua pemain ikut melihat mobilnya utuh
   if punyaTeman then
     N.SET_VEHICLE_FIXED(v)
@@ -912,6 +914,15 @@ local function aksiServis(v)
   N.SET_VEHICLE_DEFORMATION_FIXED(v)
   N.SET_VEHICLE_DIRT_LEVEL(v, 0.0)
   lapor("kendaraan sudah diperbaiki")
+end
+
+-- Kit Perbaikan dipakai dari inventory (warga biasa). Mechanic tetap memperbaiki lewat menu mekanik tanpa item.
+-- true = kendaraan diperbaiki (item terpakai); false = tidak ada kendaraan / dibatalkan (item dikembalikan).
+function JOB.pakaiKit()
+  local v = kendaraanTerdekat()
+  if not v then lapor("berdiri di dekat kendaraan yang mau diperbaiki"); return false end
+  aksiServis(v)
+  return JOB.servisSelesai == true
 end
 
 local function aksiBersih(v)
@@ -1590,6 +1601,15 @@ function K.menuAksi(st)
   local item = { { state.duty and "Duty: ON  (matikan)" or "Duty: OFF  (nyalakan)", function() K.toggleDuty() end } }
   if state.job == 2 and st.kend then
     item[#item + 1] = { "Ambil kendaraan", function() K.menuKendaraan(st.kend[1].p, false) end }
+  end
+  if state.job == 2 then                       -- locker mekanik: kit untuk dijual / diberikan ke warga (inventory, R1)
+    item[#item + 1] = { "Locker: ambil Kit Perbaikan", function()
+      if not bekerja(2) then lapor("locker hanya untuk mechanic yang sedang duty"); return end
+      if not INVENTORY then return end
+      if INVENTORY.jumlah("kitperbaikan") >= 5 then lapor("maksimal bawa 5 Kit Perbaikan")
+      elseif INVENTORY.tambah("kitperbaikan", 1) then lapor("Kit Perbaikan diambil")
+      else lapor("inventory penuh") end
+    end }
   end
   if K.boss() then item[#item + 1] = { "Boss menu", function() K.menuBoss() end } end
   item[#item + 1] = { "Tutup", function() end }
