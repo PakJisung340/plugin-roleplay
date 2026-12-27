@@ -19,7 +19,7 @@ TITIK[2]={grade={{"recrue","Recruit"},{"novice","Novice"},{"experimente","Experi
  stasiun={{nama="Bengkel",aksi={{x=-347.53,y=-133.21,z=39.1}},kend={{s={x=-358.31,y=-124.78,z=39.70},p={{x=-358.31,y=-124.78,z=39.70,h=90}}}},simpan={{x=-369.72,y=-107.70,z=38.68}}}}}
 TITIK[4]={grade={{"recrue","Recruit"},{"novice","Cabby"},{"experimente","Experienced"},{"uber","Uber Cabby"},{"boss","Lead Cabby"}},
  stasiun={
-  {nama="Pangkalan Taxi",cloak={{x=904.92,y=-149.24,z=74.17}},aksi={{x=909.26,y=-152.3,z=74.17}},kend={{s={x=886.46,y=-160.14,z=76.9},p={{x=897.01,y=-153.65,z=76.57,h=329.09}}}},simpan={{x=896.8,y=-152.97,z=75.5}}}},
+  {nama="Pangkalan Taxi",cloak={{x=903.6039,y=-165.705444,z=74.36428}},aksi={{x=894.884338,y=-179.135956,z=74.1708}},kend={{s={x=897.4386,y=-182.458984,z=74.11979},p={{x=897.4386,y=-182.458984,z=74.11979,h=329.09}}}},simpan={{x=899.3329,y=-179.965927,z=74.11979}}}},
  kendSemua={{"taxi","Taxi"}}}
 TITIK[5]={grade={{"recrue","Recrue"},{"novice","Novice"},{"experimente","Experimente"},{"uber","Uber"},{"boss","Patron"}},
  stasiun={
