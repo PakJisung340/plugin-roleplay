@@ -48,7 +48,7 @@
 
 #define HOOK_EVERY      100000   /* instruksi VM per hook */
 #define BUDGET_HOOKS    50       /* 50 x 100000 = 5 juta instruksi per tick, lalu script dihentikan */
-#define MAX_BLOCKS      64
+#define MAX_BLOCKS      128
 
 static lua_State *L;
 static int g_hook_fires;
