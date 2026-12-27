@@ -58,6 +58,7 @@ CreateThread(function()
       matikanBintang(pid)                                   -- tiap frame: bintang tidak sempat muncul saat menembak
       matikanRadio()
       matikanParasut(pid)
+      N.DISABLE_PLAYER_VEHICLE_REWARDS(pid)                 -- tanpa ini naik mobil polisi dapat shotgun gratis (per frame)
       matikanJerigen()
       local now = GetGameTimer()
       if now - lambat >= 1000 then
