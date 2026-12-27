@@ -6,7 +6,7 @@
 --   * Menu utama "welcome ! what do you want to do ?" dengan tiga pilihan:
 --       1. Toko pakaian (shop_clothes)  : menu skin terbatas (kaus dalam, baju, dekal, lengan, celana, sepatu, kalung, topi, kacamata,
 --                                         rompi, topeng, tas, jam tangan - semua beserta warnanya) -> "setujui pembelian ini?" ya / tidak
---                                         -> uang cukup: pakaian tersimpan, bayar Config.Price (3000), lalu "mau beri nama outfit-mu?"
+--                                         -> uang cukup: pakaian tersimpan, bayar Config.Price (1500), lalu "mau beri nama outfit-mu?"
 --                                         -> ya: ketik nama, outfit masuk lemari. Tidak / uang kurang: pakaian dikembalikan seperti semula.
 --       2. Ganti baju - lemari pakaian  : pilih outfit tersimpan -> langsung dipakai dan disimpan (gratis).
 --       3. Hapus outfit - lemari pakaian: pilih outfit -> dihapus dari lemari.
@@ -26,7 +26,7 @@
 local N = Native
 
 ---------------------------------------------------------------- pengaturan
-local HARGA          = 3000      -- Config.Price
+local HARGA          = 1500      -- Config.Price
 local JARAK_AKSI     = 1.8       -- meter dari NPC (qtarget distance = 1.5)
 local JARAK_MUNCUL   = 110.0     -- NPC dibuat saat pemain sedekat ini (asli: semua dibuat sekaligus; PS4 tidak kuat 14 ped jauh)
 local JARAK_HILANG   = 160.0     -- NPC dihapus lagi saat pemain sejauh ini
