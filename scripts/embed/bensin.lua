@@ -21,7 +21,7 @@ local CONFIG = {
   JarakPompa      = 5.0,      -- pumpDistance < 5.0
   JarakKendaraan  = 5.0,      -- kendaraan harus sedekat ini dari pemain
   PenuhDi         = 95.0,     -- GetVehicleFuelLevel < 95 baru boleh diisi
-  BiayaBagi       = 1.5,      -- extraCost = fuelToAdd / 1.5
+  BiayaBagi       = 0.5,      -- extraCost = fuelToAdd / 1.5
 }
 
 -- RPM tidak bisa dibaca di PS4: beban mesin diperkirakan dari kecepatan (0..1) dengan batas kecepatan ini (m/s)
