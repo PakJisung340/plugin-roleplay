@@ -692,6 +692,7 @@ function JOB.pesan(isi, dari)
       local b = buatBlip(x + 0.0, y + 0.0, z + 0.0, 1, 5, "Panggilan warga")
       blipLayanan, layananDari = b, dari
       N.SET_NEW_WAYPOINT(x + 0.0, y + 0.0)
+      JOB.catatPanggilan(id, dari, t[6] ~= "0" and t[6] or nil, x, y, z)
       lapor("PANGGILAN WARGA\nnomor " .. tostring(t[6] or "-") .. "\nwaypoint dipasang")
       kabarkan("layanan_ok " .. id)                     -- balasan otomatis ke pemanggil (balasKe = pengirim)
       CreateThread(function()
@@ -701,7 +702,7 @@ function JOB.pesan(isi, dari)
     end
   elseif cmd == "layanan_pesan" then                    -- teks dari warga: "layanan_pesan <job> <teks>"
     local id, teks = tonumber(t[2]), isi:match("^%S+%s+%S+%s+(.+)$")
-    if dari and id and teks and bekerja(id) then lapor("PESAN WARGA\n" .. teks) end
+    if dari and id and teks and bekerja(id) then JOB.catatPesan(id, dari, teks) end
   elseif cmd == "layanan_batal" then                    -- pemanggil membatalkan: blip miliknya dihapus
     if dari and dari == layananDari then hapusBlip(blipLayanan); blipLayanan, layananDari = nil, nil end
   elseif cmd == "layanan_ok" then                       -- ada petugas yang menerima panggilanku
@@ -1229,6 +1230,7 @@ end
 
 function menuPolisi()
   local item = {}
+  JOB.itemPesan(item)
   item[#item + 1] = { "Interaksi warga", function() menuWarga() end }
   item[#item + 1] = { "Interaksi kendaraan", function() menuKendaraanPolisi() end }
   item[#item + 1] = { "Penjara", function() JOB.menuPenjara() end }
@@ -1236,6 +1238,57 @@ function menuPolisi()
   item[#item + 1] = { "Kirim tagihan", function() menuTagih() end }
   item[#item + 1] = { "Tutup", function() end }
   bukaMenu("POLISI", item)
+end
+
+---------------------------------------------------------------- pesan warga (kotak masuk per job)
+JOB.pesanWarga = {}   -- [job id] = daftar { dari, nomor, teks, x, y, z }, terbaru di depan (maks 8)
+
+function JOB.catatPanggilan(id, dari, nomor, x, y, z)
+  local d = JOB.pesanWarga[id] or {}
+  JOB.pesanWarga[id] = d
+  table.insert(d, 1, { dari = dari, nomor = nomor, x = x, y = y, z = z })
+  d[9] = nil
+end
+
+function JOB.catatPesan(id, dari, teks)
+  local p
+  for _, m in ipairs(JOB.pesanWarga[id] or {}) do
+    if m.dari == dari and not m.teks then p = m; break end
+  end
+  if not p then JOB.catatPanggilan(id, dari); p = JOB.pesanWarga[id][1] end
+  p.teks = teks
+  if p.nomor and PHONE and PHONE.pesanLayananMasuk then PHONE.pesanLayananMasuk(p.nomor, teks) end
+  lapor("PESAN WARGA" .. (p.nomor and ("\ndari " .. p.nomor) or "") .. "\n" .. teks)
+end
+
+function JOB.menuPesan()
+  local id = state.job
+  local d = JOB.pesanWarga[id] or {}
+  local item = {}
+  for i, m in ipairs(d) do
+    local baris = (m.nomor or "?") .. ": " .. (m.teks or "(panggilan)")
+    if #baris > 30 then baris = baris:sub(1, 28) .. ".." end
+    item[#item + 1] = { baris, function()
+      lapor("dari " .. (m.nomor or "?") .. "\n" .. (m.teks or "(panggilan)"))
+      local aksi = {}
+      if m.nomor and PHONE and PHONE.bukaPesan then aksi[#aksi + 1] = { "Balas lewat SMS", function() PHONE.bukaPesan(m.nomor) end } end
+      if m.x then aksi[#aksi + 1] = { "Pasang waypoint", function() N.SET_NEW_WAYPOINT(m.x + 0.0, m.y + 0.0) end } end
+      aksi[#aksi + 1] = { "Hapus", function()
+        for k, v in ipairs(d) do if v == m then table.remove(d, k); break end end
+        JOB.menuPesan()
+      end }
+      aksi[#aksi + 1] = { "Kembali", function() JOB.menuPesan() end }
+      bukaMenu("PESAN " .. (m.nomor or "?"), aksi)
+    end }
+  end
+  if #d == 0 then lapor("belum ada pesan warga"); return end
+  item[#item + 1] = { "Tutup", function() end }
+  bukaMenu("PESAN WARGA", item)
+end
+
+function JOB.itemPesan(item)
+  local id = state.job
+  item[#item + 1] = { "Pesan warga (" .. #(JOB.pesanWarga[id] or {}) .. ")", function() JOB.menuPesan() end }
 end
 
 ---------------------------------------------------------------- penjara (penjara.lua)
@@ -1276,6 +1329,7 @@ end
 
 function menuMedis()
   local item = {}
+  JOB.itemPesan(item)
   if pasienDekat() then item[#item + 1] = { "Tolong pasien (revive)", function() aksiMedis() end } end
   item[#item + 1] = { "Obati luka ringan", function() aksiObati(1) end }
   item[#item + 1] = { "Obati luka berat", function() aksiObati(2) end }
@@ -1288,6 +1342,7 @@ end
 
 function menuMekanik(v)
   local item = {}
+  JOB.itemPesan(item)
   if v and ada(v) then
     item[#item + 1] = { "Perbaiki kendaraan", function() aksiServis(v) end }
     item[#item + 1] = { "Bersihkan kendaraan", function() aksiBersih(v) end }
@@ -1310,6 +1365,7 @@ end
 
 function menuJual()
   local item = {}
+  JOB.itemPesan(item)
   for _, b in ipairs(BARANG) do
     item[#item + 1] = { b.nama .. "  " .. rupiah(b.harga), function()
       kabarkan("jual " .. b.kode)
@@ -1330,6 +1386,7 @@ function menuUmum()
   if j then
     if bekerja(1) then item[#item + 1] = { "Menu polisi", function() menuPolisi() end } end
     if bekerja(2) then item[#item + 1] = { "Menu mekanik", function() menuMekanik(kendaraanTerdekat()) end } end
+    if state.duty and not j.mafia and state.job >= 1 and state.job <= 5 then JOB.itemPesan(item) end
     if j.mafia and state.duty then item[#item + 1] = { "Menu mafia", function() menuMafia() end } end
     if bekerja(3) then item[#item + 1] = { "Menu medis", function() menuMedis() end } end
     if not j.bebas and (not (TITIK and TITIK[j.id]) or state.grade == #TITIK[j.id].grade - 1) then      -- job bebas dipilih sendiri di Job Center; job whitelist: hanya boss yang merekrut (esx_society)
