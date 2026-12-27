@@ -396,12 +396,15 @@ local ANIMSYNC = { prop = {}, daftar = {
   { "reaction@intimidation@1h", "intro", 50 }, { "reaction@intimidation@1h", "outro", 50 },
   { "rcmjosh4", "josh_leadout_cop2", 48 },
   { "missfinale_c2mcs_1", "fin_c2_mcs_1_camman", 49 }, { "nm", "firemans_carry", 33 },
+  { "clothingtie", "try_tie_positive_a", 49 },      -- memakai bulletproof (inventory.lua)
   { "anim@heists@box_carry@", "idle", 49 },           -- polisi memegang tahanan (seret.lua)
 }, skenario = { "WORLD_HUMAN_STAND_IMPATIENT_UPRIGHT", "CODE_HUMAN_MEDIC_TEND_TO_DEAD" } }
 
 function ANIMSYNC.deteksi()
   if LUCKY_MENU and LUCKY_MENU.emote and LUCKY_MENU.emote() then return nil end   -- emote sudah punya jalur sendiri
   local ped = N.PLAYER_PED_ID()
+  -- isi peluru adalah tugas game (bukan TASK_PLAY_ANIM), jadi dikirim sebagai gerakan isi ulang badan atas
+  if ya(N.IS_PED_RELOADING(ped)) then return "a:weapons@pistol@pistol:reload_aim:48" end
   for _, d in ipairs(ANIMSYNC.daftar) do
     if ya(N.IS_ENTITY_PLAYING_ANIM(ped, d[1], d[2], 3)) then return string.format("a:%s:%s:%d", d[1], d[4] or d[2], d[3]) end
   end
