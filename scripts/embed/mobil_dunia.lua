@@ -366,7 +366,7 @@ function DUNIA.derekMulai(v, fb)
   local plat, platFb = platUntuk(v), platUntuk(fb)
   if not plat then return end
   local d = dunia[plat]
-  if d then d.auth, d.derek = true, true end                   -- selama diderek, posisinya aku yang melaporkan
+  if d then d.auth, d.derek, d.beku = true, true, false end    -- selama diderek, posisinya aku yang melaporkan
   derekKu = { v = v, fb = fb, plat = plat, platFb = platFb or 0, model = hash32(N.GET_ENTITY_MODEL(v)), at = 0 }
 end
 
