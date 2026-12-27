@@ -1071,6 +1071,16 @@ function menuArsenal()
     end }
     end
   end
+  -- perlengkapan inventory: { kode item, nama, batas yang boleh dibawa }
+  for _, p in ipairs({ { "rompi", "Bulletproof", 2 }, { "peluru", "Peluru (Clip)", 5 } }) do
+    item[#item + 1] = { "Ambil " .. p[2], function()
+      if not bekerja(1) then lapor("armory hanya untuk polisi yang sedang duty"); return end
+      if not INVENTORY then return end
+      if INVENTORY.jumlah(p[1]) >= p[3] then lapor("maksimal bawa " .. p[3] .. " " .. p[2])
+      elseif INVENTORY.tambah(p[1], 1) then lapor(p[2] .. " diambil")
+      else lapor("inventory penuh") end
+    end }
+  end
   item[#item + 1] = { "Kembalikan semua senjata", function()
     for _, a in ipairs(ARSENAL) do N.REMOVE_WEAPON_FROM_PED(me(), native.joaat(a[1])) end
     lapor("senjata dikembalikan")
@@ -1594,7 +1604,11 @@ function JOB.bukaBrankas() menuBrankas() end
 -- Black market (port esx_blackmarket): hanya job mafia. Ubah barang dan harga di sini. Dibayar uang tunai.
 JOB.PASAR_GELAP = {
   pos = { x = 1915.44, y = 582.79, z = 175.37 },
-  barang = { { kode = "dietrich", nama = "Lockpick", harga = 2500 } },
+  barang = {
+    { kode = "dietrich", nama = "Lockpick", harga = 2500 },
+    { kode = "rompi", nama = "Bulletproof", harga = 30000 },
+    { kode = "peluru", nama = "Peluru (Clip)", harga = 5000 },
+  },
   senjata = {                                  -- per kategori: { kode, nama, harga, peluru }. Hanya pistol, SMG, dan senapan.
     { "Pistol", {
       { "weapon_pistol", "Pistol", 9000, 60 },
