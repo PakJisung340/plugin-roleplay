@@ -510,8 +510,47 @@ local FILTER = {                       -- { nama, timecycle modifier atau nil, w
 }
 local kam = nil     -- { selfie, filter, geserX, geserY, jarak, flash, tJepret, filterAktif }
 
+-- pose memotret / selfie: dimainkan di pedku dan dikirim ke pemain lain lewat KERJA_SINKRON.
+-- Pilihan pertama dicoba dulu; kalau tidak jalan di game, pakai cadangan (animasi HP yang pasti ada).
+local KAM_POSE = {
+  selfie   = { { "cellphone@self", "selfie" },          { "cellphone@", "cellphone_text_read_base" } },
+  belakang = { { "cellphone@", "cellphone_photo_idle" }, { "cellphone@", "cellphone_text_read_base" } },
+}
+local poseKe = { selfie = 1, belakang = 1 }
+
+local function kamAnimStop()
+  if not (kam and kam.pose) then return end
+  N.STOP_ANIM_TASK(N.PLAYER_PED_ID(), kam.pose[1], kam.pose[2], 2.0)
+  kam.pose = nil
+  if KERJA_SINKRON then KERJA_SINKRON.selesai() end
+end
+
+local function kamAnim(now)
+  local ped = N.PLAYER_PED_ID()
+  if not ya(N.IS_PED_ON_FOOT(ped)) or ya(N.IS_PED_RAGDOLL(ped)) or ya(N.IS_PED_SWIMMING(ped)) then kamAnimStop(); return end
+  local jenis = kam.selfie and "selfie" or "belakang"
+  local p = KAM_POSE[jenis][poseKe[jenis]]
+  if kam.pose ~= p then
+    kamAnimStop()
+    kam.pose, kam.tPose, kam.tMain = p, now, 0
+  end
+  N.REQUEST_ANIM_DICT(p[1])
+  local main = ya(N.IS_ENTITY_PLAYING_ANIM(ped, p[1], p[2], 3))
+  if main then
+    kam.tPose = now
+    if KERJA_SINKRON then KERJA_SINKRON.mulai({ p[1], p[2], 49 }) end
+  elseif now - kam.tPose > 1500 and poseKe[jenis] < #KAM_POSE[jenis] then
+    poseKe[jenis] = poseKe[jenis] + 1
+    if log then log("kamera: animasi " .. p[2] .. " tidak jalan, pakai cadangan") end
+  elseif ya(N.HAS_ANIM_DICT_LOADED(p[1])) and now - kam.tMain > 500 then
+    kam.tMain = now
+    N.TASK_PLAY_ANIM(ped, p[1], p[2], 4.0, -4.0, -1, 49, 0.0, false, false, false)
+  end
+end
+
 local function kamBersih()
   if not kam then return end
+  kamAnimStop()
   N.CELL_CAM_ACTIVATE_SELFIE_MODE(false)
   N.CELL_CAM_ACTIVATE(false, false)
   N.DESTROY_MOBILE_PHONE()
@@ -1309,6 +1348,7 @@ local function kamera()
   end
   local now = GetGameTimer()
   N.HIDE_HUD_AND_RADAR_THIS_FRAME()
+  kamAnim(now)
 
   -- lihat + jalan tetap hidup walau semua kontrol dimatikan oleh loop ponsel
   N.ENABLE_CONTROL_ACTION(0, 30, true); N.ENABLE_CONTROL_ACTION(0, 31, true)
