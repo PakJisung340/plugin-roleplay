@@ -285,6 +285,51 @@ function DUNIA.kenali(v)
   return plat
 end
 
+-- Perbaikan (mekanik / admin) harus terlihat di semua layar: kirim plat, model, dan posisi ke semua pemain.
+function DUNIA.siarPerbaikan(v)
+  if not (ada(v) and aktif() and ROLEPLAY.kirimJob) then return end
+  local plat = DUNIA.kenali(v) or 0
+  local x, y, z = N.GET_ENTITY_COORDS(v, true)
+  local msg = string.format("fixkend %d %d %.1f %.1f %.1f", plat, hash32(N.GET_ENTITY_MODEL(v)), x, y, z)
+  for _ = 1, 2 do ROLEPLAY.kirimJob(msg, "*") end             -- dua kali: UDP bisa hilang
+end
+
+-- diterima job.lua: perbaiki salinan / mobil yang sama di layarku
+function DUNIA.terimaPerbaikan(t)
+  local plat, model = math.tointeger(tonumber(t[2])), math.tointeger(tonumber(t[3]))
+  local x, y, z = tonumber(t[4]), tonumber(t[5]), tonumber(t[6])
+  if not (aktif() and plat and model and x and y and z) then return end
+  local calon = {}                                             -- entitas tanpa plat (salinan / mobilku yang belum tercatat)
+  local function tambah(v) if v and ada(v) and not platDari(v) then calon[v] = true end end
+  for _, m in ipairs((ROLEPLAY.mobilTeman and ROLEPLAY.mobilTeman()) or {}) do tambah(m[2]) end
+  for _, k in ipairs(ROLEPLAY.parkir or {}) do tambah(k.veh) end
+  tambah(ROLEPLAY.mobilKu and ROLEPLAY.mobilKu.e)
+  if ya(N.IS_PED_IN_ANY_VEHICLE(me(), false)) then tambah(N.GET_VEHICLE_PED_IS_IN(me(), false)) end
+
+  local target_v = dunia[plat] and ada(dunia[plat].e) and dunia[plat].e
+  if not target_v then                                         -- plat tidak dikenal: satu kendaraan model sama yang terdekat
+    local terdekat = 8.0
+    for v in pairs(calon) do
+      if hash32(N.GET_ENTITY_MODEL(v)) == model then
+        local vx, vy, vz = N.GET_ENTITY_COORDS(v, true)
+        local j = dist(x, y, z, vx, vy, vz)
+        if j < terdekat then target_v, terdekat = v, j end
+      end
+    end
+  end
+  if not target_v then return end
+  N.SET_VEHICLE_FIXED(target_v)
+  N.SET_VEHICLE_DEFORMATION_FIXED(target_v)
+  N.SET_VEHICLE_ENGINE_HEALTH(target_v, 1000.0)
+  N.SET_VEHICLE_BODY_HEALTH(target_v, 1000.0)
+  N.SET_VEHICLE_PETROL_TANK_HEALTH(target_v, 1000.0)
+  N.SET_VEHICLE_UNDRIVEABLE(target_v, false)
+  N.SET_VEHICLE_DIRT_LEVEL(target_v, 0.0)
+  local d = dunia[plat]
+  if d then d.hp = 1000 end
+  if target[plat] then target[plat].hp = 1000 end
+end
+
 -- Pemilik mengunci / membuka kendaraan (lucky_menu.lua): laporkan SEKARANG. Kalau entitasnya bayangan dari snapshot (bukan yang
 -- kulaporkan), pemilik yang menguncinya otomatis jadi pemegang laporannya, supaya status kunci sampai ke semua pemain.
 function DUNIA.kunciUbah(v)
