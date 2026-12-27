@@ -1653,6 +1653,26 @@ function INVENTORY.lepasSenjata(kode)
   return nama, peluru
 end
 
+-- admin (perintah "hapusinv"): "semua", "inv_<kode>", atau "wp_<nama>"
+function INVENTORY.hapusAdmin(apa)
+  local semua = apa == "semua"
+  local item, senjata = apa:match("^inv_([a-z0-9]+)$"), apa:match("^wp_([a-z0-9_]+)$")
+  if semua or item then
+    for kode in pairs(stok) do
+      if semua or kode == item then stok[kode] = nil end
+    end
+    simpan()
+  end
+  if semua or senjata then
+    local ped = N.PLAYER_PED_ID()
+    for i = 1, #SENJATA do
+      if semua or PENDEK[i] == senjata then N.REMOVE_WEAPON_FROM_PED(ped, HASH_SENJATA[i]) end
+    end
+    if ROLEPLAY.simpanSenjata then ROLEPLAY.simpanSenjata(senjataDiBadan(ped)) end
+  end
+  cacheAt = -10000
+end
+
 function INVENTORY.pasangSenjata(nama, peluru)
   local i = DARI_PENDEK[nama]
   if i then kembalikanSenjata(i, peluru) end
