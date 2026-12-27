@@ -977,6 +977,7 @@ local function updateSatu(now, P, dekat)
       if not loaded(r.veh) then return end
       local v = N.CREATE_VEHICLE(r.veh, tx, ty, tz, r.h, false, false, false)
       if not v or v == 0 then return end
+      if RESOURCE and RESOURCE.samakan then RESOURCE.samakan(v, r.veh) end
       P.veh, P.vehModel = v, r.veh
       if PVP and PVP.lindungiMobil then PVP.lindungiMobil(P.veh) else protect(P.veh) end   -- pvp.lua: bisa rusak karena tembakan
       N.SET_MODEL_AS_NO_LONGER_NEEDED(r.veh)
