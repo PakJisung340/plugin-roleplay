@@ -118,6 +118,8 @@ do
     if d.kode == "peluru" then                -- satu item untuk semua senjata; jumlah isi mengikuti jenis senjata
       d.nama = "Peluru (Clip)"
       d.bahan, d.amunisi, d.ket = false, cocok, "Peluru (pegang senjata, lalu KOTAK)"
+    elseif d.kode == "kitperbaikan" then
+      d.bahan, d.kit, d.ket = false, true, "Perbaiki kendaraan (berdiri di dekatnya, KOTAK)"
     elseif d.kode == "rompi" then
       d.nama = "Bulletproof"
       d.bahan, d.rompi, d.ket = false, true, "Rompi anti peluru (KOTAK pakai, +setengah armor)"
@@ -871,6 +873,21 @@ local function pakaiRompi(it)
   end)
 end
 
+local function pakaiKit(it)
+  if sibuk or (stok[it.kode] or 0) < 1 then return end
+  if sekarat() then notif("tidak bisa memperbaiki saat sekarat"); return end
+  local ped = N.PLAYER_PED_ID()
+  if not ya(N.IS_PED_ON_FOOT(ped)) or ya(N.IS_PED_RAGDOLL(ped)) then notif("turun dari kendaraan dulu"); return end
+  if not (JOB and JOB.pakaiKit) then return end
+  if not INVENTORY.kurang(it.kode, 1) then return end
+  sibuk, terbuka = true, false
+  CreateThread(function()
+    local ok, selesai = pcall(JOB.pakaiKit)
+    if not (ok and selesai) then INVENTORY.tambah(it.kode, 1) end
+    sibuk = false
+  end)
+end
+
 local function pakaiPeluru(it)
   if sibuk or (stok[it.kode] or 0) < 1 then return end
   if sekarat() then notif("tidak bisa mengisi peluru saat sekarat"); return end
@@ -920,6 +937,7 @@ local function pakaiMakanan(it)
   if it.obat then return pakaiObat(it) end
   if it.amunisi then return pakaiPeluru(it) end
   if it.rompi then return pakaiRompi(it) end
+  if it.kit then return pakaiKit(it) end
   if it.bahan then notif(it.nama .. " adalah bahan kerja\ntidak bisa dipakai"); return end
   if STATUS then
     local penuh = (it.lapar <= 0 or STATUS.lapar >= 95) and (it.haus <= 0 or STATUS.haus >= 95)
