@@ -99,6 +99,13 @@ function OBROLAN.tambah(jenis, nama, pesan, jobId)
   while #daftar > MAKS_TAMPIL do table.remove(daftar, 1) end
 end
 
+-- Berita Langit otomatis dari skrip (tanpa nama pengirim), mis. perampokan. Tidak dipotong batas panjang pesan ketikan.
+function OBROLAN.berita(jobId, pesan)
+  local judul = "Berita Langit " .. ((JOB and JOB.namaJob and JOB.namaJob(jobId)) or "Job")
+  daftar[#daftar + 1] = { baris = bungkus(judul .. " | " .. bersihkan(pesan, 200)), warna = WARNA_JOB[jobId] or WARNA.i, at = GetGameTimer() }
+  while #daftar > MAKS_TAMPIL do table.remove(daftar, 1) end
+end
+
 -- paket dari relay: "<b|i>|<nama>|<pesan>"
 function OBROLAN.terima(raw)
   local jenis, nama, pesan = tostring(raw or ""):match("^([bi])|([^|]*)|(.*)$")
