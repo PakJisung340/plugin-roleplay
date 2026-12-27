@@ -1374,6 +1374,64 @@ end
 DOK = { publik = dokPublik, pekerjaan = dokPekerjaan, saya = dokSaya, jalan = dokJalan, terima = dokTerimaPesan }
 end
 
+---------------------------------------------------------------- dorong kendaraan
+DORONG = { jalan = false }
+local DORONG_LAJU = 1.2     -- m/s
+
+function DORONG.mulai(v)
+  if DORONG.jalan then return end
+  local ped, dalam = disini()
+  if dalam then lapor("Turun dulu untuk mendorong") return end
+  if not v then lapor("Tidak ada kendaraan di dekatmu") return end
+  local supir = N.GET_PED_IN_VEHICLE_SEAT(v, -1)
+  if supir and supir ~= 0 then lapor("Kendaraan sedang ada sopirnya") return end
+  local st = N.GET_VEHICLE_DOOR_LOCK_STATUS(v)
+  if st == 2 or st == 4 then lapor("Kendaraan terkunci") return end
+  local x, y, z = N.GET_ENTITY_COORDS(ped, true)
+  local ox, oy, oz = N.GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS(v, x, y, z)
+  if math.abs(oy) < 1.2 then lapor("Berdiri di belakang atau depan kendaraan") return end
+  local arah = oy < 0 and 1.0 or -1.0          -- di belakang: maju, di depan: mundur
+  DORONG.jalan = true
+  CreateThread(function()
+    local ok, err = pcall(function()
+      local dict = "missfinale_c2ig_11"
+      local punya = muatAnim(dict)
+      N.FREEZE_ENTITY_POSITION(v, false)
+      N.SET_VEHICLE_HANDBRAKE(v, false)
+      local jarak = math.max(1.6, math.min(6.0, math.abs(oy)))
+      N.ATTACH_ENTITY_TO_ENTITY(ped, v, 0, 0.0, -arah * jarak, math.max(-0.2, math.min(1.6, oz)),
+        0.0, 0.0, arah > 0 and 0.0 or 180.0, false, false, false, true, 2, true)
+      if punya then N.TASK_PLAY_ANIM(ped, dict, "pushcar_offcliff_m", 2.0, -8.0, -1, 35, 0.0, false, false, false) end
+      lapor("Mendorong kendaraan\nanalog kiri: belok   O: berhenti")
+      local mulai, kirimAt = GetGameTimer(), 0
+      while aktif() and not sekarat() and ada(v) and GetGameTimer() - mulai < 60000 do
+        for _, c in ipairs({ 21, 22, 23, 24, 25, 30, 31, 75 }) do N.DISABLE_CONTROL_ACTION(0, c, true) end
+        local s = N.GET_PED_IN_VEHICLE_SEAT(v, -1)
+        if (s and s ~= 0) or N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 177) == 1
+           or N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 177) == true then break end
+        N.SET_VEHICLE_STEER_BIAS(v, -(N.GET_DISABLED_CONTROL_NORMAL(0, 30) or 0.0))
+        N.SET_VEHICLE_FORWARD_SPEED(v, arah * DORONG_LAJU)
+        local now = GetGameTimer()
+        if now - kirimAt >= 200 then
+          kirimAt = now
+          local plat = DUNIA and DUNIA.dorong and DUNIA.dorong(v)
+          if plat and ROLEPLAY.kirimJob then
+            local vx, vy, vz = N.GET_ENTITY_COORDS(v, true)
+            ROLEPLAY.kirimJob(string.format("dorong_mobil %d %.2f %.2f %.2f %.1f", plat, vx, vy, vz, N.GET_ENTITY_HEADING(v)), "*")
+          end
+        end
+        Wait(0)
+      end
+    end)
+    if not ok then log("lucky_menu: dorong: " .. tostring(err)) end
+    local p = N.PLAYER_PED_ID()
+    N.DETACH_ENTITY(p, true, true)
+    N.CLEAR_PED_TASKS(p)
+    if ada(v) then N.SET_VEHICLE_FORWARD_SPEED(v, 0.0) end
+    DORONG.jalan = false
+  end)
+end
+
 ---------------------------------------------------------------- data menu (urutan irisan searah jarum jam dari atas)
 local function belum(nama, ket) return function() lapor(nama .. ": " .. ket) end end
 local function emote(nama) return function() mainkanEmote(nama) end end
@@ -1433,6 +1491,7 @@ MENU.mobil = {
     { ikon = "kembali", nama = "Kembali",       kembali = true },
     { ikon = "key",     nama = "Kunci / buka",  aksi = kunci },
     { ikon = "trunke",  nama = "Bagasi",        aksi = bagasi },
+    { ikon = "mobil",   nama = "Dorong",        aksi = function() DORONG.mulai(kendaraanDekat()) end },
   } } },
 }
 
