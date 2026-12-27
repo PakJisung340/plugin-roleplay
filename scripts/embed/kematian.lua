@@ -11,7 +11,7 @@
 
 local N = Native
 
-local SEKARAT_DETIK = 60      -- lama menunggu medis sebelum koma
+local SEKARAT_DETIK = 180     -- lama menunggu medis sebelum koma
 local BLUR_MS       = 1000    -- lama layar menjadi blur saat mulai sekarat
 local RAGDOLL_MS    = 2500    -- lama jatuh sebelum berbaring
 local AMBANG_HP     = 101     -- HP segini atau kurang dianggap mati (HP pemain: 100 = mati)
