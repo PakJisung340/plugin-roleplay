@@ -502,7 +502,10 @@ function PHONE.terima(isi)
       local ts, nama, nomor, teks = v:match("^(%d+)|([^|]*)|(%d+)|(.*)$")
       if ts then
         local baru = gabungFeed(data.yellow, { ts = tonumber(ts), nama = nama, nomor = nomor, teks = teks })
-        if baru and t == "Y" and not penuh and (not ui or ui.layar ~= "yellow") then lapor("Iklan " .. nama .. ": " .. teks, "warning") end
+        if baru and t == "Y" and not penuh then              -- iklan baru: tampil di kiri atas
+          if OBROLAN and OBROLAN.iklan then OBROLAN.iklan(nama, nomor, teks)
+          else lapor("Iklan " .. nama .. ": " .. teks, "warning") end
+        end
       end
     elseif t == "m" then                                   -- SMS baru: <dari>|<nama pengirim>|<teks>
       local dari, nama, teks = v:match("^(%d+)|([^|]*)|(.*)$")
