@@ -215,6 +215,7 @@ local function munculkan(k, titik)
   N.SET_VEHICLE_NUMBER_PLATE_TEXT(v, plat)
   VEHICLESHOP.catatPlat(v, plat)
   if k.bbm and BENSIN and BENSIN.set then BENSIN.set(v, k.bbm) end   -- isi tangki saat terakhir disimpan
+  if RESOURCE and RESOURCE.samakan then RESOURCE.samakan(v, model) end   -- kendaraan pemberian admin: pasang tuning resource.cfg
   local p, s = warnaTersimpan(k)
   if p then N.SET_VEHICLE_COLOURS(v, p, s) end
   N.SET_VEHICLE_FIXED(v)
