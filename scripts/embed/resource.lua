@@ -121,6 +121,22 @@ end
 
 RESOURCE.terapkan = terapkan                    -- dipakai vehicleshop.lua (preview Kendaraan Import)
 
+-- samakan tampilan resource.cfg pada salinan kendaraan (layar pemain lain / keluar garasi), dicari dari hash model.
+-- Teks plat dan warna acak tidak disentuh: keduanya datang dari sinkron / data garasi.
+function RESOURCE.samakan(v, model)
+  local h = (math.tointeger(model) or 0) & 0xFFFFFFFF
+  for _, d in ipairs(RESOURCE.kendaraan or {}) do
+    if (native.joaat(d.model) & 0xFFFFFFFF) == h then
+      local s = {}
+      for k, n in pairs(d) do s[k] = n end
+      s.plat = nil
+      if d.acak then s.acak, s.warna, s.mutiara = false, {}, {} end
+      pcall(terapkan, v, s)
+      return
+    end
+  end
+end
+
 -- harus dipanggil dari thread yang boleh Wait(). return true, kendaraan | false, pesan galat
 function RESOURCE.munculkan(d)
   local me = N.PLAYER_PED_ID()
