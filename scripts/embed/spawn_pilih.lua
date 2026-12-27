@@ -71,6 +71,7 @@ function SPAWN_PILIH.pilih(posTerakhir)
   end
   log("roleplay: pilih spawn, lokasi terakhir " .. (posTerakhir and "ditawarkan" or "tidak ditawarkan"))
 
+  SPAWN_PILIH.jalan = true
   local ped = N.PLAYER_PED_ID()
   local px, py, pz = N.GET_ENTITY_COORDS(ped, true)
   -- kamera awal (spawnselector:setNui): di atas posisi pemain, menghadap ke bawah
@@ -91,6 +92,7 @@ function SPAWN_PILIH.pilih(posTerakhir)
   local tutup, tTutup = false, 0
 
   local function bersih()
+    SPAWN_PILIH.jalan = false
     N.RENDER_SCRIPT_CAMS(false, false, 0, true, true)
     hancurkan(cam); hancurkan(cam2)
     cam, cam2 = nil, nil
@@ -122,7 +124,7 @@ function SPAWN_PILIH.pilih(posTerakhir)
     for i, l in ipairs(daftar) do gambarTombol(i, l.label, i == sel and not tutup, false, f) end
     if terpilih then gambarTombol(#daftar + 1, "Spawn", sel == #daftar + 1 and not tutup, true, f) end
 
-    if not tutup then
+    if not tutup and not ROLEPLAY.tanpaHeadset then
       if tekan(172) then sel = (sel - 2) % jumlah + 1 end
       if tekan(173) then sel = sel % jumlah + 1 end
       if tekan(201) and fase == 0 then
@@ -140,7 +142,7 @@ function SPAWN_PILIH.pilih(posTerakhir)
           tutup, tTutup = true, now
         end
       end
-    elseif now - tTutup >= 500 then
+    elseif tutup and now - tTutup >= 500 then
       -- SpawnPlayer: layar hitam 500 ms, tunggu 1 detik, kamera dilepas
       N.DO_SCREEN_FADE_OUT(500)
       local t = GetGameTimer()
