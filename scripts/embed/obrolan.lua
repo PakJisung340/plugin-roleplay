@@ -3,7 +3,7 @@
 --
 --   Tombol input hanya SATU: L1 + R1 -> muncul menu radial. Pilih jenis pesan, lalu ketik lewat keyboard layar.
 --     Atas  : Pesan             -> dikirim ke pemain dalam 20 meter   ("Membisikan | nama : pesan", oranye)
---     Kanan : Iklan             -> dikirim ke semua pemain            ("Iklan | nama : pesan", kuning)
+--     Iklan tidak ada di radial: pasang lewat ponsel > Yellow Pages, tampil di kiri atas semua pemain (kuning).
 --     Kiri  : Berita Langit Job -> dikirim ke semua pemain atas nama job-mu ("Berita Langit Polisi | nama : pesan");
 --                                  tiap job punya warna sendiri. Hanya bisa dipakai kalau kamu punya job.
 --     Bawah : Pesan ke Admin    -> dikirim ke admin (yang online langsung menerima, yang lain tersimpan di server)
@@ -12,8 +12,6 @@
 --   Di radial: stik kiri / D-pad pilih, X ok, O batal.
 --   (tidak bentrok: L1+X admin, L1+D-pad scoreboard/inventory/angkat tangan/menunjuk, L1+Segitiga job, L1+Kotak gendong)
 --
--- Catatan: di resource aslinya perintah /iklan di server.lua dimatikan (dikomentari). Di sini dua-duanya aktif,
--- sesuai README-nya. Kalau iklan tidak mau dipakai, ubah IKLAN_AKTIF di bawah menjadi false.
 -- Relay membatasi 1 pesan per 2 detik per pemain dan panjang pesan maks 90 karakter.
 --
 -- Skrip lain: OBROLAN.tambah(jenis, nama, pesan)   jenis: "b" bisik, "i" iklan (hanya menampilkan di layar sendiri)
@@ -28,12 +26,13 @@ local function tahan(c) return ya(N.IS_DISABLED_CONTROL_PRESSED(0, c)) end
 ---------------------------------------------------------------- pengaturan
 local TOMBOL_MOD   = 205     -- L1 (ditahan)
 local TOMBOL_RADIAL = 206    -- R1 (L1 + R1 membuka radial)
-local IKLAN_AKTIF  = true
 local BERITA_WAJIB_DUTY = true   -- true: Berita Langit Job hanya saat duty
 local TAG_BERITA   = "BLJ"   -- awalan tersembunyi di paket iklan (relay lama tetap meneruskannya sebagai iklan)
 local MAKS_PESAN   = 90      -- karakter (sama dengan batas relay)
 local JEDA_MS      = 2000    -- jeda antar pesan (relay juga membatasi)
 local MAKS_TAMPIL  = 6       -- pesan yang tampil sekaligus
+local MAKS_IKLAN   = 3       -- iklan Yellow Pages yang tampil sekaligus
+local Y_IKLAN      = 0.03    -- kiri atas
 local LAMA_MS      = 12000   -- lama tampil, 2 detik terakhir memudar
 local PUDAR_MS     = 2000
 local X, Y, LEBAR  = 0.012, 0.30, 0.30    -- kotak pesan: kiri layar, di atas minimap
@@ -116,6 +115,17 @@ function OBROLAN.twit(nama, pesan)
   while #daftar > MAKS_TAMPIL do table.remove(daftar, 1) end
 end
 
+-- Iklan Yellow Pages (phone.lua): kotak kuning di kiri ATAS, terpisah dari pesan lain
+local iklan = {}
+function OBROLAN.iklan(nama, nomor, pesan)
+  nama = bersihkan(nama):gsub("|", "")
+  if nama == "" then nama = "Warga" end
+  pesan = bersihkan(pesan, 200)
+  if pesan == "" then return end
+  iklan[#iklan + 1] = { baris = bungkus("Yellow Pages | " .. nama .. " (" .. bersihkan(nomor, 12) .. ") : " .. pesan), warna = WARNA.i, at = GetGameTimer() }
+  while #iklan > MAKS_IKLAN do table.remove(iklan, 1) end
+end
+
 -- paket dari relay: "<b|i>|<nama>|<pesan>"
 function OBROLAN.terima(raw)
   local jenis, nama, pesan = tostring(raw or ""):match("^([bi])|([^|]*)|(.*)$")
@@ -136,13 +146,12 @@ local function teks(str, x, y)
   N.END_TEXT_COMMAND_DISPLAY_TEXT(x, y)
 end
 
-local function gambar()
+local function gambarTumpukan(daftar, y)
   local now = GetGameTimer()
   local i = 1
   while i <= #daftar do                            -- buang yang sudah habis waktunya
     if now - daftar[i].at > LAMA_MS then table.remove(daftar, i) else i = i + 1 end
   end
-  local y = Y
   for _, m in ipairs(daftar) do
     local sisa = LAMA_MS - (now - m.at)
     local f = sisa < PUDAR_MS and math.max(0.0, sisa / PUDAR_MS) or 1.0
@@ -155,6 +164,11 @@ local function gambar()
     end
     y = y + h + 0.004
   end
+end
+
+local function gambar()
+  gambarTumpukan(iklan, Y_IKLAN)
+  gambarTumpukan(daftar, Y)
 end
 
 ---------------------------------------------------------------- ketik dan kirim
@@ -338,9 +352,9 @@ local function kotak(cx, cy, w, h, r, g, b, a, label, aktifSlot)
   N.END_TEXT_COMMAND_DISPLAY_TEXT(cx, cy - 0.014)
 end
 
--- mengembalikan "b", "i", "n", "lapor", "balas", "umum" atau nil (batal)
+-- mengembalikan "b", "n", "lapor", "balas", "umum" atau nil (batal)
 local function radial()
-  local slot = { atas = "b", kanan = "i", kiri = "n", bawah = "lapor", umum = "umum" }
+  local slot = { atas = "b", kiri = "n", bawah = "lapor", umum = "umum" }
   local sel = "atas"
   local buka = GetGameTimer()
   while true do
@@ -348,7 +362,7 @@ local function radial()
     Wait(0)
     local sx, sy = N.GET_DISABLED_CONTROL_NORMAL(0, 30) or 0.0, N.GET_DISABLED_CONTROL_NORMAL(0, 31) or 0.0
     if math.abs(sx) > 0.5 or math.abs(sy) > 0.5 then
-      if math.abs(sx) > math.abs(sy) then sel = sx < 0 and "kiri" or "kanan"
+      if math.abs(sx) > math.abs(sy) then if sx < 0 then sel = "kiri" end
       elseif sy < 0 then sel = "atas"
       elseif sel ~= "umum" then sel = "bawah" end
     end
@@ -356,17 +370,16 @@ local function radial()
     slot.bawah = admin and "balas" or "lapor"
     if sel == "umum" and not admin then sel = "bawah" end
     if tekan(173) then sel = (admin and (sel == "bawah" or sel == "umum")) and "umum" or "bawah" end
-    if tekan(172) then sel = sel == "umum" and "bawah" or "atas" elseif tekan(174) then sel = "kiri" elseif tekan(175) then sel = "kanan" end
+    if tekan(172) then sel = sel == "umum" and "bawah" or "atas" elseif tekan(174) then sel = "kiri" end
     local berita = punyaJob()
     local wj = WARNA_JOB[JOB and JOB.job and JOB.job() or 0] or { 120, 120, 120, 102 }
     N.DRAW_RECT(0.5, 0.5, 1.0, 1.0, 0, 0, 0, 90)
     kotak(0.5, 0.40, 0.15, 0.06, WARNA.b[1], WARNA.b[2], WARNA.b[3], 200, "Pesan", sel == "atas")
-    kotak(0.5 + 0.12, 0.5, 0.15, 0.06, WARNA.i[1], WARNA.i[2], WARNA.i[3], IKLAN_AKTIF and 200 or 60, "Iklan", sel == "kanan")
     kotak(0.5 - 0.12, 0.5, 0.15, 0.06, wj[1], wj[2], wj[3], berita and 220 or 60, "Berita Langit Job", sel == "kiri")
     kotak(0.5, 0.60, 0.15, 0.06, WARNA.a[1], WARNA.a[2], WARNA.a[3], 200, admin and "Balas Pemain" or "Pesan ke Admin", sel == "bawah")
     if admin then kotak(0.5, 0.675, 0.15, 0.06, 40, 90, 200, 220, "Pengumuman", sel == "umum") end
     local ket = ({ bawah = admin and "Lihat dan balas pesan pemain" or "Kirim pesan ke admin server",
-                   umum = "Pengumuman di layar semua pemain", atas = "Bisik ke pemain dalam 20 meter", kanan = "Iklan ke semua pemain",
+                   umum = "Pengumuman di layar semua pemain", atas = "Bisik ke pemain dalam 20 meter",
                    kiri = berita and "Berita Langit untuk semua pemain, atas nama jobmu" or "Butuh job dulu" })[sel]
     N.SET_TEXT_FONT(4); N.SET_TEXT_SCALE(0.30, 0.30); N.SET_TEXT_COLOUR(255, 255, 255, 255)
     N.SET_TEXT_CENTRE(true); N.SET_TEXT_OUTLINE()
@@ -377,8 +390,7 @@ local function radial()
       if tekan(202) then return nil end
       if tekan(201) then
         local j = slot[sel]
-        if j == "i" and not IKLAN_AKTIF then native.notify("obrolan: iklan dimatikan")
-        elseif j == "n" and not berita then native.notify("obrolan: kamu belum punya job")
+        if j == "n" and not berita then native.notify("obrolan: kamu belum punya job")
         else return j end
       end
     end
@@ -400,8 +412,8 @@ CreateThread(function()
         end
       end
       if not ya(N.IS_PAUSE_MENU_ACTIVE()) then gambar() end
-    elseif #daftar > 0 then
-      daftar = {}
+    elseif #daftar > 0 or #iklan > 0 then
+      daftar, iklan = {}, {}
     end
     Wait(0)
   end
