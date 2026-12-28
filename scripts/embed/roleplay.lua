@@ -13,7 +13,7 @@ local DAFTAR_BLOKIR = { "scripthook", "beachmenu156", "velora", "oxagon_156", "d
 local CEK_MOD_MS = 5000   -- periksa ulang selama roleplay (PRX yang dimuat belakangan ikut tertangkap)
 local TANPA_PAUSE = true  -- true = pause/map tidak membekukan dunia (seperti GTA Online). Matikan kalau game error
 local PING_MS   = 1000    -- cek server tiap 1 detik saat roleplay
-local MATI_MS   = 120000  -- tidak ada balasan sama sekali selama ini = benar-benar putus
+local MATI_MS   = 20000   -- tidak ada balasan sama sekali selama ini = benar-benar putus
 
 local MAGIC = "MABAR1"
 -- Nomor build plugin ini. JANGAN diedit manual: workflow build-prx.yml mengisinya dengan nomor run GitHub Actions
