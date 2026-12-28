@@ -1294,7 +1294,7 @@ function JOB.catatPesan(id, dari, teks)
   end
   if not p then JOB.catatPanggilan(id, dari); p = JOB.pesanWarga[id][1] end
   p.teks = teks
-  if p.nomor and PHONE and PHONE.pesanLayananMasuk then PHONE.pesanLayananMasuk(p.nomor, teks) end
+  -- aplikasi Pesan diisi server (phone_server.py > layanan), supaya permanen dan tidak dobel
   lapor("PESAN WARGA" .. (p.nomor and ("\ndari " .. p.nomor) or "") .. "\n" .. teks)
 end
 
