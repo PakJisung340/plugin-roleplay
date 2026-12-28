@@ -261,6 +261,12 @@ local function sapuDobel()
   end
 end
 
+-- plat dinas memuat ID pembuatnya (lihat DUNIA.daftarDinas), jadi bisa dikenali lagi setelah masuk ulang
+local function platDinasKu(plat)
+  local idn = tonumber(((ROLEPLAY.id and ROLEPLAY.id()) or ""):sub(1, 5), 16)
+  return idn ~= nil and plat >= 900000000 and (plat - 900000000) // 1000 == idn % 100000
+end
+
 -- nil = belum bisa (model masih dimuat) / gagal; selain itu entitas mobilnya
 local function buatEntitas(plat, t)
   local v, tunggu
@@ -716,10 +722,11 @@ function DUNIA.daftarDinas(v, opsi)
   if not (ada(v) and aktif()) then return nil end
   local idn = tonumber(((ROLEPLAY.id and ROLEPLAY.id()) or ""):sub(1, 5), 16) or 0
   local plat
+  if dinasSeq == 0 then dinasSeq = math.floor(GetGameTimer()) % 1000 end   -- jangan menimpa plat yang kutinggal sebelum masuk lagi
   repeat
     dinasSeq = dinasSeq + 1
     plat = 900000000 + (idn % 100000) * 1000 + (dinasSeq % 1000)      -- 900000000..999999999
-  until not dunia[plat]
+  until not (dunia[plat] or target[plat])
   local d = { e = v, auth = true, dinas = true, lahir = GetGameTimer(), lapor = 0 }
   simpanPose(d)
   dunia[plat] = d
@@ -921,9 +928,6 @@ local function tick(now)
           elseif jr < JARAK_LEPAS and d.beku then N.FREEZE_ENTITY_POSITION(d.e, false); d.beku = false end
         end
       end
-    elseif d.auth and d.dinas then
-      -- kendaraan dinas yang lenyap (disapu game / ter-stream keluar): tidak dibuat ulang, cukup keluarkan dari dunia
-      DUNIA.lepas(plat)
     elseif d.auth then
       -- mobilku lenyap begitu saja (bukan lewat garasi / jual): buat ulang di tempat terakhirnya
       if not (tomb[plat] and now < tomb[plat]) and now - (d.cobaAt or 0) >= COBA_MS and (d.coba or 0) < MAKS_COBA then
@@ -935,6 +939,8 @@ local function tick(now)
           if v then
             d.e, d.coba, d.lahir, d.beku = v, 0, now, false
             hubungkanGarasi(plat, v)
+            local k = dinasKu[plat]
+            if k and k.ganti then pcall(k.ganti, v) end
             catat("mobil_dunia: mobil " .. plat .. " lenyap, dibuat ulang di tempat terakhirnya")
           else
             d.coba = (d.coba or 0) + 1
@@ -947,6 +953,15 @@ local function tick(now)
   end
 
   sapuDobel()
+
+  -- kendaraan dinas yang kutinggal: kembalikan ke script job (diulang sampai job selesai dimuat)
+  for plat, k in pairs(dinasKu) do
+    local d = dunia[plat]
+    if k.klaim and d and ada(d.e) and JOB and JOB.klaimDinas then
+      local ok, g = pcall(JOB.klaimDinas, d.e, d.model)
+      if ok and g then k.ganti, k.klaim = g, nil end
+    end
+  end
 
   -- 3. buat / geser bayangan mobil dari snapshot
   for plat, t in pairs(target) do
@@ -978,7 +993,11 @@ local function tick(now)
                           dinas = t.dinas, liv = t.liv, bits = t.bits, pintu = t.pintu, bbm = t.bbm, kt = kunciTampil(t.liv, t.bits, t.pintu) }
           hubungkanGarasi(plat, v)
           local k = dinasKu[plat]                -- kendaraan dinasku yang diganti bayangan: script job menunjuk ke entitas baru
-          if k and k.ganti then pcall(k.ganti, v) end
+          if k and k.ganti then pcall(k.ganti, v)
+          elseif not k and t.dinas and platDinasKu(plat) then
+            dunia[plat].auth = true              -- aku lagi yang menjaganya
+            dinasKu[plat] = { klaim = true }
+          end
           target[plat] = nil
         end
       end
