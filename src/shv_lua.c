@@ -772,14 +772,6 @@ static int l_udp_send(lua_State *l)
     return 1;
 }
 static int l_ketik(lua_State *l) { net_ketik(lua_toboolean(l, 1)); return 0; }
-int  kbd_baca(char *out, size_t max, size_t *len);      /* kbd.c */
-void kbd_tutup(void);
-static int l_kbd_baca(lua_State *l)                     /* -> ada_keyboard, ketikan */
-{
-    char buf[64]; size_t n = 0; int ada = kbd_baca(buf, sizeof buf, &n);
-    lua_pushboolean(l, ada); lua_pushlstring(l, buf, n); return 2;
-}
-static int l_kbd_tutup(lua_State *l) { (void)l; kbd_tutup(); return 0; }
 static int l_udp_recv(lua_State *l)
 {
     char buf[1500], ip[20];
@@ -826,7 +818,7 @@ int shv_lua_init(void)
         { "call", l_call }, { "invoke", l_invoke }, { "alloc", l_alloc }, { "free", l_free },
         { "peek", l_peek }, { "poke", l_poke }, { "joaat", l_joaat }, { "notify", l_notify },
         { "writefile", l_writefile }, { "readfile", l_readfile }, { "pluginsini", l_pluginsini }, { "crashlog", l_crashlog }, { "meminfo", l_meminfo },
-        { "idmesin", l_idmesin }, { "udp_open", l_udp_open }, { "udp_send", l_udp_send }, { "ketik", l_ketik }, { "kbd_baca", l_kbd_baca }, { "kbd_tutup", l_kbd_tutup }, { "udp_recv", l_udp_recv }, { "udp_close", l_udp_close },
+        { "idmesin", l_idmesin }, { "udp_open", l_udp_open }, { "udp_send", l_udp_send }, { "ketik", l_ketik }, { "udp_recv", l_udp_recv }, { "udp_close", l_udp_close },
         { "dlc_tambah", l_dlc_tambah }, { "dlc_proses", l_dlc_proses }, { "dlc_simpan", l_dlc_simpan }, { "dlc_mulai", l_dlc_mulai }, { "dlc_tulis", l_dlc_tulis }, { "dlc_tutup", l_dlc_tutup }, { "dlc_ada", l_dlc_ada }, { "dlc_hapus", l_dlc_hapus },
         { "ptt", l_ptt }, { "micaktif", l_micaktif }, { "headset", l_headset }, { "micradio", l_micradio }, { "volsuara", l_volsuara }, { "modules", l_modules }, { "keluar", l_keluar },
         { NULL, NULL }
