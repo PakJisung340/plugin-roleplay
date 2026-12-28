@@ -2825,11 +2825,14 @@ CreateThread(function()
     layarMuat("Memuat DLC baju...")
     local mulai = GetGameTimer()
     local maju, persenLama, status = mulai, -1, nil
+    local detak = 0
     while true do
+      -- posisi belum dikirim di layar ini: kirim "L" tiap detik supaya relay tahu aku masih ada
+      if GetGameTimer() - detak >= PING_MS then detak = GetGameTimer(); native.udp_send(MAGIC .. "L" .. id) end
       receive(GetGameTimer(), 200)
       local persen
       status, persen = UNDUH_DLC.statusBaju()
-      if status ~= "tunggu" then break end
+      if status ~= "tunggu" or dikick then break end
       local now = GetGameTimer()
       if persen and persen ~= persenLama then
         persenLama, maju = persen, now
