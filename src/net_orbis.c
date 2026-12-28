@@ -38,6 +38,14 @@ static shv_sin   g_dest;
 static char      g_err[96] = "belum dibuka";
 static unsigned  g_sent, g_recv;
 
+/* Keyboard layar: thread sendiri terus mengirim, walau script game berhenti. */
+#define UKURAN_S 55              /* paket posisi "MABAR1S..." */
+#define KECEPATAN_S 27           /* offset vx vy vz (3 float) */
+static uint8_t      g_posisi[UKURAN_S];
+static volatile int g_ada_posisi;
+static volatile int g_ketik;     /* sisa detik; 0 = keyboard tertutup */
+static int          g_thread_ketik;
+
 static void set_err(const char *m) { snprintf(g_err, sizeof g_err, "%s", m); plat_roleplaylog(m); }
 
 static int parse_ip(const char *s, uint8_t out[4])
@@ -70,6 +78,7 @@ int net_open(const char *ip, int port, int local_port)
     shv_timeval tv = { 0, 1000 };     /* jaring pengaman: kalau MSG_DONTWAIT diabaikan, tunggu paling lama ~1 ms */
 
     net_close();
+    g_ada_posisi = 0; g_ketik = 0;
     g_sent = g_recv = 0;
     memset(&g_dest, 0, sizeof g_dest);
     g_dest.len = sizeof g_dest; g_dest.family = SHV_AF_INET; g_dest.port = be16(port);
@@ -90,9 +99,33 @@ int net_open(const char *ip, int port, int local_port)
     return 0;
 }
 
+static void *thread_ketik(void *arg)
+{
+    (void)arg;
+    for (;;) {
+        plat_sleep_ms(1000);
+        if (g_ketik <= 0 || g_sock < 0) continue;
+        g_ketik--;                                  /* batas aman kalau tanda tutup tidak pernah datang */
+        shv_s_sendto(g_sock, "MABAR1y1", 8, 0, &g_dest, sizeof g_dest);
+        if (g_ada_posisi) shv_s_sendto(g_sock, g_posisi, UKURAN_S, 0, &g_dest, sizeof g_dest);
+    }
+    return NULL;
+}
+
+void net_ketik(int buka)
+{
+    if (buka && !g_thread_ketik) g_thread_ketik = plat_start_thread(thread_ketik, NULL) == 0;
+    g_ketik = buka ? 180 : 0;
+}
+
 int net_send(const void *data, size_t len)
 {
     long r;
+    if (len == UKURAN_S && memcmp(data, "MABAR1S", 7) == 0 && !g_ketik) {   /* simpan posisi terakhir */
+        memcpy(g_posisi, data, UKURAN_S);
+        memset(g_posisi + KECEPATAN_S, 0, 12);      /* diam: pemain lain tidak melihatku meluncur */
+        g_ada_posisi = 1;
+    }
     if (g_sock < 0) return -1;
     r = shv_s_sendto(g_sock, data, len, 0, &g_dest, sizeof g_dest);
     if (r < 0) { if (g_sent == 0) plat_roleplaylog("udp: sendto() gagal"); return -2; }
