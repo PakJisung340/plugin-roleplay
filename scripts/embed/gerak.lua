@@ -983,6 +983,7 @@ local function proses(S, ped, raw, P)
       end
 
       -- pakaian yang dilepas lewat menu Pakaian: kalau ada yang dipasang lagi, tampilan dipasang ulang dulu
+      if P then P.lepas = lps end      -- dibaca roleplay.lua (cek ulang baju pemain lain)
       if lps ~= S.lepas then
         if (S.lepas & ~lps) ~= 0 and P then P.skinTerapan = nil end
         S.lepas, S.lepasMenunggu = lps, true
