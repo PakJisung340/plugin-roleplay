@@ -1377,6 +1377,7 @@ end
 ---------------------------------------------------------------- dorong kendaraan
 DORONG = { jalan = false }
 local DORONG_LAJU = 1.2     -- m/s
+local DORONG_BELOK = 30.0   -- derajat per detik saat analog kiri mentok
 
 function DORONG.mulai(v)
   if DORONG.jalan then return end
@@ -1412,12 +1413,22 @@ function DORONG.mulai(v)
       if punya then N.TASK_PLAY_ANIM(ped, dict, "pushcar_offcliff_m", 2.0, -8.0, -1, 35, 0.0, false, false, false) end
       lapor("Mendorong kendaraan\nanalog kiri: belok   O: berhenti")
       local mulai, kirimAt = GetGameTimer(), 0
+      local lalu = mulai
       while aktif() and not sekarat() and ada(v) and GetGameTimer() - mulai < 60000 do
         for _, c in ipairs({ 21, 22, 23, 24, 25, 30, 31, 75 }) do N.DISABLE_CONTROL_ACTION(0, c, true) end
         local s = N.GET_PED_IN_VEHICLE_SEAT(v, -1)
         if (s and s ~= 0) or N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 177) == 1
            or N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 177) == true then break end
-        N.SET_VEHICLE_STEER_BIAS(v, -(N.GET_DISABLED_CONTROL_NORMAL(0, 30) or 0.0))
+        local t = GetGameTimer()
+        local dt = math.min(0.05, (t - lalu) / 1000.0)
+        lalu = t
+        local stik = N.GET_DISABLED_CONTROL_NORMAL(0, 30) or 0.0
+        if math.abs(stik) < 0.15 then stik = 0.0 end           -- zona mati analog
+        N.SET_VEHICLE_STEER_BIAS(v, -stik * arah)              -- tampilan roda depan
+        if stik ~= 0.0 then                                    -- tanpa sopir roda tidak membelokkan: putar mobilnya
+          local rx, ry, rz = N.GET_ENTITY_ROTATION(v, 2)       -- kemiringan (tanjakan) tetap dipertahankan
+          N.SET_ENTITY_ROTATION(v, rx, ry, rz - stik * DORONG_BELOK * dt, 2, true)
+        end
         N.SET_VEHICLE_FORWARD_SPEED(v, arah * DORONG_LAJU)
         local now = GetGameTimer()
         if now - kirimAt >= 200 then
