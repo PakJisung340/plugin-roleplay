@@ -153,16 +153,17 @@ local DATA = {
     kendaraan = {
       [1] = { model = "phantom", trailer = "trailers" },
     },
+    mulai = { [1] = { x = -534.32, y = 5373.79 } },   -- waypoint setelah kendaraan dinaiki
     zona = {
-      { tipe = "kerja", x = -552.21, y = 5326.9, z = 72.59, r = 3, label = "memotong kayu", waktu = 5000, hapus = 1, butuh = "kayu", blip = false,
+      { tipe = "kerja", x = -552.21, y = 5326.9, z = 72.59, r = 3, label = "memotong kayu", gps = { x = -501.38, y = 5280.53 }, waktu = 5000, hapus = 1, butuh = "kayu", blip = false,
         item = { { kode = "kayupotong", tambah = 1, maks = 20, peluang = 100 } } },
-      { tipe = "antar", x = 1201.35, y = -1327.51, z = 34.22, r = 5, spawner = 1, label = "mengantar papan", waktu = 500, hapus = 1, butuh = "papan", harga = 350, blip = true, blipNama = "Titik Pengantaran" },
-      { tipe = "kerja", x = -501.38, y = 5280.53, z = 79.61, r = 3, label = "mengemas papan", waktu = 4000, hapus = 1, butuh = "kayupotong", blip = false,
+      { tipe = "antar", x = 1201.35, y = -1327.51, z = 34.22, r = 5, spawner = 1, label = "mengantar papan", gps = { x = -534.32, y = 5373.79 }, waktu = 500, hapus = 1, butuh = "papan", harga = 350, blip = true, blipNama = "Titik Pengantaran" },
+      { tipe = "kerja", x = -501.38, y = 5280.53, z = 79.61, r = 3, label = "mengemas papan", gps = { x = 1201.35, y = -1327.51 }, waktu = 4000, hapus = 1, butuh = "kayupotong", blip = false,
         item = { { kode = "papan", tambah = 5, maks = 100, peluang = 100 } } },
       { tipe = "kembali", x = 1216.89, y = -1229.23, z = 34.4, r = 5, spawner = 1 },
       { tipe = "titik", x = 1194.62, y = -1286.95, z = 34.12, spawner = 1, h = 264.4 },
       { tipe = "ambil", x = 1191.96, y = -1261.77, z = 34.17, r = 3, spawner = 1, kaution = 200 },
-      { tipe = "kerja", x = -534.32, y = 5373.79, z = 69.5, r = 3, label = "ambil kayu", waktu = 3000, hapus = 1, blip = true, blipNama = "Tumpukan Kayu",
+      { tipe = "kerja", x = -534.32, y = 5373.79, z = 69.5, r = 3, label = "ambil kayu", gps = { x = -552.21, y = 5326.9 }, waktu = 3000, hapus = 1, blip = true, blipNama = "Tumpukan Kayu",
         item = { { kode = "kayu", tambah = 1, maks = 20, peluang = 100 } } },
     },
   },
@@ -174,12 +175,13 @@ local DATA = {
       [1] = { model = "benson" },
       [2] = { model = "tug", perahu = true },
     },
+    mulai = { [1] = { x = 3867.44, y = 4463.62 }, [2] = { x = 4435.21, y = 4829.6 } },   -- waypoint setelah kendaraan dinaiki
     zona = {
       { tipe = "kembali", x = 3859.43, y = 4448.83, z = 0.39, r = 10, spawner = 2, tp = { x = 3867.44, y = 4463.62, z = 1.72 } },
       { tipe = "titik", x = 3888.3, y = 4468.09, z = 0, spawner = 2, h = 270.1 },
       { tipe = "ambil", x = 3867.44, y = 4463.62, z = 1.72, r = 3, spawner = 2, kaution = 0 },
-      { tipe = "antar", x = -1012.64, y = -1354.62, z = 5.54, r = 5, spawner = 2, label = "menjual ikan", waktu = 500, hapus = 1, butuh = "ikan", harga = 350, blip = true, blipNama = "Titik Pengantaran", gps = { x = 3867.44, y = 4463.62 } },
-      { tipe = "kerja", x = 4435.21, y = 4829.6, z = 0.34, r = 110, label = "memancing ikan", waktu = 2000, hapus = 1, blip = true, blipNama = "Area Memancing", gps = { x = 3859.43, y = 4448.83 }, diKendaraan = true,
+      { tipe = "antar", x = -1012.64, y = -1354.62, z = 5.54, r = 5, spawner = 2, label = "menjual ikan", waktu = 500, hapus = 1, butuh = "ikan", harga = 350, blip = true, blipNama = "Titik Pengantaran", gps = { x = 4435.21, y = 4829.6 } },
+      { tipe = "kerja", x = 4435.21, y = 4829.6, z = 0.34, r = 110, label = "memancing ikan", waktu = 2000, hapus = 1, blip = true, blipNama = "Area Memancing", gps = { x = -1012.64, y = -1354.62 }, diKendaraan = true,
         item = { { kode = "ikan", tambah = 1, maks = 100, peluang = 100 } } },
       { tipe = "kembali", x = 863.23, y = -1718.28, z = 28.63, r = 5, spawner = 1 },
       { tipe = "titik", x = 859.35, y = -1656.21, z = 29.56, spawner = 1, h = 70.1 },
@@ -193,6 +195,7 @@ local DATA = {
     kendaraan = {
       [1] = { model = "hino", cadangan = "mule" },
     },
+    mulai = { [1] = { x = 2962.4, y = 2746.2 } },   -- waypoint setelah kendaraan dinaiki
     zona = {
       { tipe = "antar", x = -169.48, y = -2659.16, z = 5, r = 5, spawner = 1, label = "menjual tembaga", waktu = 500, hapus = 1, butuh = "tembaga", harga = 200, blip = true, blipNama = "Pembeli Tembaga", gps = { x = -148.78, y = -1040.38 } },
       { tipe = "antar", x = -621.04, y = -228.53, z = 37.05, r = 5, spawner = 1, label = "menjual berlian", waktu = 500, hapus = 1, butuh = "berlian", harga = 2000, blip = true, blipNama = "Pembeli Berlian", gps = { x = 2962.4, y = 2746.2 } },
@@ -216,6 +219,7 @@ local DATA = {
     kendaraan = {
       [1] = { model = "phantom", trailer = "tanker" },
     },
+    mulai = { [1] = { x = 609.58, y = 2856.74 } },   -- waypoint setelah kendaraan dinaiki
     zona = {
       { tipe = "antar", x = 491.4, y = -2163.37, z = 4.91, r = 10, spawner = 1, label = "mengantar bensin", waktu = 500, hapus = 1, butuh = "bensin", harga = 1500, blip = true, blipNama = "Titik Pengantaran", gps = { x = 609.58, y = 2856.74 } },
       { tipe = "kerja", x = 609.58, y = 2856.74, z = 38.9, r = 20, label = "mengebor minyak", waktu = 5000, hapus = 1, blip = true, blipNama = "Ladang Minyak", gps = { x = 2736.94, y = 1417.99 },
@@ -249,13 +253,14 @@ local DATA = {
     kendaraan = {
       [1] = { model = "biff" },
     },
+    mulai = { [1] = { x = -62.9, y = 6241.46 } },   -- waypoint setelah kendaraan dinaiki
     zona = {
-      { tipe = "kerja", x = -62.9, y = 6241.46, z = 30.09, r = 3, label = "menangkap ayam", waktu = 3000, hapus = 1, blip = true, blipNama = "Kandang Ayam",
+      { tipe = "kerja", x = -62.9, y = 6241.46, z = 30.09, r = 3, label = "menangkap ayam", gps = { x = -77.99, y = 6229.06 }, waktu = 3000, hapus = 1, blip = true, blipNama = "Kandang Ayam",
         item = { { kode = "ayamhidup", tambah = 1, maks = 20, peluang = 100 } } },
-      { tipe = "antar", x = -596.15, y = -889.32, z = 24.5, r = 5, spawner = 1, label = "mengantar ayam", waktu = 500, hapus = 1, butuh = "ayamkemas", harga = 350, blip = true, blipNama = "Titik Pengantaran" },
-      { tipe = "kerja", x = -101.97, y = 6208.79, z = 30.02, r = 3, label = "mengemas ayam", waktu = 4000, hapus = 1, butuh = "ayampotong", blip = false,
+      { tipe = "antar", x = -596.15, y = -889.32, z = 24.5, r = 5, spawner = 1, label = "mengantar ayam", gps = { x = -62.9, y = 6241.46 }, waktu = 500, hapus = 1, butuh = "ayamkemas", harga = 350, blip = true, blipNama = "Titik Pengantaran" },
+      { tipe = "kerja", x = -101.97, y = 6208.79, z = 30.02, r = 3, label = "mengemas ayam", gps = { x = -596.15, y = -889.32 }, waktu = 4000, hapus = 1, butuh = "ayampotong", blip = false,
         item = { { kode = "ayamkemas", tambah = 5, maks = 100, peluang = 100 } } },
-      { tipe = "kerja", x = -77.99, y = 6229.06, z = 30.09, r = 3, label = "memotong ayam", waktu = 5000, hapus = 1, butuh = "ayamhidup", blip = false,
+      { tipe = "kerja", x = -77.99, y = 6229.06, z = 30.09, r = 3, label = "memotong ayam", gps = { x = -101.97, y = 6208.79 }, waktu = 5000, hapus = 1, butuh = "ayamhidup", blip = false,
         item = { { kode = "ayampotong", tambah = 1, maks = 20, peluang = 100 } } },
       { tipe = "kembali", x = -1061.51, y = -2008.35, z = 12.16, r = 5, spawner = 1 },
       { tipe = "titik", x = -1048.85, y = -2025.32, z = 12.16, spawner = 1, h = 130.1 },
@@ -269,6 +274,7 @@ local DATA = {
     kendaraan = {
       [1] = { model = "youga2" },
     },
+    mulai = { [1] = { x = 1978.92, y = 5171.7 } },   -- waypoint setelah kendaraan dinaiki
     zona = {
       { tipe = "kerja", x = 712.92, y = -970.58, z = 29.39, r = 3, label = "menjahit pakaian", waktu = 4000, hapus = 2, butuh = "kain", blip = false, gps = { x = 429.59, y = -807.34 },
         item = { { kode = "pakaian", tambah = 1, maks = 40, peluang = 100 } } },
@@ -518,11 +524,15 @@ local function kondisiMesin(k)
   return math.max(0.0, math.min(1.0, h / k.hpMaks))
 end
 
+local ruteTunda               -- titik kerja pertama, dipasang begitu pemain duduk di kendaraan kerja
+
+local function waypoint(p) if p then N.SET_NEW_WAYPOINT(p.x + 0.0, p.y + 0.0) end end
+
 -- hapus kendaraan kerja; refund = true -> jaminan kembali sebanding kondisi mesin
 local function simpanKendaraan(refund)
   local k = kend
   if not k then return end
-  kend = nil
+  kend, ruteTunda = nil, nil
   local kembali = 0
   if refund and k.kaution > 0 then
     kembali = math.floor(k.kaution * kondisiMesin(k) + 0.5)
@@ -543,7 +553,8 @@ local function cariTitik(d, spawner)
 end
 
 local function ambilKendaraan(d, zn, otomatis)
-  if kend and ada(kend.v) then lapor("kamu sudah punya kendaraan kerja\nkembalikan dulu"); return end
+  -- kendaraan dari spawner lain (truk -> perahu Nelayan) ditukar otomatis di bawah
+  if kend and ada(kend.v) and kend.spawner == zn.spawner then lapor("kamu sudah punya kendaraan kerja\nkembalikan dulu"); return end
   local spec, titik = d.kendaraan[zn.spawner], cariTitik(d, zn.spawner)
   if not (spec and titik) then lapor("kendaraan tidak tersedia"); return end
   local kaut = zn.kaution or 0
@@ -552,6 +563,7 @@ local function ambilKendaraan(d, zn, otomatis)
   if ada(halang) then lapor("ada kendaraan menghalangi\ntitik muncul!"); return end
 
   sibuk = true
+  if kend and ada(kend.v) then simpanKendaraan(true) end
   local model = muatModel(spec.model) or (spec.cadangan and muatModel(spec.cadangan))
   if not model then lapor("kendaraan tidak tersedia / gagal dimuat"); sibuk = false; return end
   local v = N.CREATE_VEHICLE(model, titik.x, titik.y, titik.z, titik.h + 0.0, false, false, false)
@@ -588,6 +600,7 @@ local function ambilKendaraan(d, zn, otomatis)
     local ok, e = pcall(DUNIA.daftarDinas, v, { ganti = function(baru) if kend then kend.v = baru end end })
     if not ok and type(log) == "function" then pcall(log, "pekerjaan: daftarDinas gagal: " .. tostring(e)) end
   end
+  ruteTunda = d.mulai and d.mulai[zn.spawner]
   lapor("kendaraan kerja siap" .. (kaut > 0 and ("\njaminan -" .. rupiah(kaut)) or ""))
   sibuk = false
 end
@@ -738,6 +751,20 @@ local function kerja(d, zn)
 end
 
 ---------------------------------------------------------------- antar (zona "antar")
+-- waypoint ke langkah berikutnya; pembeli yang barangnya tidak kamu bawa dilewati (mis. berlian tidak dapat)
+local function ruteSesudahAntar(d, zn)
+  local p = zn.gps
+  for _ = 1, #d.zona do
+    local lewati
+    for _, z in ipairs(d.zona) do
+      if p and z.tipe == "antar" and z.x == p.x and z.y == p.y and INVENTORY.jumlah(z.butuh) < (z.hapus or 1) then lewati = z.gps end
+    end
+    if not lewati then break end
+    p = lewati
+  end
+  waypoint(p)
+end
+
 local function antar(d, zn)
   if not INVENTORY then lapor("inventory belum aktif"); return end
   if not (kend and ada(kend.v)) then lapor("ambil kendaraan kerja dulu"); return end
@@ -755,6 +782,7 @@ local function antar(d, zn)
       jumlah, uang = jumlah + (zn.hapus or 1), uang + zn.harga
     end
   end
+  if jumlah > 0 and INVENTORY.jumlah(zn.butuh) < (zn.hapus or 1) then ruteSesudahAntar(d, zn) end
   if jumlah > 0 then lapor("terjual " .. jumlah .. " " .. nama(zn.butuh) .. "\n+" .. rupiah(uang)) end
   sibuk = false
 end
@@ -825,6 +853,7 @@ local function muatKendaraanDinas(d)
   if not zn then return end
   local titik = cariTitik(d, zn.spawner)
   if not titik then return end
+  waypoint(zn)
   Wait(1200)                                          -- beri waktu baju berganti dulu
   if not (bolehKerja() and aktif() and not sekarat()) then return end
   local x, y, z = N.GET_ENTITY_COORDS(me(), true)
@@ -960,7 +989,12 @@ CreateThread(function()
       -- kendaraan kerja hilang (meledak / terhapus)
       if kend and not ada(kend.v) and not sibuk then
         lapor("kendaraan kerja hilang\njaminan tidak kembali")
-        kend = nil
+        kend, ruteTunda = nil, nil
+      end
+
+      if ruteTunda and kend and not sibuk and N.GET_VEHICLE_PED_IS_IN(me(), false) == kend.v then
+        waypoint(ruteTunda)
+        ruteTunda = nil
       end
 
       if not sekarat() then
@@ -1020,4 +1054,5 @@ end)
 
 -- dipakai job.lua: pintu masuk gedung San Andreas Times (dulu lingkaran di Galileo, kini item di menu Job Center)
 PEKERJAAN = PEKERJAAN or {}
+function PEKERJAAN.ruteRuangGanti(id) if DATA[id] then waypoint(DATA[id].ruangGanti) end end
 function PEKERJAAN.masukGedung() CreateThread(function() pindah(GEDUNG_MASUK) end) end   -- thread sendiri: pindah() boleh menunggu (Wait)
