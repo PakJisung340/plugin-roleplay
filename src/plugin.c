@@ -41,6 +41,8 @@
 #define WAIT_HOOK_MAX_MS 600000u
 #define WAIT_TICK_MAX_S  900u
 
+void dlc_boot_pasang(void);              /* dlc_boot.c */
+
 static shv_native_fn g_orig_timer;
 static volatile int  g_started;
 static volatile int  g_busy;
@@ -306,6 +308,7 @@ int attr_public plugin_load(int argc, const char *argv[])
 {
     (void)argc; (void)argv;
     if (__sync_lock_test_and_set(&g_started, 1)) return 0;   /* cegah thread init ganda */
+    dlc_boot_pasang();                                       /* harus sebelum game memproses DLC, jadi bukan di thread */
     return plat_start_thread(init_thread, NULL) == 0 ? 0 : -1;
 }
 
