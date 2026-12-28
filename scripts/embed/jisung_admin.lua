@@ -178,6 +178,12 @@ ROLEPLAY.perintah = function(isi)
     if NOTIF and NOTIF.layar then NOTIF.layar(pribadi, 8000, "PESAN PRIBADI") else native.notify("PESAN PRIBADI\n" .. pribadi) end
     return
   end
+  local idKeluar, namaKeluar = isi:match("^keluar (%x+) (.+)$")   -- ada pemain keluar dari server (relay.py)
+  if idKeluar then
+    local teks = "PEMAIN KELUAR\nID: " .. idKeluar .. "\nNama: " .. namaKeluar
+    if NOTIF and NOTIF.kirim then NOTIF.kirim(teks, "warning", 6000) else native.notify(teks) end
+    return
+  end
   local cmd, a, b, c, d, e = table.unpack((function()
     local t = {}
     for w in isi:gmatch("%S+") do t[#t+1] = w end
