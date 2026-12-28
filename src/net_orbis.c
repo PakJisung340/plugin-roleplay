@@ -39,8 +39,7 @@ static char      g_err[96] = "belum dibuka";
 static unsigned  g_sent, g_recv;
 
 /* Detak: thread sendiri terus mengirim posisi terakhir kalau script game berhenti (loading, jeda, keyboard layar),
- * supaya relay tidak menganggap putus. Berhenti saat keluar sesi, di-kick, atau script diam lebih dari 3 menit. */
-#define DIAM_MAKS 180            /* detik */
+ * supaya relay tidak menganggap putus. Tanpa batas waktu; berhenti hanya saat keluar sesi, di-kick, atau game ditutup. */
 static volatile int g_diam;      /* detik sejak posisi terakhir dari script */
 #define UKURAN_S 55              /* paket posisi "MABAR1S..." */
 #define KECEPATAN_S 27           /* offset vx vy vz (3 float) */
@@ -107,13 +106,13 @@ static void *thread_ketik(void *arg)
     (void)arg;
     for (;;) {
         plat_sleep_ms(1000);
-        if (g_diam <= DIAM_MAKS) g_diam++;
+        if (g_diam < 2) g_diam++;
         if (g_sock < 0) continue;
         if (g_ketik > 0) {
             g_ketik--;                              /* batas aman kalau tanda tutup tidak pernah datang */
             shv_s_sendto(g_sock, "MABAR1y1", 8, 0, &g_dest, sizeof g_dest);
-        } else if (g_diam < 2 || g_diam > DIAM_MAKS) {
-            continue;                               /* script masih mengirim sendiri, atau sudah terlalu lama diam */
+        } else if (g_diam < 2) {
+            continue;                               /* script masih mengirim sendiri */
         }
         if (g_ada_posisi) shv_s_sendto(g_sock, g_posisi, UKURAN_S, 0, &g_dest, sizeof g_dest);
     }
