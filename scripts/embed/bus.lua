@@ -304,6 +304,17 @@ do
   end
 end
 
+-- dipakai job.lua: waypoint ke terminal bus terdekat begitu job Supir Bus diambil
+function JOB.ruteTerminal()
+  local x, y = N.GET_ENTITY_COORDS(me(), true)
+  local dekat, jauh
+  for _, r in ipairs(RUTE) do
+    local d = (r.awal.x - x) ^ 2 + (r.awal.y - y) ^ 2
+    if not jauh or d < jauh then dekat, jauh = r.awal, d end
+  end
+  if dekat then N.SET_NEW_WAYPOINT(dekat.x + 0.0, dekat.y + 0.0) end
+end
+
 local function langkah()
   local t = tugas
   if not t then
