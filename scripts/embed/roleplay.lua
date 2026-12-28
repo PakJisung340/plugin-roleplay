@@ -60,11 +60,18 @@ do
     if native.meminfo then f, d = native.meminfo() end
     log(string.format("roleplay: keyboard: buka (maks %d, memori flex %d KB, direct %d KB)", maks, f // 1024, d // 1024))
     terbuka = true
+    -- game bisa berhenti mengirim paket selama keyboard terbuka: beri tahu relay dulu supaya tidak dianggap putus
+    for _ = 1, 3 do native.udp_send("MABAR1y1") end      -- tiga kali: UDP bisa hilang
+    if native.ketik then native.ketik(true) end          -- thread C terus mengirim posisi selama keyboard terbuka
     return asli(jenis, isi(judul, namaJudul, 63), kosong, isi(awal, teksAwal, maks), kosong, kosong, kosong, maks)
   end
   local cek = N.UPDATE_ONSCREEN_KEYBOARD
   N.UPDATE_ONSCREEN_KEYBOARD = function()
     local st = cek()
+    if terbuka and st ~= 0 then
+      if native.ketik then native.ketik(false) end
+      for _ = 1, 3 do native.udp_send("MABAR1y0") end
+    end
     if terbuka and st ~= 0 then terbuka = false; log("roleplay: keyboard: tutup (status " .. tostring(st) .. ")") end
     return st
   end
