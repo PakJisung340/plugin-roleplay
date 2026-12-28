@@ -525,6 +525,10 @@ local function ambilJob(id)
   simpan()
   local j = JOBS[id]
   lapor(j and ("kamu sekarang " .. j.nama) or "kamu sekarang pengangguran")
+  if j and j.bebas then                      -- job non-WL: langsung pasang rute ke ruang ganti / terminal
+    if JOB.ruteTerminal and id == 18 then JOB.ruteTerminal()
+    elseif PEKERJAAN and PEKERJAAN.ruteRuangGanti then PEKERJAAN.ruteRuangGanti(id) end
+  end
   if type(log) == "function" then pcall(log, "roleplay: job: ambilJob " .. tostring(id) .. " selesai") end
 end
 
@@ -1029,7 +1033,7 @@ function menuJobCenter()
       item[#item + 1] = { j.nama .. tanda, function()
         if state.job == j.id then lapor("kamu sudah jadi " .. j.nama); return end
         ambilJob(j.id)
-        lapor(j.tanpaDuty and j.id == 18 and "datangi terminal bus\n(lihat ikon di peta)" or "nyalakan duty di ruang ganti\n(lihat ikon di peta)")
+        lapor(j.tanpaDuty and j.id == 18 and "datangi terminal bus\nwaypoint dipasang" or "datangi ruang ganti\nwaypoint dipasang")
       end }
     end
   end
