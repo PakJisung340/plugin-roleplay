@@ -482,6 +482,68 @@ local function gambarKurva()
   end
 end
 
+---------------------------------------------------------------- GAMBAR: versi tekstur (bank_ui, tools/buat_tekstur_bank.py)
+local TEX = { tCek = -10000, tMinta = -10000, versi = -1 }
+-- true kalau dictionary termuat; tidak menunggu. Diminta ulang tiap 3 detik / saat ada DLC baru.
+local function teksturSiap()
+  local now = GetGameTimer()
+  if now - TEX.tCek < 100 then return TEX.siap end
+  TEX.tCek = now
+  TEX.siap = ya(N.HAS_STREAMED_TEXTURE_DICT_LOADED("bank_ui"))
+  local vd = UNDUH_DLC and UNDUH_DLC.versi or 0
+  if not TEX.siap and (now - TEX.tMinta >= 3000 or vd ~= TEX.versi) then
+    TEX.tMinta, TEX.versi = now, vd
+    N.REQUEST_STREAMED_TEXTURE_DICT("bank_ui", false)
+  end
+  return TEX.siap
+end
+
+local function S_(nama, x, y, w, h)
+  N.DRAW_SPRITE("bank_ui", nama, PX0 + nx(x + w / 2), PY0 + ny(y + h / 2), nx(w), ny(h), 0.0, 255, 255, 255, 255)
+end
+
+local function pilihan(x, y, w, h, kunci, pilih)
+  if pilih then bingkaiPilihan(x, y, w, h, BTN[kunci] and BTN[kunci][2] or { 120, 120, 120 }, true) end
+end
+
+-- isi yang berubah-ubah saja; sisanya sudah ada di gambar latar
+local function layarTekstur(u)
+  local L = u.layar
+  if L == "tunggu" then
+    S_("bg_tunggu", 0, 0, 900, 600)
+    local p = u.sidik and math.min(1, (GetGameTimer() - u.sidik) / 1200) or 0
+    S_("fp_" .. floor(p * 8 + 0.5), 386, 434, 128, 128)
+  elseif L == "umum" then
+    S_("bg_umum", 0, 0, 900, 600)
+    T((ROLEPLAY and ROLEPLAY.nama and ROLEPLAY.nama()) or "", 100, 192, 25, C.nama)
+    local m = tostring(floor(saldo))
+    T("$", 100, 282, 36, C.dolar)
+    T(m, 100 + lebar("$", 36) + 6, 282, 36, C.uang)
+    pilihan(603, 119, 236, 77, "biru", u.sel == 1)
+    pilihan(603, 212, 236, 77, "ungu", u.sel == 2)
+    pilihan(603, 305, 236, 77, "oranye", u.sel == 3)
+  else
+    S_("bg_" .. L, 0, 0, 900, 600)
+    pilihan(584, 119, 236, 77, "abu", u.sel == 1)
+    local nilai = u.jml[L] or 0
+    local teksNilai, warna = "$" .. nilai, nilai > 0 and C.uang or C.hijau
+    if L == "transfer" then
+      T(teksNilai, 240, 345, 34, warna, "tengah")
+      local p = BANK.cariPemain(u.ke)
+      local teks = u.ke and ("ID " .. u.ke .. (p and (" - " .. p.nama) or " - ?")) or "ID -"
+      T(teks, 660, 345, 24, p and C.uang or C.hijau, "tengah")
+      pilihan(60, 256, 360, 147, nil, u.sel == 2)
+      pilihan(480, 256, 360, 147, nil, u.sel == 3)
+    else
+      T(teksNilai, 450, 345, 56, warna, "tengah")
+      local info = L == "setor" and (S.info_tunai .. uang(JOB and JOB.uang and JOB.uang() or 0)) or (S.info_saldo .. uang(saldo))
+      T(info, 810, 286, 15, C.abuTeks, "kanan")
+      pilihan(60, 256, 780, 147, nil, u.sel == 2)
+    end
+    pilihan(60, 463, 236, 77, "hijau", u.sel == (L == "transfer" and 4 or 3))
+  end
+end
+
 local function layarUmum(u)
   R(0, 0, 900, 600, C.latar)
   topbar()
@@ -626,7 +688,8 @@ end
 local function gambarUI()
   local u = ui
   N.DRAW_RECT(0.5, 0.5, 1.0, 1.0, 0, 0, 0, 128)        -- body.active: latar gelap 50%
-  if u.layar == "tunggu" then layarTunggu(u)
+  if teksturSiap() then layarTekstur(u)
+  elseif u.layar == "tunggu" then layarTunggu(u)
   elseif u.layar == "umum" then layarUmum(u)
   else layarSub(u) end
   gambarAlert()
