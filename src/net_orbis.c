@@ -38,7 +38,10 @@ static shv_sin   g_dest;
 static char      g_err[96] = "belum dibuka";
 static unsigned  g_sent, g_recv;
 
-/* Keyboard layar: thread sendiri terus mengirim, walau script game berhenti. */
+/* Detak: thread sendiri terus mengirim posisi terakhir kalau script game berhenti (loading, jeda, keyboard layar),
+ * supaya relay tidak menganggap putus. Berhenti saat keluar sesi, di-kick, atau script diam lebih dari 3 menit. */
+#define DIAM_MAKS 180            /* detik */
+static volatile int g_diam;      /* detik sejak posisi terakhir dari script */
 #define UKURAN_S 55              /* paket posisi "MABAR1S..." */
 #define KECEPATAN_S 27           /* offset vx vy vz (3 float) */
 static uint8_t      g_posisi[UKURAN_S];
@@ -78,7 +81,7 @@ int net_open(const char *ip, int port, int local_port)
     shv_timeval tv = { 0, 1000 };     /* jaring pengaman: kalau MSG_DONTWAIT diabaikan, tunggu paling lama ~1 ms */
 
     net_close();
-    g_ada_posisi = 0; g_ketik = 0;
+    g_ada_posisi = 0; g_ketik = 0; g_diam = 0;
     g_sent = g_recv = 0;
     memset(&g_dest, 0, sizeof g_dest);
     g_dest.len = sizeof g_dest; g_dest.family = SHV_AF_INET; g_dest.port = be16(port);
@@ -104,9 +107,14 @@ static void *thread_ketik(void *arg)
     (void)arg;
     for (;;) {
         plat_sleep_ms(1000);
-        if (g_ketik <= 0 || g_sock < 0) continue;
-        g_ketik--;                                  /* batas aman kalau tanda tutup tidak pernah datang */
-        shv_s_sendto(g_sock, "MABAR1y1", 8, 0, &g_dest, sizeof g_dest);
+        if (g_diam <= DIAM_MAKS) g_diam++;
+        if (g_sock < 0) continue;
+        if (g_ketik > 0) {
+            g_ketik--;                              /* batas aman kalau tanda tutup tidak pernah datang */
+            shv_s_sendto(g_sock, "MABAR1y1", 8, 0, &g_dest, sizeof g_dest);
+        } else if (g_diam < 2 || g_diam > DIAM_MAKS) {
+            continue;                               /* script masih mengirim sendiri, atau sudah terlalu lama diam */
+        }
         if (g_ada_posisi) shv_s_sendto(g_sock, g_posisi, UKURAN_S, 0, &g_dest, sizeof g_dest);
     }
     return NULL;
@@ -115,12 +123,19 @@ static void *thread_ketik(void *arg)
 void net_ketik(int buka)
 {
     if (buka && !g_thread_ketik) g_thread_ketik = plat_start_thread(thread_ketik, NULL) == 0;
+    g_diam = 0;
     g_ketik = buka ? 180 : 0;
 }
 
 int net_send(const void *data, size_t len)
 {
     long r;
+    if (len >= 7 && (memcmp(data, "MABAR1Z", 7) == 0 || memcmp(data, "MABAR1F", 7) == 0))
+        g_ada_posisi = 0;                           /* keluar sesi / kick AFK: jangan sampai detak memasukkan lagi */
+    if (len == UKURAN_S && memcmp(data, "MABAR1S", 7) == 0) {
+        g_diam = 0;
+        if (!g_thread_ketik) g_thread_ketik = plat_start_thread(thread_ketik, NULL) == 0;
+    }
     if (len == UKURAN_S && memcmp(data, "MABAR1S", 7) == 0 && !g_ketik) {   /* simpan posisi terakhir */
         memcpy(g_posisi, data, UKURAN_S);
         memset(g_posisi + KECEPATAN_S, 0, 12);      /* diam: pemain lain tidak melihatku meluncur */
@@ -149,6 +164,7 @@ int net_recv(void *buf, size_t max, char *from_ip, size_t from_cap)
             if (n >= 16) return 0;              /* terlalu banyak paket suara beruntun: sisanya di panggilan berikutnya */
             continue;
         }
+        if (r >= 7 && memcmp(buf, "MABAR1Q", 7) == 0) g_ada_posisi = 0;    /* dikeluarkan server: detak berhenti */
         break;                                  /* paket biasa: serahkan ke Lua */
     }
     g_recv++;
