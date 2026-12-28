@@ -108,7 +108,7 @@ local function gambar()
 
   -- tinggi tiap bagian
   local hStrip  = 0.004                -- strip gelap tipis (.header)
-  local hJob    = 0.050                -- bar hijau (.jobs)
+  local hJob    = 0.072                -- bar hijau (.jobs): ikon, nama, jumlah
   local hHead   = 0.040                -- baris judul tabel
   local hTabel  = baris * TINGGI_BARIS
   local hInfo   = 0.042                -- baris server info
@@ -139,8 +139,10 @@ local function gambar()
     local lebarSel = LEBAR / nJob
     for i = 1, nJob do
       local cx = kiri + lebarSel * (i - 0.5)
-      teks(namaJob[ids[i]], cx, yJob + 0.006, 0.30, 255, 255, 255, true)
-      teks(tostring(hitung[ids[i]] or 0), cx, yJob + 0.024, 0.40, 255, 255, 255, true)
+      local ikon = JOB.ikonJob and JOB.ikonJob(ids[i])
+      if ikon then teks("~BLIP_" .. ikon .. "~", cx, yJob + 0.004, 0.40, 255, 255, 255, true) end   -- ikon peta job itu
+      teks(namaJob[ids[i]], cx, yJob + 0.029, 0.30, 255, 255, 255, true)
+      teks(tostring(hitung[ids[i]] or 0), cx, yJob + 0.047, 0.40, 255, 255, 255, true)
     end
   end
 
