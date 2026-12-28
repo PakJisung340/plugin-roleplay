@@ -1068,12 +1068,28 @@ local function updateSatu(now, P, dekat)
     local h = math.rad(s.rz)
     N.SET_VEHICLE_FORWARD_SPEED(P.veh, -r.vx * math.sin(h) + r.vy * math.cos(h))
     N.SET_ENTITY_VELOCITY(P.veh, r.vx + ex * 4.0, r.vy + ey * 4.0, r.vz + ez * 4.0)
+    -- belok: sudut setir tidak dikirim, jadi ditebak dari cepatnya arah berubah antar paket (derajat / detik)
+    if P.belokVeh ~= P.veh then P.belokVeh, P.belokAt, P.belok = P.veh, nil, 0.0 end
+    if r.at ~= P.belokAt then
+      local dt = P.belokAt and (r.at - P.belokAt) / 1000.0 or 0.0
+      local setir = 0.0
+      local maju = -r.vx * math.sin(math.rad(r.rz)) + r.vy * math.cos(math.rad(r.rz))
+      if dt > 0.0 and dt < 0.5 and math.abs(maju) > 1.0 then
+        local laju_belok = ((r.rz - P.belokRz + 180.0) % 360.0 - 180.0) / dt
+        setir = math.max(-1.0, math.min(1.0, laju_belok / 40.0))     -- positif = belok kiri
+        if maju < 0 then setir = -setir end                          -- mundur: setir terbalik
+      end
+      P.belok = (P.belok or 0.0) * 0.5 + setir * 0.5                 -- dihaluskan supaya tidak bergetar
+      P.belokAt, P.belokRz = r.at, r.rz
+    end
+    N.SET_VEHICLE_STEER_BIAS(P.veh, P.belok + 0.0)                   -- kalau arahnya terbalik di game, ganti jadi -P.belok
     -- sepeda / motor: tanpa input, ped tiruan cuma duduk diam. Beri gas / rem pura-pura supaya game memainkan
     -- animasi mengayuh / berkendara sendiri (posisinya tetap diatur dari kiriman di atas)
     if now - (P.gasAt or 0) >= 400 and (N.IS_THIS_MODEL_A_BICYCLE(r.veh) or N.IS_THIS_MODEL_A_BIKE(r.veh)) then
       P.gasAt = now
       local v = math.sqrt(r.vx * r.vx + r.vy * r.vy)
       local aksi = v < 0.5 and 1 or (v < 6.0 and 9 or 23)      -- 1 rem, 9 gas pelan, 23 gas kencang
+      if v >= 1.0 and P.belok > 0.25 then aksi = 7 elseif v >= 1.0 and P.belok < -0.25 then aksi = 8 end   -- 7 gas + kiri, 8 gas + kanan
       N.TASK_VEHICLE_TEMP_ACTION(P.ped, P.veh, aksi, 600)
     end
     return
