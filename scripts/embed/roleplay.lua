@@ -55,7 +55,6 @@ do
     return buf
   end
   -- Keyboard external tercolok: ketik langsung di kotak sendiri, keyboard layar PS4 tidak dibuka.
-  local PAKAI_KBD_EXT = false                 -- dimatikan: diduga penyebab crash (libSceIme belum teruji di console)
   local ext                                   -- { teks, maks, status } selama / sesudah mengetik lewat keyboard external
   local hasilAsli = N.GET_ONSCREEN_KEYBOARD_RESULT
   local function tulis(teks, x, y, skala)
@@ -79,7 +78,7 @@ do
     elseif not ext.sendiri then tulis(ext.teks:sub(-60) .. "_", 0.2, 0.85, 0.4) end   -- tanpa kotak: hanya tulisannya
   end
   CreateThread(function()                     -- pantau terus supaya tahu keyboard external tercolok atau tidak
-    while PAKAI_KBD_EXT and native.kbd_baca do
+    while native.kbd_baca do
       if not terbuka and not (ext and ext.status == 0) then native.kbd_baca() end
       Wait(0)
     end
@@ -91,7 +90,7 @@ do
   N.DISPLAY_ONSCREEN_KEYBOARD = function(jenis, namaJudul, _, teksAwal, _, _, _, maks)
     maks = math.max(1, math.min(255, math.tointeger(maks) or 60))
     ext, KETIK_EXT = nil, nil
-    if PAKAI_KBD_EXT and native.kbd_baca then
+    if native.kbd_baca then
       if native.kbd_baca() then               -- ketikan sebelum kotak muncul dibuang
         ext = { teks = tostring(teksAwal or ""):sub(1, maks), maks = maks, status = 0 }
         KETIK_EXT = ext                       -- script yang punya kolom sendiri (ponsel) menampilkan teksnya di situ
