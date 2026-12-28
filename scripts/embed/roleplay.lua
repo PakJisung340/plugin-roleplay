@@ -2684,6 +2684,8 @@ end
 local function langkah(t) log("roleplay: keluar, " .. t) end
 
 local function keStoryMode()
+  if ROLEPLAY.sedangPutus then return end    -- cukup sekali (bisa dipanggil penjaga atau thread utama)
+  ROLEPLAY.sedangPutus = true
   local alasan = modMasuk and ("PRX terlarang: " .. modMasuk)
                  or ROLEPLAY.buildLama and ("build kamu sudah lama\nwajib update ke build " .. ROLEPLAY.buildLama .. " atau lebih baru")
                  or ROLEPLAY.relayMati and "server mati"
@@ -2754,7 +2756,33 @@ local function layarSelesai()
 end
 
 ---------------------------------------------------------------- utama
-CreateThread(function()
+-- Selama persiapan (unduh DLC, pilih gender, nama, baju, spawn) loop utama belum jalan, padahal aktif() sudah true.
+-- Penjaga ini yang mengirim ping dan memutus kalau server hilang, sampai loop utama mengambil alih.
+function ROLEPLAY.jagaPersiapan(id)
+  local lalu, ping = GetGameTimer(), 0
+  lastServer = lalu
+  while aktif and not ROLEPLAY.diLoop do
+    local now = GetGameTimer()
+    if now - lalu > 1000 then lastServer = now end     -- game sempat berhenti (jeda / tombol PS)
+    lalu = now
+    local ok, e = pcall(receive, now, 96)
+    if not ok then log("roleplay: receive error: " .. tostring(e)) end
+    if dikick or now - lastServer > MATI_MS then keStoryMode(); return end
+    if now - ping >= PING_MS then ping = now; native.udp_send(MAGIC .. "L" .. id) end
+    Wait(0)
+  end
+end
+
+-- satu langkah loop utama; error dicatat saja supaya pemeriksaan koneksi tidak ikut mati
+function ROLEPLAY.aman(nama, fn, ...)
+  local ok, e = pcall(fn, ...)
+  if not ok and e ~= ROLEPLAY["err_" .. nama] then
+    ROLEPLAY["err_" .. nama] = e
+    log("roleplay: " .. nama .. " error: " .. tostring(e))
+  end
+end
+
+function ROLEPLAY.utama()
   log("roleplay: script jalan")
   tungguDunia()
   layarMuat("Menghubungkan ke server...")  -- layar hitam + loading sampai terhubung
@@ -2817,6 +2845,7 @@ CreateThread(function()
   curMale, curSkin = male, skin
   karakterSiap = false
   aktif = true
+  CreateThread(function() ROLEPLAY.jagaPersiapan(id) end)
   native.micaktif(true)
   mulaiMain = GetGameTimer()
   -- DLC pakaian harus aktif SEBELUM pilih gender dan karakter dibuat. Pemain baru belum punya filenya: layar tetap ditahan
@@ -2881,13 +2910,14 @@ CreateThread(function()
   local lastSend, lastPing, lastCek, lastSkin = 0, 0, 0, 0
   local lastFrame = GetGameTimer()
   lastServer = lastFrame
-  while true do
+  ROLEPLAY.diLoop = true
+  while not ROLEPLAY.sedangPutus do
     local now = GetGameTimer()
     -- game sempat berhenti (jeda/tombol PS): beri waktu lagi sebelum memvonis server mati
     local resumed = now - lastFrame > 1000
     if resumed then lastServer = now; pingKirim, ROLEPLAY.pingBurukSejak = nil, nil end   -- jeda bukan ping tinggi
     lastFrame = now
-    receive(now, resumed and 2000 or 96)      -- habis pause: kuras paket menumpuk supaya posisi teman langsung terbaru
+    ROLEPLAY.aman("receive", receive, now, resumed and 2000 or 96)      -- habis pause: kuras paket menumpuk supaya posisi teman langsung terbaru
     if dikick or ROLEPLAY.pingTinggi or now - lastServer > MATI_MS then break end
     if BLOKIR_MOD and now - lastCek >= CEK_MOD_MS then
       lastCek = now
@@ -2896,10 +2926,10 @@ CreateThread(function()
     end
     -- satu "L" ditunggu dulu balasannya (maks 5 detik, lalu dianggap hilang) supaya ping tinggi terukur benar
     if now - lastPing >= PING_MS and (not pingKirim or now - pingKirim >= 5000) then lastPing = now; pingKirim = now; native.udp_send(MAGIC .. "L" .. id) end
-    if now - lastSend >= SEND_MS then lastSend = now; sendState() end
-    if now - lastSkin >= SKIN_CEK_MS then lastSkin = now; kirimSkin() end
-    TB.kirim(now)
-    updateRemote(now)
+    if now - lastSend >= SEND_MS then lastSend = now; ROLEPLAY.aman("sendState", sendState) end
+    if now - lastSkin >= SKIN_CEK_MS then lastSkin = now; ROLEPLAY.aman("kirimSkin", kirimSkin) end
+    ROLEPLAY.aman("TB.kirim", TB.kirim, now)
+    ROLEPLAY.aman("updateRemote", updateRemote, now)
     if PVP and PVP.tick then
       local ok, e = pcall(PVP.tick, now)
       if not ok then log("roleplay: PVP.tick error: " .. tostring(e)) end
@@ -2907,4 +2937,17 @@ CreateThread(function()
     Wait(0)
   end
   keStoryMode()
+end
+
+-- Kalau thread utama error, jangan biarkan script lain terus jalan tanpa server: keluar.
+CreateThread(function()
+  local ok, e = pcall(ROLEPLAY.utama)
+  if ok then return end
+  log("roleplay: thread utama error: " .. tostring(e))
+  if aktif then
+    ROLEPLAY.putus = nil
+    keStoryMode()
+  else
+    ROLEPLAY.keluarGame("script roleplay error")
+  end
 end)
