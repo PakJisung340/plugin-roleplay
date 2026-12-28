@@ -201,6 +201,11 @@ local function selesai(nama)
   end
 end
 
+-- Catatan potongan yang sudah datang: 1 bit per potongan (64 per angka). Jangan pakai satu entri tabel per potongan:
+-- di potongan ke-16385 Lua harus membesarkan tabel jadi 32768 slot sekaligus (~512 KB), gagal di PS4, unduhan macet di 16 MB.
+local function sudahAda(u, i) return (u.bagian[i >> 6] or 0) & (1 << (i & 63)) ~= 0 end
+local function tandai(u, i) u.bagian[i >> 6] = (u.bagian[i >> 6] or 0) | (1 << (i & 63)) end
+
 -- paket "F" dari relay (roleplay.lua): "<nama> <crc> <nomor>/<total> " + isi biner
 local function sedangUnduh(kecuali)
   for _, n in ipairs(DAFTAR) do if n ~= kecuali and st[n].unduh then return n end end
@@ -325,12 +330,13 @@ function UNDUH_DLC.paket(isi)
     s.unduh, s.sisa = u, nil
     native.notify("dlc " .. nama .. ": mengunduh " .. total .. " potongan")
   end
-  if not u.bagian[i] then
+  if not sudahAda(u, i) then
     if not native.dlc_tulis(nama, i * FILE_POTONG, isi:sub(pos), (MODE == "orbx") and "orbx" or nil) then
       if not u.logTulis then u.logTulis = true; log("roleplay unduh_dlc: GAGAL menulis potongan " .. i .. " ke dlc.tmp (" .. nama .. ")") end
       return                                                   -- tidak dihitung; diminta ulang setelah RETRY_MS
     end
-    u.bagian[i] = true
+    tandai(u, i)
+    u.diminta[i] = nil                                        -- supaya tabel permintaan tetap kecil
     u.punya = u.punya + 1
     u.kemajuan = GetGameTimer()
     local persen = u.punya * 4 // total                       -- log tiap 25% supaya kelihatan di roleplay.log unduhan jalan atau macet
@@ -399,11 +405,11 @@ CreateThread(function()
             log("roleplay unduh_dlc: " .. nama .. " macet di " .. u.punya .. "/" .. u.total .. " potongan, dijeda lalu dilanjutkan")
           else
             -- minta potongan terendah yang belum datang; paling banyak WINDOW menggantung, yang lewat RETRY_MS diminta ulang
-            while u.bagian[u.bawah] do u.bawah = u.bawah + 1 end
+            while u.bawah < u.total and sudahAda(u, u.bawah) do u.bawah = u.bawah + 1 end
             local kirim, menggantung, i = 0, 0, u.bawah
             local batas = math.min(u.total - 1, i + 399)
             while i <= batas and kirim < GELOMBANG and menggantung < WINDOW do
-              if not u.bagian[i] then
+              if not sudahAda(u, i) then
                 local t0 = u.diminta[i]
                 menggantung = menggantung + 1
                 if not t0 or now - t0 >= RETRY_MS then ROLEPLAY.kirimFile(nama, i); u.diminta[i] = now; kirim = kirim + 1 end
