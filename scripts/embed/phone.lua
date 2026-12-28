@@ -407,6 +407,12 @@ local function potong(txt, f, lebar)
   return txt .. ".."
 end
 
+-- bagian akhir teks yang muat, untuk kolom yang sedang diketik
+local function ekor(txt, f, lebar)
+  while #txt > 0 and lebarTeks(txt .. "_", f) > lebar do txt = txt:sub(2) end
+  return txt .. "_"
+end
+
 -- bungkus teks per baris (jumlah karakter maksimal per baris)
 local function bungkus(str, maks)
   local baris, cur = {}, ""
@@ -428,16 +434,21 @@ end
 
 ---------------------------------------------------------------- keyboard layar
 -- return teks (sudah dibersihkan) atau nil kalau dibatalkan. angka = hanya digit.
+local gambarSaatKetik                        -- diisi dekat loop utama
 local function ketik(angka, maks, awal)
   sedangMengetik = true
   N.DISPLAY_ONSCREEN_KEYBOARD(0, "FMMC_KEY_TIP8", "", awal or "", "", "", "", maks or 60)
+  local ext = KETIK_EXT                        -- keyboard external: ponsel tetap digambar, teks muncul di kolomnya
+  if ext then ext.sendiri = true end
   local status = 0
   while status == 0 do
     N.DISABLE_ALL_CONTROL_ACTIONS(0)
     Wait(0)
     status = N.UPDATE_ONSCREEN_KEYBOARD()
+    if ext and ui and status == 0 then gambarSaatKetik(ext) end
   end
   sedangMengetik = false
+  if ext then blokirSampai = GetGameTimer() + 250 end   -- O pembatal jangan sekalian menutup layar
   if status ~= 1 then return nil end
   local s = tostring(N.GET_ONSCREEN_KEYBOARD_RESULT() or "")
   if angka then s = s:gsub("%D", "") else s = bersih(s, maks) end
@@ -834,7 +845,8 @@ local function telepon()
   judul("Telepon")
   ui.nomorTulis = ui.nomorTulis or ""
   RR(14, 108, 402, 74, C.kartu)
-  T(ui.nomorTulis == "" and "Ketik nomor" or ui.nomorTulis, 215, 145, 34, ui.nomorTulis == "" and C.abuTua or C.putih, "tengah")
+  local nomor = sedangMengetik and KETIK_EXT and (KETIK_EXT.teks:gsub("%D", ""):sub(1, 12) .. "_") or ui.nomorTulis
+  T(nomor == "" and "Ketik nomor" or nomor, 215, 145, 34, nomor == "" and C.abuTua or C.putih, "tengah")
   for i, k in ipairs(KEYPAD) do
     local kol, bar = (i - 1) % 3, floor((i - 1) / 3)
     local cx, cy = 88 + kol * 127, 250 + bar * 118
@@ -1185,7 +1197,12 @@ local function thread()
   end
   if #msgs == 0 then T("Belum ada pesan. Tekan X untuk menulis.", 215, 400, 16, C.abu, "tengah") end
   RR(14, 770, 402, 50, C.kartu)
-  T("X  Masukkan pesan...", 215, 795, 18, C.biru, "tengah")
+  local e = sedangMengetik and KETIK_EXT
+  if e then
+    T(ekor(e.teks, 18, 370), 30, 795, 18, C.putih)
+  else
+    T("X  Masukkan pesan...", 215, 795, 18, C.biru, "tengah")
+  end
   petunjuk("X tulis   Kotak lokasi   O kembali")
   if tekan(203) then keLayar("lokasi") end
   if tekan(172) then ui.geser = math.min((ui.geser or 0) + 1, math.max(0, #msgs - 1)) end
@@ -2021,6 +2038,27 @@ local function periksaPanggilan()
     end
   end
   if not (panggil and panggil.status == "ring") then stopDering() end
+end
+
+-- gambar ulang layar selagi mengetik dengan keyboard external (tombol stik diabaikan)
+gambarSaatKetik = function(ext)
+  local f = LAYAR[ui.layar]
+  if not f then return end
+  local simpan = blokirSampai
+  blokirSampai = math.maxinteger
+  local penuh = ui.layar == "kamera" or ui.layar == "lihatfoto" or ui.layar == "album"
+  if not penuh then
+    badan()
+    if ui.layar ~= "home" then R(0, 0, 430, 860, C.bg) end
+  end
+  local ok, e = pcall(f)
+  if not ok and log then log("phone: gambar saat mengetik: " .. tostring(e)) end
+  if ui and ui.layar ~= "thread" and ui.layar ~= "telepon" then     -- layar tanpa kolom tetap: baris isian di bawah
+    RR(14, 770, 402, 50, C.kartu)
+    T(ekor(ext.teks, 18, 370), 30, 795, 18, C.putih)
+  end
+  if not penuh then sudutLayar() end
+  blokirSampai = simpan
 end
 
 ---------------------------------------------------------------- loop
