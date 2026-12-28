@@ -212,7 +212,7 @@ ROLEPLAY.perintah = function(isi)
   elseif cmd == "givevehicle" and a then
     if VEHICLESHOP and VEHICLESHOP.beri then VEHICLESHOP.beri(a, "admin", b) end
   elseif cmd == "setjob" and tonumber(a) then
-    if JOB and JOB.setJob then JOB.setJob(a, true) end        -- job whitelist ditetapkan admin
+    if JOB and JOB.setJob then JOB.setJob(a, true, b) end     -- job + grade ditetapkan admin (tanpa grade = boss)
   elseif cmd == "gui" and a and dariGui then dariGui(a, b)
   end
 end
@@ -235,11 +235,25 @@ end
 
 local function dunia(cmd, nilai) ROLEPLAY.kirim(cmd .. " " .. nilai) end   -- samakan di teman
 
--- submenu daftar job (nama diambil dari job.lua); kirim(id) dipanggil saat dipilih, 0 = pengangguran
+-- submenu job lalu grade (nama diambil dari job.lua / job_titik.lua); kirim(id, grade) dipanggil saat dipilih, 0 = pengangguran.
+-- Job tanpa grade (job bebas) langsung dikirim.
 local function menuAturJob(kirim)
   local m = {}
   for i = 1, (JOB and JOB.jumlah and JOB.jumlah() or 0) do
-    m[#m+1] = aksi(JOB.namaJob(i), function() kirim(i) end)
+    if not JOB.tampil or JOB.tampil(i) then                     -- slot mafia kosong disembunyikan
+      local d = TITIK and TITIK[i]
+      if d and d.grade and #d.grade > 0 then
+        m[#m+1] = { JOB.namaJob(i), buat = function()
+          local g = {}
+          for n, e in ipairs(d.grade) do                        -- grade mulai dari 0 (terendah)
+            g[#g+1] = aksi((n - 1) .. " - " .. e[2], function() kirim(i, n - 1) end)
+          end
+          return g
+        end }
+      else
+        m[#m+1] = aksi(JOB.namaJob(i), function() kirim(i) end)
+      end
+    end
   end
   m[#m+1] = aksi("Pengangguran", function() kirim(0) end)
   return m
@@ -382,9 +396,11 @@ local UTILITY = {
       end)
     end },
   { "Menu kendaraan", KENDARAAN },
-  { "Atur job sendiri", menuAturJob(function(i)
-      if JOB and JOB.setJob and JOB.setJob(i, false, 99) then pesan = "Job diatur (grade boss)" else pesan = "job.lua belum aktif" end
-    end) },
+  { "Atur job sendiri", buat = function()
+      return menuAturJob(function(i, g)
+        if JOB and JOB.setJob and JOB.setJob(i, false, g) then pesan = "Job dan grade diatur" else pesan = "job.lua belum aktif" end
+      end)
+    end },
   { "Tambah uang sendiri", daftar(UANG, function(n)
       if JOB and JOB.tambahUang then JOB.tambahUang(n); pesan = "Uang +" .. n else pesan = "job.lua belum aktif" end
     end) },
@@ -602,7 +618,9 @@ local function menuPemain(id)
       end },
     { "Tambah uang", daftar(UANG, function(n) keTarget(id, "addmoney " .. n) end) },
     { "Set uang", daftar({ 0, 1000, 10000, 100000, 1000000 }, function(n) keTarget(id, "setmoney " .. n) end) },
-    { "Atur job (whitelist)", menuAturJob(function(i) keTarget(id, "setjob " .. i) end) },
+    { "Atur job & grade", buat = function()
+        return menuAturJob(function(i, g) keTarget(id, "setjob " .. i .. (g and (" " .. g) or "")) end)
+      end },
     aksi("Kick", function()
       if cariPemain(id) then ROLEPLAY.kick(id); pesan = "Terkirim" else pesan = "Pemain sudah keluar" end
     end),
