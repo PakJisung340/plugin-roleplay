@@ -771,6 +771,7 @@ static int l_udp_send(lua_State *l)
     lua_pushboolean(l, net_send(s, n) == (int)n);
     return 1;
 }
+static int l_ketik(lua_State *l) { net_ketik(lua_toboolean(l, 1)); return 0; }
 static int l_udp_recv(lua_State *l)
 {
     char buf[1500], ip[20];
@@ -817,7 +818,7 @@ int shv_lua_init(void)
         { "call", l_call }, { "invoke", l_invoke }, { "alloc", l_alloc }, { "free", l_free },
         { "peek", l_peek }, { "poke", l_poke }, { "joaat", l_joaat }, { "notify", l_notify },
         { "writefile", l_writefile }, { "readfile", l_readfile }, { "pluginsini", l_pluginsini }, { "crashlog", l_crashlog }, { "meminfo", l_meminfo },
-        { "idmesin", l_idmesin }, { "udp_open", l_udp_open }, { "udp_send", l_udp_send }, { "udp_recv", l_udp_recv }, { "udp_close", l_udp_close },
+        { "idmesin", l_idmesin }, { "udp_open", l_udp_open }, { "udp_send", l_udp_send }, { "ketik", l_ketik }, { "udp_recv", l_udp_recv }, { "udp_close", l_udp_close },
         { "dlc_tambah", l_dlc_tambah }, { "dlc_proses", l_dlc_proses }, { "dlc_simpan", l_dlc_simpan }, { "dlc_mulai", l_dlc_mulai }, { "dlc_tulis", l_dlc_tulis }, { "dlc_tutup", l_dlc_tutup }, { "dlc_ada", l_dlc_ada }, { "dlc_hapus", l_dlc_hapus },
         { "ptt", l_ptt }, { "micaktif", l_micaktif }, { "headset", l_headset }, { "micradio", l_micradio }, { "volsuara", l_volsuara }, { "modules", l_modules }, { "keluar", l_keluar },
         { NULL, NULL }
