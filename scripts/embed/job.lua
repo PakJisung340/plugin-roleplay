@@ -537,6 +537,7 @@ function JOB.menuTerbuka() return menu ~= nil end   -- dipakai inventory.lua sup
 function JOB.bebas(id) return JOBS[id] ~= nil and JOBS[id].bebas == true end     -- job bebas (6-12): dipakai pekerjaan.lua
 function JOB.jumlah() return #JOBS end
 function JOB.namaJob(id) return JOBS[id] and JOBS[id].nama or "?" end
+function JOB.ikonJob(id) return JOBS[id] and JOBS[id].sprite end     -- nomor sprite blip: dipakai scoreboard.lua
 function JOB.mafia(id) return JOBS[id] ~= nil and JOBS[id].mafia == true end
 function JOB.tampil(id) return JOBS[id] ~= nil and (not JOBS[id].mafia or JOBS[id].aktif) end   -- slot mafia kosong disembunyikan
 
