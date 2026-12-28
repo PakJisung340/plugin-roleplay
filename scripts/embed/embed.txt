@@ -34,6 +34,7 @@ motel.lua
 rumah_data.lua
 rumah.lua
 mobil_dunia.lua
+sewa_sepeda.lua
 modif.lua
 bensin.lua
 pvp.lua
