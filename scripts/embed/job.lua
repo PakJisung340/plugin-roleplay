@@ -20,7 +20,7 @@
 --       Taxi     : argo untuk teman (pemain lain) yang naik taxi.
 --       Pedagang : jual barang ke teman.
 --   * Warung Umum (lingkaran hijau + ikon toko di peta): siapa pun bisa beli makanan dan minuman, masuk inventory.
---   * Warung Pedagang (markas job Pedagang): blip dan lingkarannya hanya untuk Pedagang yang sedang duty.
+--   * Warung Pedagang (job Pedagang): blip tampil untuk semua warga; lingkarannya hanya untuk Pedagang.
 --   * Semua job murni antar pemain: tidak ada misi dan tidak ada interaksi dengan NPC.
 --   * Blip markas / Job Center tampil di peta sejak pemain masuk server (tidak menunggu set job).
 --   * Menu: atas/bawah pilih, X ok, O kembali.
@@ -70,7 +70,8 @@ local JOBS = {
     armada = { { "ambulance", "Ambulans" }, { "baller", "Mobil medis" }, { "klx151", "Motor medis (addon)" } } },
   { id = 4, nama = "Taxi",     blip = "Pangkalan Taxi",      gaji = 1500, sprite = 198, warna = 5,  base = { x = 909.5,  y = -177.0,  z = 74.2 },
     armada = { { "taxi", "Taxi" } } },
-  { id = 5, nama = "Pedagang", blip = "Warung Pedagang (khusus duty)", gaji = 1000, sprite = 52,  warna = 5,  base = { x = 195.2,  y = -934.0,  z = 30.7 },
+  { id = 5, nama = "Pedagang", blip = "Warung Pedagang", gaji = 1000, sprite = 93,  warna = 17, base = { x = 195.2,  y = -934.0,  z = 30.7 },
+    blipPos = { x = -695.6131, y = 5802.02148, z = 16.6521 },   -- blip peta: tampil untuk semua warga
     armada = { { "bodhi2", "Tahu bulat" }, { "cruiser", "Sepeda cilok" } } },
   -- Job bebas (esx_jobs): bebas = true -> boleh dipilih sendiri di Job Center, tanpa gaji tetap (penghasilan dari mengantar barang),
   -- base = ruang ganti (duty ON/OFF di markas). Zona kerja, kendaraan, dan item ada di pekerjaan.lua. blip markas dipasang pekerjaan.lua.
@@ -131,7 +132,7 @@ local OBJEK_DEF = {   -- kode (dikirim ke teman) = { model, nama }
 
 -- warung UMUM: siapa pun (tanpa job, tanpa NPC) bisa beli makanan dan minuman dengan uangnya sendiri.
 -- Berdiri di lingkaran hijau, tekan D-pad KANAN. Barang masuk inventory (L1 + D-pad bawah). Harga memakai daftar BARANG di bawah.
--- Beda dengan Warung Pedagang (markas job Pedagang): itu khusus Pedagang yang sedang duty, bukan warung umum.
+-- Beda dengan Warung Pedagang (job Pedagang): itu markas kerja Pedagang, bukan warung umum.
 local WARUNG = {
   { x = 25.7,   y = -1347.3, z = 29.5 },   -- 24/7 Strawberry
   { x = -47.0,  y = -1757.5, z = 29.4 },   -- LTD Grove Street
@@ -290,7 +291,7 @@ function JOB.kurangUang(n)
 end
 
 ---------------------------------------------------------------- blip
-local blips, blipPasien, blipPedagang = {}, nil, nil   -- blipPedagang: hanya untuk Pedagang yang sedang duty
+local blips, blipPasien = {}, nil
 local blipLayanan, layananDari = nil, nil              -- panggilan warga dari ponsel (phone.lua > Layanan): blip + pengirimnya
 
 local function buatBlip(x, y, z, sprite, warna, nama)
@@ -323,14 +324,15 @@ end
 local function pasangBlip()
   for _, b in ipairs(blips) do hapusBlip(b) end
   blips = {}
-  hapusBlip(blipPedagang); blipPedagang = nil
   if not aktif() then return end
   blips[1] = buatBlip(JOBCENTER.x, JOBCENTER.y, JOBCENTER.z, JOBCENTER.sprite, 0, "Job Center")
   -- kantor polisi, rumah sakit (Pillbox), warung pedagang, mechanic, dan taxi: tampil di peta SEMUA warga, apa pun jobnya
   for _, j in ipairs(JOBS) do
-    if j.id ~= 5 and not j.bebas then   -- Warung Pedagang: blip dipasang terpisah, hanya saat Pedagang duty; job bebas: blip dipasang pekerjaan.lua
+    if not j.bebas then   -- job bebas: blip dipasang pekerjaan.lua
       local dt = TITIK and TITIK[j.id]
-      if dt then
+      if j.blipPos then
+        blips[#blips + 1] = buatBlip(j.blipPos.x, j.blipPos.y, j.blipPos.z, j.sprite, j.warna, j.blip)
+      elseif dt then
         for _, st in ipairs(dt.stasiun) do
           local p = st.blip or (st.aksi and (st.aksi[2] or st.aksi[1])) or (st.cloak and st.cloak[1])
           if p then blips[#blips + 1] = buatBlip(p.x, p.y, p.z, j.sprite, j.warna, (j.blip or j.nama) .. (#dt.stasiun > 1 and (" " .. st.nama) or "")) end
@@ -2066,16 +2068,6 @@ CreateThread(function()
         blipCek = GetGameTimer() + 3000
         pasangBlip()
       end
-      -- blip Warung Pedagang: muncul hanya untuk Pedagang yang duty, hilang saat off duty / ganti job
-      if bekerja(5) then
-        if not (blipPedagang and ya(N.DOES_BLIP_EXIST(blipPedagang))) then
-          local j = JOBS[5]
-          local pp = TITIK and TITIK[5] and TITIK[5].stasiun[1].cloak[1] or j.base
-          blipPedagang = buatBlip(pp.x, pp.y, pp.z, j.sprite, j.warna, j.blip)
-        end
-      elseif blipPedagang then
-        hapusBlip(blipPedagang); blipPedagang = nil
-      end
       if not dulu then
         dulu = true
         local awal = ROLEPLAY.jobAwal()
@@ -2159,7 +2151,6 @@ CreateThread(function()
       hapusSemuaObjek()
       pasangBlip()
       hapusBlip(blipPasien); blipPasien = nil
-      hapusBlip(blipPedagang); blipPedagang = nil
       JOB.hapusBlipMafia()
     end
     Wait(0)
