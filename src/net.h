@@ -13,6 +13,8 @@ int         net_send(const void *data, size_t len);
  * from_ip diisi "a.b.c.d" pengirim. Tidak pernah menunggu lama. */
 int         net_recv(void *buf, size_t max, char *from_ip, size_t from_cap);
 void        net_close(void);
+/* buka != 0: selama keyboard layar terbuka, thread sendiri mengirim posisi terakhir tiap detik (maks 180 detik). */
+void        net_ketik(int buka);
 const char *net_last_error(void);
 
 #endif
