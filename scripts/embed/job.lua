@@ -175,6 +175,7 @@ local WARUNG_BARANG = {
   { kode = "nasipadang", nama = "Nasi Padang", harga = 180,   lapar = 55, haus = 0 },
   { kode = "esteh",      nama = "Es Teh",      harga = 50,   lapar = 0,  haus = 30 },
   { kode = "boba",       nama = "Boba",        harga = 80,   lapar = 5,  haus = 30 },
+  { kode = "air",        nama = "Air mineral", harga = 50,   lapar = 0,  haus = 40 },
   { kode = "radio",      nama = "Radio",       harga = 1500,  lapar = 0,  haus = 0 },
   { kode = "ponsel",     nama = "HP",          harga = 3000, lapar = 0,  haus = 0 },
   { kode = "kitperbaikan", nama = "Kit Perbaikan", harga = 15000, lapar = 0, haus = 0 },
