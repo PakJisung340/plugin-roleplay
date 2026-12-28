@@ -119,3 +119,11 @@ local prevOnShutdown = onShutdown
 function onShutdown()
     if prevOnShutdown then prevOnShutdown() end
 end
+
+-- Peta dibuka penuh (tanpa kabut), seperti setelah tamat. Diulang berkala karena game bisa mengembalikannya.
+CreateThread(function()
+    while true do
+        if ROLEPLAY and ROLEPLAY.aktif and ROLEPLAY.aktif() then N.SET_MINIMAP_HIDE_FOW(true) end
+        Wait(2000)
+    end
+end)
