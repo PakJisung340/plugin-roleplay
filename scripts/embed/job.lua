@@ -1591,6 +1591,24 @@ function K.kendaraanGrade(heli)
   return out
 end
 
+-- Dipanggil mobil_dunia.lua setelah masuk lagi: kendaraan dinas yang dulu kutinggal jadi kendaraan kerjaku lagi.
+-- Mengembalikan fungsi ganti(entitasBaru), atau nil kalau bukan kendaraan job ini / aku sudah punya kendaraan.
+function JOB.klaimDinas(v, model)
+  if ada(kendaraanKerja) then return nil end
+  local j = jobAktif()
+  if not j then return nil end
+  local daftar = { j.heli and { j.heli.model } }
+  for _, l in pairs({ j.armada or {}, K.kendaraanGrade(false), K.kendaraanGrade(true) }) do
+    for _, k in ipairs(l) do daftar[#daftar + 1] = k end
+  end
+  for _, k in pairs(daftar) do
+    if (native.joaat(k[1]) & 0xFFFFFFFF) == model then
+      kendaraanKerja = v
+      return function(baru) kendaraanKerja = baru end
+    end
+  end
+end
+
 function K.titikBebas(pts)
   for _, p in ipairs(pts) do
     if not ya(N.IS_ANY_VEHICLE_NEAR_POINT(p.x, p.y, p.z, 3.0)) then return p end
@@ -2183,7 +2201,7 @@ CreateThread(function()
       lepasBorgol()
       if ada(muatan) then N.DETACH_ENTITY(muatan, true, true) end
       muatan = nil
-      hapusKendaraan()
+      kendaraanKerja = nil   -- keluar / putus: kendaraan dinas DITINGGAL di dunia, diambil lagi lewat JOB.klaimDinas
       hapusSemuaObjek()
       pasangBlip()
       hapusBlip(blipPasien); blipPasien = nil
