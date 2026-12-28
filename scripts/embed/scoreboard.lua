@@ -84,7 +84,7 @@ local function kumpulPemain()
   for _, p in ipairs(ROLEPLAY.papan()) do
     if tostring(p.id) ~= idSaya then
       local P = dekat[p.id]                       -- pemain jeda (pause): tandai di kolom ping
-      daftar[#daftar + 1] = { nama = p.nama, id = p.no or tostring(p.id), ping = p.ping, job = p.job, duty = p.duty,
+      daftar[#daftar + 1] = { nama = "Warga", id = p.no or tostring(p.id), ping = p.ping, job = p.job, duty = p.duty,
                               jeda = P ~= nil and P.remote ~= nil and P.frozen or nil }
     end
   end
