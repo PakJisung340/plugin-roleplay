@@ -13,7 +13,7 @@
 --          X = telepon suara: semua anggota job itu yang sedang duty berdering, yang pertama menjawab tersambung (bisa juga diketik di keypad).
 --          Kotak = kirim lokasi (paket job "layanan", ditangani job.lua): mereka dapat waypoint + blip, kamu diberi tahu saat ada yang menerima.
 -- Animasi: ponsel naik dari bawah saat dibuka; karakter mengeluarkan ponsel (animasi + prop) saat membuka, menempelkan ke telinga saat telepon tersambung.
--- Kamera : kamera ponsel bawaan GTA (CELL_CAM), layar penuh, sudut pandang dari ponsel; belakang / selfie, 7 filter, X jepret.
+-- Kamera : kamera script (POV ponsel), layar penuh, sudut pandang dari ponsel; belakang / selfie, 7 filter, X jepret.
 --          PS4 tidak punya cara membaca piksel layar, jadi yang tersimpan di server adalah CATATAN foto (filter, jam, lokasi, selfie).
 -- Galeri : daftar foto + tampilan besar. Kalau server sudah punya tekstur fotonya (texture dictionary "phone_foto", nama tekstur f<id>,
 --          dibuat tools/foto_ke_dds.py -> YTD -> paket unduhan/foto/dlc.rpf) gambarnya dipakai; kalau belum, kartu foto berisi data catatan.
@@ -658,9 +658,10 @@ end
 local function kamBersih()
   if not kam then return end
   kamAnimStop()
-  N.CELL_CAM_ACTIVATE_SELFIE_MODE(false)
-  N.CELL_CAM_ACTIVATE(false, false)
-  N.DESTROY_MOBILE_PHONE()
+  if kam.cam then
+    N.RENDER_SCRIPT_CAMS(false, false, 0, true, true)
+    N.DESTROY_CAM(kam.cam, false)
+  end
   if kam.filterAktif then N.CLEAR_TIMECYCLE_MODIFIER() end
   kam = nil
 end
@@ -1440,7 +1441,7 @@ local function setelan()
 end
 
 ---------------------------------------------------------------- layar: kamera
--- Viewfinder layar penuh memakai kamera ponsel bawaan GTA (stik kanan = lihat, stik kiri = jalan tetap bisa).
+-- Viewfinder layar penuh memakai kamera script (stik kanan = lihat, stik kiri = jalan tetap bisa).
 -- Selfie: stik kanan geser bidikan, D-pad atas / bawah dekat / jauh.
 -- X jepret, Segitiga belakang / selfie, kiri / kanan (atau L1 / R1) ganti filter, O kembali ke ponsel.
 -- Nama timecycle modifier di FILTER adalah filter kamera ponsel bawaan GTA; kalau satu nama tidak dikenal game, filter itu tampil seperti Normal.
@@ -1573,12 +1574,35 @@ local function jepret()
   ambilGambar(jam, kam.filter)
 end
 
+-- kamera script: belakang = dari depan wajah ke arah pandang, selfie = dari depan karakter menghadap wajah
+local function kamPosisi()
+  local ped = N.PLAYER_PED_ID()
+  local hx, hy, hz = N.GET_PED_BONE_COORDS(ped, 31086, 0.0, 0.0, 0.0)     -- tulang kepala
+  if kam.selfie then
+    local d = 0.9 * kam.jarak
+    local x, y, z = N.GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(ped, math.sin(kam.geserX) * d, math.cos(kam.geserX) * d, 0.0)
+    N.SET_CAM_COORD(kam.cam, x, y, hz + 0.05 + kam.geserY * 0.5)
+    N.POINT_CAM_AT_COORD(kam.cam, hx, hy, hz)
+    N.SET_CAM_FOV(kam.cam, 55.0)
+  else
+    local rx, _, rz = N.GET_GAMEPLAY_CAM_ROT(2)               -- arah pandang tetap diatur stik kanan
+    local a = math.rad(rz)
+    N.STOP_CAM_POINTING(kam.cam)
+    N.SET_CAM_COORD(kam.cam, hx - math.sin(a) * 0.35, hy + math.cos(a) * 0.35, hz + 0.05)
+    N.SET_CAM_ROT(kam.cam, rx, 0.0, rz, 2)
+    N.SET_CAM_FOV(kam.cam, 50.0)
+    N.SET_ENTITY_LOCALLY_INVISIBLE(ped)                       -- badanku tidak menutupi lensa (pemain lain tetap melihatku)
+  end
+end
+
 local function kamera()
   if not kam then
     kam = { selfie = false, filter = 1, geserX = 0.0, geserY = 0.0, jarak = 1.0, flash = -10000, tJepret = -10000 }
-    -- kamera ponsel bawaan GTA: gambar layar = sudut pandang dari ponsel
-    N.CREATE_MOBILE_PHONE(0)
-    N.CELL_CAM_ACTIVATE(true, true)
+    kam.cam = N.CREATE_CAM("DEFAULT_SCRIPTED_CAMERA", true)
+    N.SET_CAM_NEAR_CLIP(kam.cam, 0.05)
+    kamPosisi()
+    N.SET_CAM_ACTIVE(kam.cam, true)
+    N.RENDER_SCRIPT_CAMS(true, false, 0, true, true)
   end
   local now = GetGameTimer()
   N.HIDE_HUD_AND_RADAR_THIS_FRAME()
@@ -1594,18 +1618,17 @@ local function kamera()
     local ay = tonumber(N.GET_DISABLED_CONTROL_NORMAL(0, 221)) or 0.0
     if math.abs(ax) > 0.12 then
       kam.geserX = math.max(-1.0, math.min(1.0, kam.geserX + ax * 0.02))
-      N.CELL_CAM_SET_SELFIE_MODE_HORZ_PAN_OFFSET(kam.geserX)
     end
     if math.abs(ay) > 0.12 then
       kam.geserY = math.max(-1.0, math.min(1.0, kam.geserY - ay * 0.02))
-      N.CELL_CAM_SET_SELFIE_MODE_VERT_PAN_OFFSET(kam.geserY)
     end
     local d = (tahan(173) and 0.01 or 0.0) - (tahan(172) and 0.01 or 0.0)
     if d ~= 0.0 then
       kam.jarak = math.max(0.6, math.min(1.6, kam.jarak + d))
-      N.CELL_CAM_SET_SELFIE_MODE_DISTANCE_SCALING(kam.jarak)
     end
   end
+
+  kamPosisi()
 
   if memotret then return end       -- layar bersih selagi gambar diambil
 
@@ -1650,7 +1673,6 @@ local function kamera()
   if tekan(175) or tekan(206) then kamFilter(1) end
   if tekan(204) then
     kam.selfie = not kam.selfie
-    N.CELL_CAM_ACTIVATE_SELFIE_MODE(kam.selfie)
   end
   if tekan(202) then kembali() end
 end
