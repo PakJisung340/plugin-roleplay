@@ -12,6 +12,10 @@ local SKRIP = {
   "launcher_hunting", "hunting_ambient",                               -- berburu
   "restrictedareas", "re_armybase",                                    -- area terlarang: militer, bandara
   "appinternet", "stock_controller",                                   -- internet (properti) dan saham
+  -- misi taksi bawaan (saat menyetir kendaraan taxi). Job Taxi roleplay (job.lua) tidak terpengaruh.
+  "controller_taxi", "taxilauncher", "taxiservice", "taxitutorial", "taxi_procedural", "taxi_clowncar",
+  "taxi_cutyouin", "taxi_deadline", "taxi_followcar", "taxi_gotyounow", "taxi_gotyourback",
+  "taxi_needexcitement", "taxi_takeiteasy", "taxi_taketobest",
 }
 
 local tercatat = {}
