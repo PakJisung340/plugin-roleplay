@@ -72,6 +72,7 @@ local JOBS = {
     armada = { { "taxi", "Taxi" } } },
   { id = 5, nama = "Pedagang", blip = "Warung Pedagang", gaji = 1000, sprite = 93,  warna = 17, base = { x = 195.2,  y = -934.0,  z = 30.7 },
     blipPos = { x = -695.6131, y = 5802.02148, z = 16.6521 },   -- blip peta: tampil untuk semua warga
+    gudang = { x = -684.8158, y = 5792.74561, z = 16.6521 },     -- ambil barang jualan gratis (khusus Pedagang duty)
     armada = { { "bodhi2", "Tahu bulat" }, { "cruiser", "Sepeda cilok" } } },
   -- Job bebas (esx_jobs): bebas = true -> boleh dipilih sendiri di Job Center, tanpa gaji tetap (penghasilan dari mengantar barang),
   -- base = ruang ganti (duty ON/OFF di markas). Zona kerja, kendaraan, dan item ada di pekerjaan.lua. blip markas dipasang pekerjaan.lua.
@@ -157,14 +158,17 @@ local WARUNG = {
   { x = 1163.4,  y = -323.8,  z = 69.2 },   -- LTD Mirror Park
 }
 
-local BARANG = {   -- yang dijual pedagang ke teman dan di warung
-  { kode = "roti",   nama = "Roti",        harga = 80, lapar = 35, haus = 0 },
-  { kode = "burger", nama = "Burger",      harga = 150, lapar = 60, haus = 0 },
-  { kode = "air",    nama = "Air mineral", harga = 50, lapar = 0,  haus = 40 },
-  { kode = "soda",   nama = "Soda",        harga = 90, lapar = 5,  haus = 30 },
+local BARANG = {   -- yang diambil Pedagang di gudang (gratis) lalu dijual ke teman
+  { kode = "nasipadang", nama = "Nasi Padang", harga = 140,  lapar = 55, haus = 0 },
+  { kode = "nasgor",     nama = "Nasi Goreng", harga = 100,  lapar = 45, haus = 0 },
+  { kode = "esteh",      nama = "Es Teh",      harga = 35,   lapar = 0,  haus = 30 },
+  { kode = "boba",       nama = "Boba",        harga = 60,   lapar = 5,  haus = 30 },
+  { kode = "air",        nama = "Air mineral", harga = 40,   lapar = 0,  haus = 40 },
+  { kode = "radio",      nama = "Radio",       harga = 1200, lapar = 0,  haus = 0 },
+  { kode = "ponsel",     nama = "HP",          harga = 2500, lapar = 0,  haus = 0 },
 }
 
--- Barang Warung Umum (dibeli di lingkaran hijau). Terpisah dari BARANG: Pedagang tetap menjual roti / burger / air / soda ke teman.
+-- Barang Warung Umum (dibeli di lingkaran hijau). Terpisah dari BARANG: barang jualan Pedagang ada di BARANG.
 -- lapar / haus harus sama dengan item_tambahan.lua (radio dan ponsel barang biasa, tidak bisa dimakan).
 local WARUNG_BARANG = {
   { kode = "nasgor",     nama = "Nasi Goreng", harga = 130,   lapar = 45, haus = 0 },
@@ -828,7 +832,10 @@ function JOB.pesan(isi, dari)
     lapor(t[2] == "2" and "temanmu sedang sibuk" or "tagihan ditolak")
   elseif cmd == "terima" then
     local b = cariBarang(t[2])
-    if b then JOB.tambahUang(b.harga); lapor("terjual: " .. b.nama .. "\n+" .. rupiah(b.harga)) end
+    if b then
+      if INVENTORY then INVENTORY.kurang(b.kode, 1) end      -- stok penjual berkurang setelah pembeli menerima
+      JOB.tambahUang(b.harga); lapor("terjual: " .. b.nama .. "\n+" .. rupiah(b.harga))
+    end
   elseif cmd == "tolak" then
     lapor("tawaranmu ditolak")
   elseif cmd == "perbaiki" then
@@ -1396,7 +1403,9 @@ function menuJual()
   local item = {}
   JOB.itemPesan(item)
   for _, b in ipairs(BARANG) do
-    item[#item + 1] = { b.nama .. "  " .. rupiah(b.harga), function()
+    local punya = INVENTORY and INVENTORY.jumlah(b.kode) or 0
+    item[#item + 1] = { b.nama .. " (" .. punya .. ")  " .. rupiah(b.harga), function()
+      if not INVENTORY or INVENTORY.jumlah(b.kode) < 1 then lapor("stok " .. b.nama .. " habis\nambil di gudang"); return end
       kabarkan("jual " .. b.kode)
       lapor("menawarkan " .. b.nama)
     end }
@@ -1475,6 +1484,31 @@ local function jawabTawaran(terima)
   end
   lapor("kamu membeli " .. b.nama .. "\n-" .. rupiah(b.harga) .. (keInv and "\n(masuk inventory)" or ""))
   kabarkan("terima " .. b.kode)
+end
+
+---------------------------------------------------------------- gudang Pedagang (ambil barang jualan, gratis)
+local GUDANG_MAKS = 10   -- paling banyak per jenis yang dibawa
+
+local function ambilGudang(b, n)
+  if not bekerja(5) then lapor("gudang hanya untuk Pedagang yang sedang duty"); return false end
+  n = math.min(math.max(1, math.floor(tonumber(n) or 1)), GUDANG_MAKS - INVENTORY.jumlah(b.kode))
+  if n < 1 then lapor("maksimal bawa " .. GUDANG_MAKS .. " " .. b.nama); return false end
+  if not INVENTORY.tambah(b.kode, n) then lapor("inventory penuh"); return false end
+  lapor(b.nama .. " x" .. n .. " diambil")
+  return true
+end
+
+-- Tampil di inventory (mode toko): harga yang terlihat = harga jual ke pemain lain, dibandingkan dengan Warung Umum.
+function JOB.menuGudang()
+  if not bekerja(5) then lapor("gudang hanya untuk Pedagang yang sedang duty"); return end
+  if not (INVENTORY and INVENTORY.bukaToko) then return end
+  local daftar = { gudang = true }
+  for _, b in ipairs(BARANG) do
+    local warung
+    for _, w in ipairs(WARUNG_BARANG) do if w.kode == b.kode then warung = w.harga end end
+    daftar[#daftar + 1] = { kode = b.kode, nama = b.nama, harga = b.harga, warung = warung }
+  end
+  INVENTORY.bukaToko("GUDANG PEDAGANG", daftar, ambilGudang)
 end
 
 ---------------------------------------------------------------- warung (beli makanan dan minuman)
@@ -1956,6 +1990,7 @@ local function titikDekat()
   if j and j.mafia and j.base then daftar[#daftar + 1] = { j.base, "Markas " .. j.nama, menuMarkas, 200, 40, 40 } end
   if j and j.mafia and j.brankas then daftar[#daftar + 1] = { j.brankas, "Brankas " .. j.nama, function() JOB.bukaBrankas() end, 60, 200, 90 } end
   if j and j.mafia and j.blackmarket then daftar[#daftar + 1] = { j.blackmarket, "Black Market", function() JOB.bukaPasarGelap() end, 255, 0, 0 } end
+  if j and j.gudang then daftar[#daftar + 1] = { j.gudang, "Gudang Pedagang", function() JOB.menuGudang() end, 180, 110, 255 } end
   for _, w in ipairs(WARUNG) do daftar[#daftar + 1] = { w, "Warung (beli makanan & minuman)", menuWarung, 90, 220, 90 } end
   if j and j.id == 2 and state.duty and MODIF then      -- titik modif (modif.lua): radius lebih lebar karena naik kendaraan
     daftar[#daftar + 1] = { MODIF.POS, "Modifikasi kendaraan", MODIF.buka, 255, 140, 0, 4.0 }
