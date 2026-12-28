@@ -518,6 +518,28 @@ do
   end
 end
 
+-- kendaraan kerja sipil yang ditinggal (keluar / putus) diambil lagi. Trailer tidak ikut (tidak disinkronkan).
+do
+  local lama = JOB.klaimDinas
+  function JOB.klaimDinas(v, model)
+    local d = DATA[JOB.job()]
+    if not d then return lama and lama(v, model) end
+    if kend and ada(kend.v) then return nil end
+    for spawner, spec in pairs(d.kendaraan or {}) do
+      for _, nama in pairs({ spec.model, spec.cadangan }) do
+        if (native.joaat(nama) & 0xFFFFFFFF) == model then
+          local kaut = 0
+          for _, z in ipairs(d.zona) do
+            if z.tipe == "ambil" and z.spawner == spawner then kaut = z.kaution or 0 end
+          end
+          kend = { v = v, spawner = spawner, kaution = kaut, hpMaks = 1000.0 }
+          return function(baru) if kend then kend.v = baru end end
+        end
+      end
+    end
+  end
+end
+
 local function kondisiMesin(k)
   if not ada(k.v) then return 0.0 end
   local h = tonumber(N.GET_VEHICLE_ENGINE_HEALTH(k.v)) or 0.0
