@@ -47,6 +47,7 @@ static int ambil(int h, const char *nama, void *out)
 typedef struct { uint32_t option; uint8_t r1[4]; void *arg; void (*handler)(void *, const void *); uint8_t r2[8]; } kbd_param;
 typedef struct { uint32_t id; uint32_t pad; union { uint16_t u16[32]; uint32_t u32[16]; uint8_t raw[64]; } p; } kbd_event;
 
+#define IME_SIBUK   ((int)0x80BC0001)   /* keyboard sudah dibuka pihak lain di proses ini */
 #define EV_OPEN     256
 #define EV_DOWN     257
 #define EV_REPEAT   259
@@ -60,6 +61,7 @@ static int (*p_update)(void (*)(void *, const void *));
 
 static int32_t g_user;
 static int g_siap, g_buka, g_ada, g_catat;
+static int g_galat, g_galat_update;      /* kode terakhir, supaya tiap perubahan dicatat sekali saja */
 static char g_ketikan[64];
 static int g_n;
 
@@ -115,11 +117,24 @@ int kbd_baca(char *out, size_t max, size_t *len)
         memset(&par, 0, sizeof par);
         par.handler = kejadian;
         r = p_open(g_user, &par);
-        if (r != 0) { if (g_catat < 8) { g_catat++; catat("gagal membuka", r); } return 0; }
+        if (r == IME_SIBUK) {                    /* ambil alih: tutup dulu, lalu buka dengan handler kita */
+            int c = p_close(g_user);
+            r = p_open(g_user, &par);
+            if (r == 0 || r != g_galat) catat("sibuk, hasil tutup", c);
+        }
+        if (r != 0) {
+            if (r != g_galat) { g_galat = r; catat("gagal membuka", r); }
+            return 0;
+        }
+        g_galat = 0;
         g_buka = 1;
+        if (g_catat < 8) catat("terbuka, user", g_user);
     }
     g_n = 0;
-    p_update(kejadian);
+    {
+        int u = p_update(kejadian);
+        if (u != g_galat_update) { g_galat_update = u; catat("update", u); }
+    }
     *len = (size_t)g_n < max ? (size_t)g_n : max;
     memcpy(out, g_ketikan, *len);
     return g_ada;
