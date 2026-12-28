@@ -25,4 +25,4 @@ TITIK[5]={grade={{"recrue","Recrue"},{"novice","Novice"},{"experimente","Experim
  stasiun={
   {nama="Pedagang 1",cloak={{x=-688.1,y=5750.91,z=17.61}},aksi={{x=-692.99,y=5793.26,z=17.96}},boss={{x=-686.9988,y=5794.028,z=16.6521}},kend={{s={x=-675.9037,y=5776.1,z=16.6521},p={{x=-674.5778,y=5779.29736,z=16.6521,h=46.3}}}},simpan={{x=-672.639832,y=5782.32129,z=16.6521}}},
   {nama="Pedagang 2",cloak={{x=-441.72,y=-45.39,z=46.23}},aksi={{x=-435.5,y=-46.33,z=46.23}},kend={{s={x=-428.69,y=-44.55,z=46.23},p={{x=-416.28,y=-35.84,z=46.29,h=260.52}}}},simpan={{x=-423.88,y=-44.09,z=45.15}}}},
- kendSemua={{"bodhi2","Tahu bulat"},{"cruiser","sepeda cilok"}}}
+ kendSemua={{"taco","kendaraan pedagang"}}}
