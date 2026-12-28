@@ -972,6 +972,7 @@ local function updateSatu(now, P, dekat)
     if not ok then log("roleplay: tampilan pemain gagal dipasang") end
     P.tatoTerapan = nil                        -- baju diganti: tato dipasang ulang di bawah
   end
+  if exists(P.ped) then GH.cekBaju(P, now) end
   -- tato pemain itu (tato.lua): dipasang setelah baju/wajah, ulang kalau datanya berubah atau ped dibuat ulang
   if exists(P.ped) and P.tatoRaw and P.tatoTerapan ~= P.tatoRaw and TATO and TATO.pasangPemain then
     local okT = pcall(TATO.pasangPemain, P.ped, P.pedModel, P.tatoRaw)
@@ -1884,6 +1885,34 @@ terapkanSkinTeman = function(p, model, raw)
   local m = signed(model & 0xFFFFFFFF)
   if (male and m ~= signed(MODEL_PRIA)) or (not male and m ~= signed(MODEL_WANITA)) then return end   -- bukan karakter freemode
   applySkin(v, p)
+end
+
+-- Pasang baju pemain lain bisa gagal (ped baru dibuat / baju belum termuat) atau tertimpa. Cek tiap 1,5 detik bagian yang
+-- terpasang di pednya; yang tidak sama dengan kiriman dia (termasuk seragam dinas) dipasang lagi.
+GH.KOMP_CEK = { { 8, "tshirt_1", "tshirt_2" }, { 11, "torso_1", "torso_2" }, { 3, "arms" }, { 4, "pants_1", "pants_2" },
+  { 6, "shoes_1", "shoes_2" }, { 1, "mask_1", "mask_2" }, { 5, "bags_1", "bags_2" }, { 7, "chain_1", "chain_2" },
+  { 9, "bproof_1", "bproof_2" }, { 10, "decals_1", "decals_2" } }
+function GH.cekBaju(P, now)
+  if not (P.skinRaw and P.skinTerapan == P.skinRaw) or (P.lepas or 0) ~= 0 then return end   -- lepas: sengaja dibuka lewat menu Pakaian
+  if now - (P.bajuCek or 0) < 1500 then return end
+  P.bajuCek = now
+  local male, v = bacaRingkas(P.skinRaw)
+  if not v or signed(P.pedModel & 0xFFFFFFFF) ~= signed(male and MODEL_PRIA or MODEL_WANITA) then return end
+  local beda = false
+  for _, c in ipairs(GH.KOMP_CEK) do
+    local d, t = v[c[2]], c[3] and v[c[3]] or 0
+    local dp = tonumber(N.GET_PED_DRAWABLE_VARIATION(P.ped, c[1]))
+    local tp = tonumber(N.GET_PED_TEXTURE_VARIATION(P.ped, c[1]))
+    if dp ~= d or tp ~= t then
+      if P.bajuLog ~= P.skinRaw then
+        P.bajuLog = P.skinRaw
+        log("roleplay: baju pemain lain beda, komponen " .. c[1] .. " harusnya " .. d .. "/" .. t .. " terpasang " .. tostring(dp) .. "/" .. tostring(tp))
+      end
+      N.SET_PED_COMPONENT_VARIATION(P.ped, c[1], d, t, 2)
+      beda = true
+    end
+  end
+  if beda then P.tatoTerapan = nil end
 end
 
 -- Seragam kerja (pekerjaan.lua): penimpa tampilan SEMENTARA di atas karakter. curSkin tetap pakaian aslinya, jadi yang disimpan ke PC
