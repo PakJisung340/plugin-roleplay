@@ -144,10 +144,6 @@ end
 local function pasang(nama)
   local s = st[nama]
   if s.mount then return end
-  if nama == "minimap" then                        -- dipasang PRX saat boot (dlc_boot.c), jangan dipasang lagi saat game berjalan
-    if fileAda(nama) then s.mount = true end
-    return
-  end
   local argMode = (MODE == "orbx") and "orbx" or nil
   local okAda, ada = pcall(native.dlc_ada, nama, argMode)
   if not okAda then log("roleplay unduh_dlc: native.dlc_ada tidak ada - PRX belum dibuild ulang dari shv_lua.c terbaru") s.mount = true return end
