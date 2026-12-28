@@ -560,8 +560,13 @@ local function gambarPanelToko(kanan, pw, sw, gx)
     local y = GRID_Y + baris * (SH + GAP_Y) + 0.02
     local x = kanan + 0.012
     local d = ITEM[b.kode]
-    teks(string.upper(b.nama) .. "   " .. rupiah(b.harga), x, y, 0.42, 255)
-    if d then
+    teks(string.upper(b.nama) .. "   " .. (t.barang.gudang and "" or rupiah(b.harga)), x, y, 0.42, 255)
+    if t.barang.gudang then     -- gudang Pedagang: ambil gratis, tampilkan harga jual ke pemain lain
+      teks("HARGA JUAL KE PEMAIN   " .. rupiah(b.harga), x, y + 0.040, 0.32, 120, 220, 120)
+      teks(b.warung and ("WARUNG BIASA   " .. rupiah(b.warung) .. "   (LEBIH MURAH " .. rupiah(b.warung - b.harga) .. ")")
+        or "TIDAK DIJUAL DI WARUNG BIASA", x, y + 0.072, 0.30, 230)
+      teks("DIAMBIL GRATIS DARI GUDANG", x, y + 0.104, 0.28, 190)
+    elseif d then
       teks(string.upper(d.ket or ""), x, y + 0.040, 0.26, 190)
       teks(string.format("BERAT   %.1f KG (SATUAN)", d.berat), x, y + 0.072, 0.30, 230)
       if d.lapar > 0 then teks("KENYANG   +" .. d.lapar, x, y + 0.104, 0.30, 251, 140, 0) end
@@ -729,8 +734,8 @@ local function gambar(daftar)
     local b = toko.barang[toko.sel]
     if toko.fokus == "kanan" then
       kotakTombol(cx, GRID_Y + 0.025, bw2, 0.085, "JUMLAH", tostring(toko.jml), "L2 / R2", true)
-      kotakTombol(cx, GRID_Y + 0.13, bw2, 0.085, "AKSI", "BELI", "KOTAK", false)
-      kotakTombol(cx, GRID_Y + 0.235, bw2, 0.085, "TOTAL", b and rupiah(b.harga * toko.jml) or "-", "", true)
+      kotakTombol(cx, GRID_Y + 0.13, bw2, 0.085, "AKSI", toko.barang.gudang and "AMBIL" or "BELI", "KOTAK", false)
+      kotakTombol(cx, GRID_Y + 0.235, bw2, 0.085, "TOTAL", toko.barang.gudang and "GRATIS" or b and rupiah(b.harga * toko.jml) or "-", "", true)
     else
       kotakTombol(cx, GRID_Y + 0.025, bw2, 0.085, "JUMLAH", jml, "L2 / R2", true)
       kotakTombol(cx, GRID_Y + 0.13, bw2, 0.085, "AKSI", aksi, "KOTAK", false)
@@ -746,7 +751,7 @@ local function gambar(daftar)
   local petunjuk = "D-PAD: PILIH     L2 / R2: JUMLAH     KOTAK: PAKAI     R1: BERI     O: TUTUP"
   if toko then
     petunjuk = toko.fokus == "kanan"
-      and "D-PAD: PILIH     L2 / R2: JUMLAH     KOTAK: BELI     D-PAD KIRI: INVENTORY     O: TUTUP"
+      and "D-PAD: PILIH     L2 / R2: JUMLAH     KOTAK: " .. (toko.barang.gudang and "AMBIL" or "BELI") .. "     D-PAD KIRI: INVENTORY     O: TUTUP"
       or "D-PAD: PILIH     KOTAK: PAKAI     R1: BERI     D-PAD KANAN: " .. toko.judul .. "     O: TUTUP"
   end
   if bgs then
