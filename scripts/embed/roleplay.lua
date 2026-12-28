@@ -13,7 +13,7 @@ local DAFTAR_BLOKIR = { "scripthook", "beachmenu156", "velora", "oxagon_156", "d
 local CEK_MOD_MS = 5000   -- periksa ulang selama roleplay (PRX yang dimuat belakangan ikut tertangkap)
 local TANPA_PAUSE = true  -- true = pause/map tidak membekukan dunia (seperti GTA Online). Matikan kalau game error
 local PING_MS   = 1000    -- cek server tiap 1 detik saat roleplay
-local MATI_MS   = 30000   -- server dianggap mati setelah diam selama ini
+local MATI_MS   = 120000  -- tidak ada balasan sama sekali selama ini = benar-benar putus
 
 local MAGIC = "MABAR1"
 -- Nomor build plugin ini. JANGAN diedit manual: workflow build-prx.yml mengisinya dengan nomor run GitHub Actions
@@ -172,6 +172,8 @@ local lemariAwal, lemariNow                   -- lemari pakaian { {nama=, v={kun
 local kendAwal, kendNow                       -- kendaraan milik pemain { {model=,plat=,warna=}, ... }: dari database PC / nilai terakhir (diatur vehicleshop.lua)
 local idPemain
 ROLEPLAY = { admin = false }                     -- jembatan ke jisung_admin.lua
+ROLEPLAY.BATAS_PING = 1500      -- ms: ping di atas ini dianggap terlalu tinggi
+ROLEPLAY.LAMA_PING  = 20000     -- ms: diputus hanya kalau terus-menerus tinggi selama ini
 -- Selama keluar sesi (keStoryMode) script lain TETAP melihat aktif() = true, jadi pembersihan mereka tidak jalan:
 -- dunia dimuat ulang oleh save, dan log menunjukkan game mati saat pembersihan itu berjalan (langkah 5).
 local sedangKeluar = false
@@ -697,8 +699,14 @@ local function receive(now, maxPkt)
     if not d then return end
     if d:sub(1, 6) == MAGIC then lastServer = now end   -- balasan apa pun = server hidup
     -- ping server: selisih kirim "L" sampai balasan pertama yang bukan posisi teman
-    if pingKirim and d:sub(1, 6) == MAGIC and d:sub(1, 7) ~= MAGIC .. "S" and d:sub(1, 7) ~= MAGIC .. "P" and d:sub(1, 7) ~= MAGIC .. "V" and d:sub(1, 7) ~= MAGIC .. "G" and d:sub(1, 7) ~= MAGIC .. "R" and d:sub(1, 7) ~= MAGIC .. "f" and d:sub(1, 7) ~= MAGIC .. "B" and d:sub(1, 7) ~= MAGIC .. "T" and d:sub(1, 7) ~= MAGIC .. "a" and d:sub(1, 7) ~= MAGIC .. "U" and d:sub(1, 7) ~= MAGIC .. "d" and d:sub(1, 7) ~= MAGIC .. "k" and d:sub(1, 7) ~= MAGIC .. "b" and d:sub(1, 7) ~= MAGIC .. "h" and d:sub(1, 7) ~= MAGIC .. "t" and d:sub(1, 7) ~= MAGIC .. "s" and d:sub(1, 7) ~= MAGIC .. "r" and d:sub(1, 7) ~= MAGIC .. "w" and d:sub(1, 7) ~= MAGIC .. "j" and d:sub(1, 7) ~= MAGIC .. "m" and d:sub(1, 7) ~= MAGIC .. "g" then
+    if pingKirim and (d:sub(1, 7) == MAGIC .. "D" or d:sub(1, 7) == MAGIC .. "N") then   -- balasan "L"
       pingMs = now - pingKirim; pingKirim = nil
+      if pingMs <= ROLEPLAY.BATAS_PING then
+        ROLEPLAY.pingBurukSejak = nil                 -- satu ping bagus = hitungan diulang
+      else
+        ROLEPLAY.pingBurukSejak = ROLEPLAY.pingBurukSejak or now
+        if now - ROLEPLAY.pingBurukSejak >= ROLEPLAY.LAMA_PING then ROLEPLAY.pingTinggi = true end
+      end
     end
     local jenis = d:sub(1, 7)
     if jenis == MAGIC .. "g" and MODIF then pcall(MODIF.terima, d:sub(8)) end   -- modif.lua
@@ -2680,7 +2688,8 @@ local function keStoryMode()
                  or ROLEPLAY.buildLama and ("build kamu sudah lama\nwajib update ke build " .. ROLEPLAY.buildLama .. " atau lebih baru")
                  or ROLEPLAY.relayMati and "server mati"
                  or ROLEPLAY.putus and "koneksi internet terputus"
-                 or dikick and "kamu di-kick admin" or "koneksi ke server terputus"
+                 or dikick and "kamu di-kick admin"
+                 or ROLEPLAY.pingTinggi and "ping terlalu tinggi" or "koneksi ke server terputus"
   langkah("1 lapor ke relay")
   if idPemain then pcall(native.udp_send, MAGIC .. "Z" .. idPemain) end   -- relay melepas slot dan memberi tahu teman
   aktif = false                              -- hentikan loop milik roleplay.lua sendiri
@@ -2873,16 +2882,17 @@ CreateThread(function()
     local now = GetGameTimer()
     -- game sempat berhenti (jeda/tombol PS): beri waktu lagi sebelum memvonis server mati
     local resumed = now - lastFrame > 1000
-    if resumed then lastServer = now end
+    if resumed then lastServer = now; pingKirim, ROLEPLAY.pingBurukSejak = nil, nil end   -- jeda bukan ping tinggi
     lastFrame = now
     receive(now, resumed and 2000 or 96)      -- habis pause: kuras paket menumpuk supaya posisi teman langsung terbaru
-    if dikick or now - lastServer > MATI_MS then break end
+    if dikick or ROLEPLAY.pingTinggi or now - lastServer > MATI_MS then break end
     if BLOKIR_MOD and now - lastCek >= CEK_MOD_MS then
       lastCek = now
       modMasuk = modulTerlarang()
       if modMasuk then break end
     end
-    if now - lastPing >= PING_MS then lastPing = now; pingKirim = now; native.udp_send(MAGIC .. "L" .. id) end
+    -- satu "L" ditunggu dulu balasannya (maks 5 detik, lalu dianggap hilang) supaya ping tinggi terukur benar
+    if now - lastPing >= PING_MS and (not pingKirim or now - pingKirim >= 5000) then lastPing = now; pingKirim = now; native.udp_send(MAGIC .. "L" .. id) end
     if now - lastSend >= SEND_MS then lastSend = now; sendState() end
     if now - lastSkin >= SKIN_CEK_MS then lastSkin = now; kirimSkin() end
     TB.kirim(now)
