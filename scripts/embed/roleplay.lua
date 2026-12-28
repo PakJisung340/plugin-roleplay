@@ -63,6 +63,18 @@ do
     N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(teks)
     N.END_TEXT_COMMAND_DISPLAY_TEXT(x, y)
   end
+  -- kotak ketik di bawah layar: paling banyak 3 baris terakhir yang tampil
+  local function kotakKetik()
+    local t, baris = ext.teks .. "_", {}
+    for i = 1, #t, 50 do baris[#baris + 1] = t:sub(i, i + 49) end
+    while #baris > 3 do table.remove(baris, 1) end
+    local tinggi = 0.085 + #baris * 0.03
+    local atas = 0.93 - tinggi
+    N.DRAW_RECT(0.5, atas + tinggi / 2, 0.5, tinggi, 15, 15, 15, 220)
+    tulis(string.format("KETIK  (%d/%d)", #ext.teks, ext.maks), 0.26, atas + 0.008, 0.3)
+    for i = 1, #baris do tulis(baris[i], 0.26, atas + 0.012 + i * 0.03, 0.35) end
+    tulis("Enter = kirim    Esc / O = batal", 0.26, atas + tinggi - 0.033, 0.28)
+  end
   local function ketikExt()
     N.DISABLE_ALL_CONTROL_ACTIONS(0)
     local _, baru = native.kbd_baca()
@@ -75,7 +87,7 @@ do
     local batal = N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 202)          -- O di stik juga membatalkan
     if ext.status == 0 and batal and batal ~= 0 then ext.status = 2 end
     if ext.status ~= 0 then KETIK_EXT = nil
-    elseif not ext.sendiri then tulis(ext.teks:sub(-60) .. "_", 0.2, 0.85, 0.4) end   -- tanpa kotak: hanya tulisannya
+    elseif not ext.sendiri then kotakKetik() end   -- ponsel punya kolom sendiri, tidak perlu kotak
   end
   CreateThread(function()                     -- pantau terus supaya tahu keyboard external tercolok atau tidak
     while native.kbd_baca do
