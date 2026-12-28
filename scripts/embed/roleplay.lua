@@ -54,8 +54,51 @@ do
     native.poke(buf, "u8", 0, #teks)
     return buf
   end
+  -- Keyboard external tercolok: ketik langsung di kotak sendiri, keyboard layar PS4 tidak dibuka.
+  local ext                                   -- { teks, maks, status } selama / sesudah mengetik lewat keyboard external
+  local hasilAsli = N.GET_ONSCREEN_KEYBOARD_RESULT
+  local function tulis(teks, x, y, skala)
+    N.SET_TEXT_FONT(0); N.SET_TEXT_SCALE(skala, skala); N.SET_TEXT_COLOUR(255, 255, 255, 255)
+    N.BEGIN_TEXT_COMMAND_DISPLAY_TEXT("STRING")
+    N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(teks)
+    N.END_TEXT_COMMAND_DISPLAY_TEXT(x, y)
+  end
+  local function ketikExt()
+    N.DISABLE_ALL_CONTROL_ACTIONS(0)
+    local _, baru = native.kbd_baca()
+    for c in (baru or ""):gmatch(".") do
+      if c == "\r" then ext.status = 1 break
+      elseif c == "\27" then ext.status = 2 break
+      elseif c == "\b" then ext.teks = ext.teks:sub(1, -2)
+      elseif c ~= "~" and #ext.teks < ext.maks then ext.teks = ext.teks .. c end
+    end
+    local batal = N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 202)          -- O di stik juga membatalkan
+    if ext.status == 0 and batal and batal ~= 0 then ext.status = 2 end
+    if ext.status ~= 0 then KETIK_EXT = nil
+    elseif not ext.sendiri then tulis(ext.teks:sub(-60) .. "_", 0.2, 0.85, 0.4) end   -- tanpa kotak: hanya tulisannya
+  end
+  CreateThread(function()                     -- pantau terus supaya tahu keyboard external tercolok atau tidak
+    while native.kbd_baca do
+      if not terbuka and not (ext and ext.status == 0) then native.kbd_baca() end
+      Wait(0)
+    end
+  end)
+  N.GET_ONSCREEN_KEYBOARD_RESULT = function()
+    if ext then return ext.teks end
+    return hasilAsli()
+  end
   N.DISPLAY_ONSCREEN_KEYBOARD = function(jenis, namaJudul, _, teksAwal, _, _, _, maks)
     maks = math.max(1, math.min(255, math.tointeger(maks) or 60))
+    ext, KETIK_EXT = nil, nil
+    if native.kbd_baca then
+      if native.kbd_baca() then               -- ketikan sebelum kotak muncul dibuang
+        ext = { teks = tostring(teksAwal or ""):sub(1, maks), maks = maks, status = 0 }
+        KETIK_EXT = ext                       -- script yang punya kolom sendiri (ponsel) menampilkan teksnya di situ
+        return
+      end
+      if not terbuka then native.kbd_tutup() end
+      terbuka = true                          -- hentikan pemantauan selama keyboard layar terbuka
+    end
     local f, d = 0, 0
     if native.meminfo then f, d = native.meminfo() end
     log(string.format("roleplay: keyboard: buka (maks %d, memori flex %d KB, direct %d KB)", maks, f // 1024, d // 1024))
@@ -67,6 +110,10 @@ do
   end
   local cek = N.UPDATE_ONSCREEN_KEYBOARD
   N.UPDATE_ONSCREEN_KEYBOARD = function()
+    if ext then
+      if ext.status == 0 then ketikExt() end
+      return ext.status
+    end
     local st = cek()
     if terbuka and st ~= 0 then
       if native.ketik then native.ketik(false) end
