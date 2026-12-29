@@ -277,7 +277,7 @@ end
 local state = { job = 0, duty = false, uang = 0, grade = 0 }
 JOB = {}
 
-local function simpan() ROLEPLAY.simpanJob(state.job, state.uang, state.grade) end
+local function simpan() ROLEPLAY.simpanJob(state.job, state.uang, state.grade, state.asal, state.asalGrade) end
 local function jobAktif() return JOBS[state.job] end
 local function bekerja(id) return state.job == id and state.duty end
 
@@ -528,6 +528,7 @@ local function ambilJob(id)
   if type(log) == "function" then pcall(log, "roleplay: job: ambilJob " .. tostring(id) .. " mulai") end
   dutyOff()
   state.job = id
+  state.asal, state.asalGrade = 0, 0          -- ganti job lewat jalur lain (admin / rekrut): job semula hangus
   state.grade = 0                             -- direkrut / ganti job selalu mulai dari grade paling bawah
   simpan()
   local j = JOBS[id]
@@ -1043,10 +1044,25 @@ function menuJobCenter()
       local tanda = state.job == j.id and "  (job-mu)" or ""
       item[#item + 1] = { j.nama .. tanda, function()
         if state.job == j.id then lapor("kamu sudah jadi " .. j.nama); return end
+        -- dari job whitelist (bukan bebas): ingat job + grade semula; pindah antar job bebas tidak menimpanya
+        local asal, asalGrade = state.asal, state.asalGrade
+        local lama = jobAktif()
+        if lama and not lama.bebas then asal, asalGrade = state.job, state.grade end
         ambilJob(j.id)
+        state.asal, state.asalGrade = asal or 0, asalGrade or 0
+        simpan()
         lapor(j.tanpaDuty and j.id == 18 and "datangi terminal bus\nwaypoint dipasang" or "datangi ruang ganti\nwaypoint dipasang")
       end }
     end
+  end
+  local asal = JOBS[state.asal or 0]
+  if asal and not asal.bebas and JOB.tampil(asal.id) then
+    table.insert(item, 1, { "Kembali ke " .. asal.nama, function()
+      local grade = state.asalGrade or 0       -- dibaca dulu: ambilJob mengosongkannya
+      ambilJob(asal.id)
+      state.grade = grade
+      simpan()
+    end })
   end
   -- Hanya daftar job bebas. Job whitelist (Polisi, Mechanic, Medis, Taxi, Pedagang) sengaja tidak ditampilkan di Job Center: ditetapkan admin / direkrut anggota.
   -- Tidak ada item "Tutup" / teleport: menu ditutup langsung dengan O (lihat tekan(202) di loop menu).
@@ -1961,6 +1977,7 @@ function JOB.terimaSociety(p)
     local nj, ng, sj = sisa:match("^(%d+) (%d+) (%d+)$")
     nj, ng, sj = tonumber(nj), tonumber(ng), tonumber(sj)
     if not nj or (nj ~= 0 and not JOBS[nj]) then return end
+    state.asal, state.asalGrade = 0, 0       -- keputusan boss / admin menghapus job semula
     -- relay mengulang dorongan ini sampai PS4 menyimpan job yang sama: kalau sudah sama, cukup simpan
     if nj == state.job and ng == state.grade then simpan(); return end
     if nj == 0 then
@@ -2128,6 +2145,7 @@ CreateThread(function()
         if not JOBS[state.job] then state.job = 0 end
         state.uang = awal and awal.uang or START_UANG
         state.grade = awal and awal.grade or 0
+        state.asal, state.asalGrade = awal and awal.asal or 0, awal and awal.asalGrade or 0
         local dg = TITIK and TITIK[state.job]
         if not dg then state.grade = 0 elseif state.grade > #dg.grade - 1 then state.grade = #dg.grade - 1 end
         state.duty = false
