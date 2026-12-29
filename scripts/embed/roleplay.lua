@@ -1050,6 +1050,23 @@ local function updateSatu(now, P, dekat)
         if PVP and PVP.lindungiMobil then PVP.lindungiMobil(P.veh) else protect(P.veh) end
       end
     end
+    -- aku sudah duduk (penumpang) di mobil model itu yang belum bersopir: itulah mobilnya, jangan buat mobil kedua
+    if not P.veh and N.IS_PED_IN_ANY_VEHICLE(N.PLAYER_PED_ID(), false) then
+      local mv = N.GET_VEHICLE_PED_IS_IN(N.PLAYER_PED_ID(), false)
+      local sopir = N.GET_PED_IN_VEHICLE_SEAT(mv, -1)
+      if (sopir == nil or sopir == 0) and samaModel(N.GET_ENTITY_MODEL(mv), r.veh) then
+        local vx, vy, vz = N.GET_ENTITY_COORDS(mv, true)
+        if dist(vx, vy, vz, tx, ty, tz) < 25.0 then
+          local bisa = DUNIA and DUNIA.serahkan and DUNIA.serahkan(mv)
+          for _, k in ipairs(ROLEPLAY.parkir) do bisa = bisa or k.veh == mv end
+          if bisa then
+            ROLEPLAY.lupakanParkir(mv)
+            P.veh, P.vehModel = mv, r.veh
+            if PVP and PVP.lindungiMobil then PVP.lindungiMobil(P.veh) else protect(P.veh) end
+          end
+        end
+      end
+    end
     if not P.veh then
       if not loaded(r.veh) then return end
       local v = N.CREATE_VEHICLE(r.veh, tx, ty, tz, r.h, false, false, false)
