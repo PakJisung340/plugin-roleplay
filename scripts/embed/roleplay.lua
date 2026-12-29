@@ -1825,6 +1825,7 @@ local function encodeSkin(male, v)
   if namaPemain and namaPemain ~= "" then out[#out+1] = "name=" .. namaPemain end   -- dibaca decodeSkin: diabaikan, aman
   if statusNow then out[#out+1] = "lapar=" .. statusNow.lapar; out[#out+1] = "haus=" .. statusNow.haus end
   if jobNow then out[#out+1] = "job=" .. jobNow.job; out[#out+1] = "uang=" .. jobNow.uang; out[#out+1] = "grade=" .. (jobNow.grade or 0) end
+  if jobNow and (jobNow.asal or 0) > 0 then out[#out+1] = "asal=" .. jobNow.asal; out[#out+1] = "asalgrade=" .. (jobNow.asalGrade or 0) end
   if bankNow then out[#out+1] = "bank=" .. bankNow end
   if (ROLEPLAY.penjaraNow or 0) > 0 then out[#out+1] = "penjara=" .. ROLEPLAY.penjaraNow end   -- sisa menit (penjara.lua)
   if ROLEPLAY.simNow then out[#out+1] = "sim=" .. ROLEPLAY.simNow end     -- SIM (sim.lua), bitmask
@@ -2104,7 +2105,10 @@ local function bacaJob(d)
   local j = d and tonumber(d:match("\njob=(%d+)"))
   local u = d and tonumber(d:match("\nuang=(%d+)"))
   local g = d and tonumber(d:match("\ngrade=(%d+)"))
-  if j and u then return { job = math.min(j, 99), uang = math.min(u, 999999999), grade = math.min(g or 0, 99) } end
+  local a = d and tonumber(d:match("\nasal=(%d+)"))              -- job whitelist semula (Job Center)
+  local ag = d and tonumber(d:match("\nasalgrade=(%d+)"))
+  if j and u then return { job = math.min(j, 99), uang = math.min(u, 999999999), grade = math.min(g or 0, 99),
+                           asal = math.min(a or 0, 99), asalGrade = math.min(ag or 0, 99) } end
 end
 
 -- tato milik: baris "tato=12,45,300" (nomor di tato_data.lua)
@@ -2236,8 +2240,9 @@ function ROLEPLAY.simpanTato(daftar)
 end
 
 -- dipanggil job.lua tiap job / uang berubah: ikut tersimpan di database PC bersama data karakter
-function ROLEPLAY.simpanJob(job, uang, grade)
-  jobNow = { job = math.floor(job), uang = math.max(0, math.floor(uang)), grade = math.max(0, math.floor(grade or 0)) }
+function ROLEPLAY.simpanJob(job, uang, grade, asal, asalGrade)
+  jobNow = { job = math.floor(job), uang = math.max(0, math.floor(uang)), grade = math.max(0, math.floor(grade or 0)),
+             asal = math.floor(asal or 0), asalGrade = math.floor(asalGrade or 0) }
   if not (aktif and curSkin and idPemain) then return end
   native.udp_send(MAGIC .. "W" .. idPemain .. "\n" .. encodeSkin(curMale, curSkin))
 end
