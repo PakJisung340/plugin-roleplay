@@ -237,6 +237,25 @@ local function sudahAda(plat, t)
   return nil, false
 end
 
+-- aku penumpang di salinan LAMA padahal mobil aslinya sudah disetir teman: pindahkan aku ke mobil yang disetir itu
+-- (hanya kalau masih dekat, <= 30 m), supaya salinan lama bisa dibuang
+local function pindahkanAku(lama, baru)
+  if not (kuTempati(lama) and ada(baru) and kosong(lama)) then return end
+  local ax, ay, az = N.GET_ENTITY_COORDS(lama, true)
+  local bx, by, bz = N.GET_ENTITY_COORDS(baru, true)
+  if dist(ax, ay, az, bx, by, bz) > 30.0 then return end
+  local maks = N.GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS(baru) or 0
+  local kursi
+  for k = 0, maks - 1 do
+    local p = N.GET_PED_IN_VEHICLE_SEAT(baru, k)
+    if p == nil or p == 0 or p == me() then
+      if N.GET_PED_IN_VEHICLE_SEAT(lama, k) == me() then kursi = k; break end   -- kursi yang sama kalau kosong
+      kursi = kursi or k
+    end
+  end
+  if kursi then N.SET_PED_INTO_VEHICLE(me(), baru, kursi) end
+end
+
 -- sapuan: tandai mobil tercatat, lalu buang salinan kosong kalau plat yang sama sudah punya mobil lain
 local function sapuDobel()
   local utama = {}
@@ -247,16 +266,20 @@ local function sapuDobel()
     local plat = platJejak(e)
     if plat and dipakaiTeman(e) then
       local d = dunia[plat]
-      if d and d.e ~= e and ada(d.e) and kosong(d.e) and not kuTempati(d.e) then
-        buang(d.e); dunia[plat] = nil               -- yang asli sedang disetir teman: bayangan parkirku dibuang
+      if d and d.e ~= e and ada(d.e) and kosong(d.e) then
+        pindahkanAku(d.e, e)
+        if not kuTempati(d.e) then
+          buang(d.e); dunia[plat] = nil             -- yang asli sedang disetir teman: bayangan parkirku dibuang
+        end
       end
       utama[plat] = e
     end
   end
   for e in pairs(jejak) do
     local plat = platJejak(e)
-    if plat and utama[plat] and utama[plat] ~= e and kosong(e) and not kuTempati(e) and not dipakaiTeman(e) then
-      buang(e)
+    if plat and utama[plat] and utama[plat] ~= e and kosong(e) and not dipakaiTeman(e) then
+      if dipakaiTeman(utama[plat]) then pindahkanAku(e, utama[plat]) end
+      if not kuTempati(e) then buang(e) end
     end
   end
 end
