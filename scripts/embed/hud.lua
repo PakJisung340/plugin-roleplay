@@ -113,9 +113,6 @@ local CONFIG = {
     -- (60 frame ~ 1 detik). Setelah itu baru disembunyikan lagi saat jalan kaki. 0 = matikan fitur ini.
     RadarWarmupFrames = 240,
 
-    -- true = bar darah & armor bawaan GTA di bawah minimap disembunyikan (minimap tidak di-refresh).
-    HideGtaBars = true,
-
     -- "key"    = titik hijau selama tombol TalkKey ditahan (untuk single player: native tidak bisa
     --            membaca mic, dan NETWORK_IS_PLAYER_TALKING malah membaca suara karakter/NPC)
     -- "native" = pakai NETWORK_IS_PLAYER_TALKING (untuk online dengan voice chat mumble)
@@ -792,29 +789,6 @@ end
 -- ============================================================
 --  RADAR / MINIMAP
 -- ============================================================
--- ---------- bar darah & armor bawaan GTA ----------
--- Hanya mengirim tipe HUD ke scaleform "minimap" tiap frame: 3 = tanpa bar (golf), 1 = normal.
--- Peta besar TIDAK dinyalakan/dimatikan, jadi minimap tidak berkedip atau zoom sendiri.
-local mmHandle, barHidden = nil, false
-
-local function setGtaBars(tipe)
-    if not mmHandle or mmHandle == 0 then mmHandle = i32(N.REQUEST_SCALEFORM_MOVIE("minimap")) end
-    if not mmHandle or mmHandle == 0 or not truthy(N.HAS_SCALEFORM_MOVIE_LOADED(mmHandle)) then return false end
-    if not truthy(N.BEGIN_SCALEFORM_MOVIE_METHOD(mmHandle, "SETUP_HEALTH_ARMOUR")) then return false end
-    N.SCALEFORM_MOVIE_METHOD_ADD_PARAM_INT(tipe)
-    N.END_SCALEFORM_MOVIE_METHOD()
-    return true
-end
-
-local function hideGtaBars()
-    if CONFIG.HideGtaBars and setGtaBars(3) then barHidden = true end
-end
-
-local function restoreGtaBars()
-    if barHidden then pcall(setGtaBars, 1) end
-    barHidden, mmHandle = false, nil
-end
-
 local radarVisible = false  -- status radar yang KITA terapkan di frame terakhir
 
 -- masa pemanasan: true selama minimap bawaan masih perlu waktu untuk siap setelah masuk game
@@ -843,6 +817,34 @@ local function updateRadar(inVeh, veh, warm)
     N.DISPLAY_RADAR(show)                 -- tiap frame, tanpa cache
     radarVisible = show
     _G.HudRadarShown = show               
+end
+
+-- ---------- minimap kosong sampai peta besar dibuka ----------
+-- Radar besar dinyalakan beberapa frame lalu dimatikan lagi, supaya gambar petanya dimuat ulang.
+-- Diulang 3x (sekitar detik ke-2, ke-8, ke-20) karena saat baru masuk peta bisa belum siap.
+local MM_PULSA = { 120, 480, 1200 }
+local MM_LAMA  = 3                  -- lama radar besar menyala (frame)
+local mmFrame, mmBesar = 0, false
+
+local function setRadarBesar(on)
+    mmBesar = on
+    pcall(N.SET_BIGMAP_ACTIVE, on, false)
+end
+
+local function segarkanMinimap()
+    if truthy(N.IS_PAUSE_MENU_ACTIVE()) or truthy(N.GET_IS_LOADING_SCREEN_ACTIVE()) then return end
+    if mmFrame > MM_PULSA[#MM_PULSA] + MM_LAMA then return end
+    mmFrame = mmFrame + 1
+    for i = 1, #MM_PULSA do
+        if mmFrame == MM_PULSA[i] then setRadarBesar(true) end
+        if mmFrame == MM_PULSA[i] + MM_LAMA then setRadarBesar(false) end
+    end
+end
+
+-- panah bawah tidak boleh memperbesar minimap (tas tetap bisa dibuka, kontrolnya lain: 173)
+local function kunciZoomMinimap()
+    N.DISABLE_CONTROL_ACTION(0, 20, true)    -- INPUT_MULTIPLAYER_INFO
+    N.DISABLE_CONTROL_ACTION(0, 48, true)    -- INPUT_HUD_SPECIAL
 end
 
 -- dipertahankan supaya script lain yang memanggil HudResync() tidak error (tidak ada handle lagi di sini)
@@ -1187,7 +1189,8 @@ local function frame()
 
     local warm = warmupActive()
     updateRadar(inVeh, veh, warm)
-    pcall(hideGtaBars)
+    kunciZoomMinimap()
+    segarkanMinimap()
     updateVoice()
     alcoholTick()
 
@@ -1224,8 +1227,9 @@ local function akhiriHud()
     hudSesi, wasCinema, initDone = false, false, false
     radarVisible = false
     _G.HudRadarShown = nil
+    if mmBesar then setRadarBesar(false) end
+    mmFrame = 0
     setSeatbelt(false, true)
-    restoreGtaBars()
     pcall(N.DISPLAY_RADAR, true)
 end
 
@@ -1243,6 +1247,7 @@ function onFrame()
         wasCinema = true
         -- Mode Sinematik mengatur radar sendiri
         radarVisible = false
+        if mmBesar then setRadarBesar(false) end
         return                                  -- HUD buatan disembunyikan
     end
     if wasCinema then wasCinema = false; radarVisible = true end   -- radar dinyalakan lagi oleh mode sinematik
@@ -1261,6 +1266,5 @@ end
 local prevOnShutdown = onShutdown
 function onShutdown()
     if prevOnShutdown then prevOnShutdown() end
-    restoreGtaBars()
     pcall(N.DISPLAY_RADAR, true)
 end
