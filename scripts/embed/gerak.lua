@@ -396,6 +396,8 @@ local ANIMSYNC = { prop = {}, daftar = {
   { "reaction@intimidation@1h", "intro", 50 }, { "reaction@intimidation@1h", "outro", 50 },
   { "rcmjosh4", "josh_leadout_cop2", 48 },
   { "missfinale_c2mcs_1", "fin_c2_mcs_1_camman", 49 }, { "nm", "firemans_carry", 33 },
+  { "anim@arena@celeb@flat@paired@no_props@", "piggyback_c_player_a", 49 },   -- gendong punggung (carry.lua)
+  { "anim@arena@celeb@flat@paired@no_props@", "piggyback_c_player_b", 33 },
   { "clothingtie", "try_tie_positive_a", 49 },      -- memakai bulletproof (inventory.lua)
   { "anim@heists@box_carry@", "idle", 49 },           -- polisi memegang tahanan (seret.lua)
 }, skenario = { "WORLD_HUMAN_STAND_IMPATIENT_UPRIGHT", "CODE_HUMAN_MEDIC_TEND_TO_DEAD" } }
