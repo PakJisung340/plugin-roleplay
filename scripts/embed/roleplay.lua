@@ -1930,12 +1930,47 @@ local function bacaRingkas(str)
   return vals[1] == 1, v
 end
 
+-- Baju DLC (mis. jaket DECEIVER) yang dipasang sebelum modelnya termuat tidak tergambar (badan kosong) sampai diganti.
+-- Jadi: minta game memuat modelnya, lalu lepas sebentar dan pasang lagi. Diulang beberapa kali sesudah masuk.
+-- ambil() mengembalikan ped dan skin yang seharusnya terpasang.
+GH.segar = {}
+function GH.segarBaju(kunci, ambil)
+  if GH.segar[kunci] then return end
+  GH.segar[kunci] = true
+  CreateThread(function()
+    for _, jeda in ipairs({ 1000, 3000, 8000 }) do
+      Wait(jeda)
+      local p, v = ambil()
+      if not (p and v and exists(p)) then break end
+      if not ROLEPLAY.menuSkin then
+        N.SET_PED_PRELOAD_VARIATION_DATA(p, 11, v.torso_1, v.torso_2)
+        local t = GetGameTimer()
+        while GetGameTimer() - t < 5000 do
+          local r = N.HAS_PED_PRELOAD_VARIATION_DATA_FINISHED(p)
+          if r == true or (type(r) == "number" and r ~= 0) then break end
+          Wait(0)
+        end
+        p, v = ambil()                              -- bisa berubah selama menunggu
+        if not (p and v and exists(p)) then break end
+        N.SET_PED_COMPONENT_VARIATION(p, 11, 15, 0, 2)
+        Wait(100)
+        p, v = ambil()
+        if not (p and v and exists(p)) then break end
+        N.SET_PED_COMPONENT_VARIATION(p, 11, v.torso_1, v.torso_2, 2)
+        N.RELEASE_PED_PRELOAD_VARIATION_DATA(p)
+      end
+    end
+    GH.segar[kunci] = nil
+  end)
+end
+
 terapkanSkinTeman = function(p, model, raw)
   local male, v = bacaRingkas(raw)
   if not v then return end
   local m = signed(model & 0xFFFFFFFF)
   if (male and m ~= signed(MODEL_PRIA)) or (not male and m ~= signed(MODEL_WANITA)) then return end   -- bukan karakter freemode
   applySkin(v, p)
+  GH.segarBaju(p, function() return p, v end)
 end
 
 -- Pasang baju pemain lain bisa gagal (ped baru dibuat / baju belum termuat) atau tertimpa. Cek tiap 1,5 detik bagian yang
@@ -2619,6 +2654,7 @@ function ROLEPLAY.segarkanPed()
   N.SET_MODEL_AS_NO_LONGER_NEEDED(model)
   applySkin(skinEfektif())
   kirimSkin(true)
+  GH.segarBaju("aku", function() return N.PLAYER_PED_ID(), skinEfektif() end)
   return true
 end
 
@@ -2948,6 +2984,7 @@ function ROLEPLAY.utama()
     end
   end
   karakterSiap = true                        -- model + skin sudah terpasang: senjata tersimpan boleh dipulihkan
+  GH.segarBaju("aku", function() return N.PLAYER_PED_ID(), skinEfektif() end)
   jagaNamaPause()
   disableStory()
   mulaiTanpaPause()
