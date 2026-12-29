@@ -1128,6 +1128,10 @@ local function updateSatu(now, P, dekat)
   local mf = P.mf                             -- keadaan gerak dari paket "G" (diisi gerak.lua): loncat, panjat, renang, guling, sprint
   TB.selesai(now, P)                          -- berhenti berkelahi kalau sudah tidak ada ayunan baru
   local berkelahi = P.melee and P.melee.aktif
+  -- diam di tempat: tersenggol pemain lain bisa membuat kecepatan kiriman > 0.3 padahal posisinya tidak berubah.
+  -- Jalan hanya dimainkan kalau posisi kirimannya benar-benar bergeser (> 15 cm dalam 0,35 detik terakhir)
+  if not P.jx or dist(r.x, r.y, r.z, P.jx, P.jy, P.jz) > 0.15 then P.jx, P.jy, P.jz, P.jAt = r.x, r.y, r.z, r.at end
+  local diam = r.at - P.jAt > 350
   if err > 6.0 or N.IS_PED_IN_ANY_VEHICLE(P.ped, false) then
     if N.IS_PED_IN_ANY_VEHICLE(P.ped, false) then N.CLEAR_PED_TASKS_IMMEDIATELY(P.ped) else N.CLEAR_PED_TASKS(P.ped) end
     N.SET_ENTITY_COORDS_NO_OFFSET(P.ped, tx, ty, tz, false, false, false)
@@ -1145,7 +1149,7 @@ local function updateSatu(now, P, dekat)
     -- di bawah air: tidak ada task jalan, posisi diikuti halus
     if err > 0.15 then GH.geserKe(P.ped, tx, ty, tz, 0.3) end
     N.SET_ENTITY_HEADING(P.ped, r.h)
-  elseif speed > 0.3 then
+  elseif speed > 0.3 and not diam then
     -- rasio gerak berkelanjutan: target dari kecepatan asli, dikejar dengan penghalusan eksponensial (bukan loncat 1 -> 2 -> 3)
     local target = GH.rasioDari(speed)
     if mf and mf.sprint == 1 and speed > 4.5 and target < 2.9 then target = 2.9 end        -- sender sprint: tampil sprint
@@ -1168,7 +1172,11 @@ local function updateSatu(now, P, dekat)
     if err > 1.2 then GH.geserKe(P.ped, tx, ty, tz, 0.12) end   -- koreksi posisi pelan, bukan loncatan
   else
     P.rasio, P.rasioAt = 0.0, nil
-    if P.rateAktif then P.rateAktif, P.rate = false, nil; N.SET_PED_MOVE_RATE_OVERRIDE(P.ped, 1.0) end
+    if P.rateAktif then                        -- baru berhenti: hentikan juga task jalan yang masih tersisa
+      P.rateAktif, P.rate = false, nil
+      N.SET_PED_MOVE_RATE_OVERRIDE(P.ped, 1.0)
+      N.CLEAR_PED_TASKS(P.ped)
+    end
     if err > 0.4 then N.SET_ENTITY_COORDS_NO_OFFSET(P.ped, tx, ty, tz, false, false, false) end
     if now - P.lastTask > 250 then N.SET_ENTITY_HEADING(P.ped, r.h) end
   end
