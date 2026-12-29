@@ -11,7 +11,7 @@
 --     kantor Arcadius lewat pekerjaan.lua). Isi kerjanya (zona, kendaraan, item) ada di pekerjaan.lua.
 --   * Markas job (ikon di peta): berdiri di lingkaran, tekan D-pad KANAN: duty ON/OFF, pilih kendaraan, simpan kendaraan, armory.
 --   * Helipad polisi (lingkaran kedua di markas polisi): ambil helikopter saat duty.
---   * L1 + SEGITIGA di mana saja: menu job (info, rekrut, tagihan, menu khusus job, berhenti kerja).
+--   * L1 + SEGITIGA di mana saja: menu job (info, rekrut, tagihan, menu khusus job).
 --   * Di lapangan, D-pad KANAN dekat teman / kendaraan = aksi job:
 --       Polisi   : interaksi warga (cek ID, borgol, seret, masukkan/keluarkan mobil, denda), interaksi kendaraan
 --                  (buka kunci, sita), taruh objek (kerucut, barikade, paku ban).
@@ -1440,7 +1440,6 @@ function menuUmum()
     end
     if not j.mafia then
       item[#item + 1] = { "Kirim tagihan ke teman", function() menuTagih() end }
-      item[#item + 1] = { "Berhenti kerja", function() ambilJob(0) end }
     end
   end
   item[#item + 1] = { "Tutup", function() end }
