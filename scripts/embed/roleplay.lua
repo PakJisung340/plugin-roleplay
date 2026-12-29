@@ -391,6 +391,9 @@ local lastBersih = 0
 -- Helikopter, pesawat, dan truk NPC muncul dari "skenario" game, jadi tidak ikut hilang oleh pengganda kepadatan.
 -- Model ditahan hanya untuk kemunculan NPC; kendaraan yang dibuat script (job, garasi, pemain lain) tetap bisa dibuat.
 function ROLEPLAY.aturNpcBesar(mati)
+  N.SET_DISTANT_CARS_ENABLED(not mati)            -- mobil / lampu palsu di kejauhan
+  N.DISABLE_VEHICLE_DISTANTLIGHTS(mati)
+  N.SET_FAR_DRAW_VEHICLES(not mati)
   for nama in ([[
     buzzard buzzard2 frogger frogger2 maverick polmav annihilator cargobob cargobob2 cargobob3 swift swift2 skylift
     savage valkyrie supervolito supervolito2 volatus jet cargoplane luxor luxor2 shamal vestra miljet nimbus velum
@@ -465,14 +468,24 @@ function ROLEPLAY.sapuNpc()
   ROLEPLAY.bufDaftar = ROLEPLAY.bufDaftar or native.alloc((MAKS * 2 + 2) * 4)
   local me = N.PLAYER_PED_ID()
   local punyaku = N.GET_VEHICLE_PED_IS_IN(me, true)
+  -- semua kendaraan yang bukan buatan plugin dihapus: terparkir maupun disetir NPC, termasuk kendaraan skrip bawaan
+  -- game (mission entity). Aman: buatan plugin, mobil pribadi tercatat, mobilku, dan yang berisi pemain.
+  local function berisiPemain(v)
+    for kursi = -1, 6 do
+      local p = N.GET_PED_IN_VEHICLE_SEAT(v, kursi)
+      if p and p ~= 0 and benar(N.IS_PED_A_PLAYER(p)) then return true end
+    end
+    return false
+  end
   for _, v in ipairs(daftar(N.GET_PED_NEARBY_VEHICLES, me, ROLEPLAY.bufDaftar)) do
-    if v and v ~= 0 and v ~= punyaku and benar(N.DOES_ENTITY_EXIST(v)) and not benar(N.IS_ENTITY_A_MISSION_ENTITY(v))
-       and not (DUNIA and DUNIA.tercatat and DUNIA.tercatat(v)) then
-      local sopir = N.GET_PED_IN_VEHICLE_SEAT(v, -1)
-      if npc(sopir) then
-        hapus(N.DELETE_PED, sopir)
-        hapus(N.DELETE_VEHICLE, v)
+    if v and v ~= 0 and v ~= punyaku and benar(N.DOES_ENTITY_EXIST(v))
+       and KENDARAAN_PLUGIN[v] ~= N.GET_ENTITY_MODEL(v) and not (DUNIA and DUNIA.tercatat and DUNIA.tercatat(v))
+       and not berisiPemain(v) then
+      for kursi = -1, 6 do
+        local p = N.GET_PED_IN_VEHICLE_SEAT(v, kursi)
+        if p and p ~= 0 and p ~= me then hapus(N.DELETE_PED, p) end
       end
+      hapus(N.DELETE_VEHICLE, v)
     end
   end
   for _, p in ipairs(daftar(N.GET_PED_NEARBY_PEDS, me, ROLEPLAY.bufDaftar, -1)) do
@@ -558,6 +571,8 @@ local function emptyOnce()
   N.SET_RANDOM_TRAINS(false)
   N.SET_CREATE_RANDOM_COPS(false)
   N.SET_ALL_VEHICLE_GENERATORS_ACTIVE(false)      -- mobil parkir dari generator
+  N.SET_ALL_LOW_PRIORITY_VEHICLE_GENERATORS_ACTIVE(false)
+  N.SET_NUMBER_OF_PARKED_VEHICLES(0)
   N.SET_VEHICLE_POPULATION_BUDGET(0)
   N.SET_PED_POPULATION_BUDGET(0)
   N.DELETE_ALL_TRAINS()
