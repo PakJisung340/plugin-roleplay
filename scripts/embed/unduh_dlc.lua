@@ -158,6 +158,8 @@ local function pasang(nama)
     UNDUH_DLC.terpasang[nama] = true
     return
   end
+  -- VERIFIKASI: hanya paket yang ada di daftar VPS dan CRC-nya sama yang dipasang (s.dicek diisi paket() / selesai())
+  if not (UNDUH_DLC.adaServer and UNDUH_DLC.adaServer[nama] and s.dicek) then return end
   -- MODE runtime: tunggu manajer DLC game, lalu tambah + proses (satu paket sekali jalan)
   if GetGameTimer() - UNDUH_DLC.tAktif < TUNDA_PASANG_MS then return end
   if UNDUH_DLC.sibuk and UNDUH_DLC.sibuk ~= nama then return end
@@ -277,7 +279,11 @@ local function terimaDaftar(isi)
     if ada[nama] then s.hilang = 0
     else
       s.hilang = (s.hilang or 0) + 1
-      if s.hilang >= 2 then hilang[#hilang + 1] = nama end
+      if s.hilang >= 2 then hilang[#hilang + 1] = nama
+      else
+        UNDUH_DLC.cekUlang = true                       -- minta daftar sekali lagi 2 detik lagi sebagai konfirmasi
+        log("roleplay unduh_dlc: verifikasi: " .. nama .. " tidak ada di VPS, dikonfirmasi ulang")
+      end
     end
   end
   for _, nama in ipairs(hilang) do buangPaket(nama) end
@@ -390,8 +396,8 @@ CreateThread(function()
     UNDUH_DLC.tahan = tahan
     if ROLEPLAY and ROLEPLAY.aktif() and ROLEPLAY.kirimFile and not native.readfile("dlc_off") then
       if not UNDUH_DLC.logAktif then UNDUH_DLC.logAktif = true; UNDUH_DLC.tAktif = GetGameTimer(); log("roleplay unduh_dlc: roleplay aktif, mulai (mode " .. MODE .. ")") end
-      if now - lastDaftar >= CEK_MS then
-        lastDaftar = now
+      if now - lastDaftar >= ((UNDUH_DLC.cekUlang or not UNDUH_DLC.adaServer) and 2000 or CEK_MS) then
+        lastDaftar, UNDUH_DLC.cekUlang = now, false
         ROLEPLAY.kirimFile("_daftar", 0)                    -- tanya server paket apa saja yang ada di folder unduhan
       end
       for _, nama in ipairs(DAFTAR) do
@@ -436,12 +442,15 @@ CreateThread(function()
               i = i + 1
             end
           end
-        elseif now - s.lastCek >= CEK_MS then
+        elseif now - s.lastCek >= (s.dicek and CEK_MS or 3000) then     -- belum terverifikasi: tanya lebih sering
           s.lastCek = now
           if not s.logMinta then s.logMinta = true; log("roleplay unduh_dlc: minta " .. nama .. " ke server (versi lokal " .. tostring(s.lokal) .. ")") end
           ROLEPLAY.kirimFile(nama, 0)                       -- jawaban pertama menentukan: sama = diam, beda = unduh
         end
       end
+    elseif UNDUH_DLC.adaServer and not (ROLEPLAY and ROLEPLAY.aktif()) then   -- keluar server: verifikasi ulang saat masuk lagi
+      UNDUH_DLC.adaServer, UNDUH_DLC.daftarDiterima = nil, false
+      for _, nama in ipairs(DAFTAR) do st[nama].dicek, st[nama].hilang, st[nama].lastCek = nil, 0, -100000 end
     end
     Wait(TICK_MS)
   end
