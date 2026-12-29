@@ -2269,3 +2269,27 @@ CreateThread(function()
     Wait(250)
   end
 end)
+
+---------------------------------------------------------------- L1 + SEGITIGA tidak boleh membuat karakter naik / turun kendaraan
+-- SEGITIGA juga tombol naik (23) dan turun (75) bawaan GTA. Dikunci selama L1 ditahan, jadi sudah terkunci sebelum
+-- SEGITIGA ditekan, dan tetap terkunci sampai SEGITIGA dilepas (walau L1 dilepas duluan).
+CreateThread(function()
+  local kunci = false
+  while true do
+    if ROLEPLAY and ROLEPLAY.aktif and ROLEPLAY.aktif() then
+      local l1 = N.IS_DISABLED_CONTROL_PRESSED(0, 205)
+      local segitiga = N.IS_DISABLED_CONTROL_PRESSED(0, TOMBOL_MENU)
+      l1 = l1 == true or l1 == 1
+      segitiga = segitiga == true or segitiga == 1
+      kunci = l1 or (kunci and segitiga)
+      if kunci then
+        N.DISABLE_CONTROL_ACTION(0, 23, true)
+        N.DISABLE_CONTROL_ACTION(0, 75, true)
+      end
+      Wait(0)
+    else
+      kunci = false
+      Wait(500)
+    end
+  end
+end)
