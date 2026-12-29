@@ -1034,7 +1034,7 @@ end
 
 ---------------------------------------------------------------- menu job
 local menuJobCenter, menuMarkas, menuUmum, menuPolisi, menuWarga, menuKendaraanPolisi, menuObjek
-local menuMedis, menuMekanik, menuTagih, menuJual, menuArmada, menuArsenal
+local menuMedis, menuMekanik, menuTagih, menuArmada, menuArsenal
 function JOB.bukaJobCenter() if not menu then menuJobCenter() end end      -- dipakai pekerjaan.lua (loket Job Center kedua)
 
 function menuJobCenter()
@@ -1416,22 +1416,6 @@ function menuMekanik(v)
   bukaMenu("MEKANIK", item)
 end
 
-function menuJual()
-  local item = {}
-  JOB.itemPesan(item)
-  for _, b in ipairs(BARANG) do
-    local punya = INVENTORY and INVENTORY.jumlah(b.kode) or 0
-    item[#item + 1] = { b.nama .. " (" .. punya .. ")  " .. rupiah(b.harga), function()
-      if not INVENTORY or INVENTORY.jumlah(b.kode) < 1 then lapor("stok " .. b.nama .. " habis\nambil di gudang"); return end
-      kabarkan("jual " .. b.kode)
-      lapor("menawarkan " .. b.nama)
-    end }
-  end
-  item[#item + 1] = { "Kirim tagihan", function() menuTagih() end }
-  item[#item + 1] = { "Tutup", function() end }
-  bukaMenu("JUAL KE TEMAN", item)
-end
-
 function menuUmum()
   local j = jobAktif()
   if not j or j.bebas then return end      -- menu job hanya untuk job whitelist / mafia (job bebas & pengangguran: tidak ada)
@@ -1445,6 +1429,9 @@ function menuUmum()
     if state.duty and not j.mafia and state.job >= 1 and state.job <= 5 then JOB.itemPesan(item) end
     if j.mafia and state.duty then item[#item + 1] = { "Menu mafia", function() menuMafia() end } end
     if bekerja(3) then item[#item + 1] = { "Menu medis", function() menuMedis() end } end
+    if bekerja(2) and dalamFlatbed() then
+      item[#item + 1] = { "Flatbed: " .. (JOB.adaMuatan() and "turunkan" or "naikkan"), function() aksiFlatbed() end }
+    end
     if not j.bebas and (not (TITIK and TITIK[j.id]) or state.grade == #TITIK[j.id].grade - 1) then      -- job bebas dipilih sendiri di Job Center; job whitelist: hanya boss yang merekrut (esx_society)
     item[#item + 1] = { "Rekrut teman jadi " .. j.nama, function()
       local r = ROLEPLAY.teman()
@@ -2119,27 +2106,6 @@ local function gambarHud()
   if borgol then teks("Kamu diborgol", 0.5, 0.05, 0.55, 255, 90, 90) end
 end
 
-local function tindakanLapangan()
-  -- return label prompt, fungsi yang dijalankan saat D-pad KANAN; nil kalau tidak ada aksi
-  if bekerja(3) and dekatTeman(3.0) then
-    if pasienDekat() then return "[D-pad Kanan] Tolong pasien", aksiMedis end
-    return "[D-pad Kanan] Menu medis", menuMedis
-  end
-  if bekerja(1) then
-    if dekatTeman(3.0) or kendaraanTerdekat() then return "[D-pad Kanan] Menu polisi", menuPolisi end
-  end
-  local jm = jobAktif()
-  if jm and jm.mafia and state.duty and dekatTeman(3.0) then return "[D-pad Kanan] Menu mafia", menuMafia end
-  if bekerja(5) then
-    if dekatTeman(3.0) then return "[D-pad Kanan] Jual ke teman", menuJual end
-  end
-  if bekerja(2) then
-    if dalamFlatbed() then return "[D-pad Kanan] Flatbed: " .. (JOB.adaMuatan() and "turunkan" or "naikkan"), aksiFlatbed end
-    local v = kendaraanTerdekat()
-    if v then return "[D-pad Kanan] Menu mekanik", function() menuMekanik(v) end end
-  end
-end
-
 CreateThread(function()
   local dulu = false
   local blipCek = 0
@@ -2200,14 +2166,6 @@ CreateThread(function()
             -- aksi sudah di D-pad kanan, jadi tombol naik kendaraan (23) tidak perlu dikunci
             teks("[D-pad Kanan] " .. titik[2], 0.5, 0.9, 0.42, 255)
             if AKSI.tekan() then titik[3]() end
-          else
-            local label, fn = tindakanLapangan()
-            if label then
-              -- kontrol 23 (naik kendaraan) JANGAN dimatikan di sini: label mekanik/polisi muncul tiap dekat kendaraan,
-              -- jadi mematikannya membuat pemain duty tidak bisa naik kendaraan sama sekali
-              teks(label, 0.5, 0.9, 0.42, 255)
-              if AKSI.tekan() then CreateThread(fn) end
-            end
           end
         end
       end
