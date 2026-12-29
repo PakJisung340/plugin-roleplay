@@ -165,30 +165,38 @@ PESAN_EKSTRA.gendong_gagal = function()
   end
 end
 
----------------------------------------------------------------- menu pilihan gaya
-local function teks(str, x, y, skala, warna)
-  N.SET_TEXT_FONT(4)
-  N.SET_TEXT_SCALE(skala, skala)
-  N.SET_TEXT_COLOUR(warna, warna, warna, 255)
-  N.SET_TEXT_CENTRE(true)
+---------------------------------------------------------------- menu pilihan gaya (radial, sama dengan menu L1 + R1 di obrolan.lua)
+local function teks(str, x, y, skala)
+  N.SET_TEXT_FONT(4); N.SET_TEXT_SCALE(skala, skala); N.SET_TEXT_COLOUR(255, 255, 255, 255)
+  N.SET_TEXT_CENTRE(true); N.SET_TEXT_OUTLINE()
   N.BEGIN_TEXT_COMMAND_DISPLAY_TEXT("STRING")
   N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(str)
   N.END_TEXT_COMMAND_DISPLAY_TEXT(x, y)
 end
 
+local function kotak(cx, cy, r, g, b, label, dipilih)
+  local w, h = 0.15, 0.06
+  local tepi = dipilih and 255 or 0
+  N.DRAW_RECT(cx, cy, w + (dipilih and 0.006 or 0), h + (dipilih and 0.010 or 0), tepi, tepi, tepi, dipilih and 230 or 140)
+  N.DRAW_RECT(cx, cy, w, h, r, g, b, 200)
+  teks(label, cx, cy - 0.014, 0.34)
+end
+
+-- kiri = carry, kanan = piggyback (nomor = urutan di GAYA)
+local SLOT = {
+  { cx = 0.5 - 0.12, warna = { 255, 83, 19 }, label = "Gendong",  ket = "Gendong teman di bahu" },
+  { cx = 0.5 + 0.12, warna = { 25, 150, 90 }, label = "Punggung", ket = "Gendong teman di punggung" },
+}
+
 local function jalankanMenu()
-  for _, c in ipairs({ 19, 20, 23, 24, 25, 27, 48, 140, 141, 142, 172, 173, 201, 202, 257 }) do N.DISABLE_CONTROL_ACTION(0, c, true) end
-  local n = #GAYA
+  N.DISABLE_ALL_CONTROL_ACTIONS(0)
   if sekarat() or ya(N.IS_PAUSE_MENU_ACTIVE()) or ya(N.IS_PED_IN_ANY_VEHICLE(me(), false)) or tekan(202) then pilihan = nil return end
-  if tekan(172) then pilihan = (pilihan - 2) % n + 1 end
-  if tekan(173) then pilihan = pilihan % n + 1 end
-  N.DRAW_RECT(0.17, 0.5, 0.30, 0.1 + n * 0.05, 15, 15, 15, 210)
-  teks("PILIH GENDONGAN", 0.17, 0.5 - (0.1 + n * 0.05) / 2 + 0.008, 0.50, 255)
-  for i, g in ipairs(GAYA) do
-    local y = 0.5 - (n * 0.05) / 2 + (i - 1) * 0.05 + 0.02
-    if i == pilihan then N.DRAW_RECT(0.17, y + 0.018, 0.29, 0.045, 240, 240, 240, 255) end
-    teks(g.nama, 0.17, y, 0.36, i == pilihan and 10 or 230)
-  end
+  local sx = N.GET_DISABLED_CONTROL_NORMAL(0, 30) or 0.0
+  if tekan(174) or sx < -0.5 then pilihan = 1 end
+  if tekan(175) or sx > 0.5 then pilihan = 2 end
+  N.DRAW_RECT(0.5, 0.5, 1.0, 1.0, 0, 0, 0, 90)
+  for i, s in ipairs(SLOT) do kotak(s.cx, 0.5, s.warna[1], s.warna[2], s.warna[3], s.label, i == pilihan) end
+  teks(SLOT[pilihan].ket .. "   |   X: Pilih   O: Batal", 0.5, 0.73, 0.30)
   if tekan(201) then
     local jenis = pilihan
     pilihan = nil
