@@ -165,6 +165,41 @@ end
 
 local dariGui                                 -- diisi setelah menu di bawah dibuat
 
+---------------------------------------------------------------- tulisan "keluar kota" melayang di tempat pemain keluar
+local LAMA_TULISAN = 30000      -- ms tulisan bertahan
+local JARAK_BACA   = 20.0       -- meter: lebih jauh dari ini tidak digambar
+local tulisanKeluar = {}        -- [id pemain] = { x, y, z, nama, id, sampai }
+
+local function baris(teks, dy)
+  N.SET_TEXT_FONT(4); N.SET_TEXT_SCALE(0.35, 0.35); N.SET_TEXT_COLOUR(255, 255, 255, 255)
+  N.SET_TEXT_CENTRE(true); N.SET_TEXT_OUTLINE()
+  N.BEGIN_TEXT_COMMAND_DISPLAY_TEXT("STRING")
+  N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(teks)
+  N.END_TEXT_COMMAND_DISPLAY_TEXT(0.0, dy)
+end
+
+CreateThread(function()
+  while true do
+    local jeda = 500
+    if next(tulisanKeluar) then
+      jeda = 0
+      local now = GetGameTimer()
+      local px, py, pz = N.GET_ENTITY_COORDS(N.PLAYER_PED_ID(), true)
+      for id, t in pairs(tulisanKeluar) do
+        if now >= t.sampai or not ROLEPLAY.aktif() then
+          tulisanKeluar[id] = nil
+        elseif (px - t.x) ^ 2 + (py - t.y) ^ 2 + (pz - t.z) ^ 2 <= JARAK_BACA ^ 2 then
+          N.SET_DRAW_ORIGIN(t.x, t.y, t.z + 0.3, 0)
+          baris("~r~KELUAR KOTA", 0.0)
+          baris(t.nama .. "  (ID " .. t.id .. ")", 0.028)
+          N.CLEAR_DRAW_ORIGIN()
+        end
+      end
+    end
+    Wait(jeda)
+  end
+end)
+
 -- perintah yang datang dari admin lain (relay.py sudah memeriksa bahwa pengirimnya admin)
 ROLEPLAY.perintah = function(isi)
   if not ROLEPLAY.aktif() then return end
@@ -178,10 +213,12 @@ ROLEPLAY.perintah = function(isi)
     if NOTIF and NOTIF.layar then NOTIF.layar(pribadi, 8000, "PESAN PRIBADI") else native.notify("PESAN PRIBADI\n" .. pribadi) end
     return
   end
-  local idKeluar, namaKeluar = isi:match("^keluar (%x+) (.+)$")   -- ada pemain keluar dari server (relay.py)
-  if idKeluar then
-    local teks = "PEMAIN KELUAR\nID: " .. idKeluar .. "\nNama: " .. namaKeluar
-    if NOTIF and NOTIF.kirim then NOTIF.kirim(teks, "warning", 6000) else native.notify(teks) end
+  local id, x, y, z, nama = isi:match("^keluar3d (%x+) (%S+) (%S+) (%S+) (.+)$")   -- pemain keluar di dekatku (relay.py)
+  if id then
+    x, y, z = tonumber(x), tonumber(y), tonumber(z)
+    if x and y and z then
+      tulisanKeluar[id] = { x = x, y = y, z = z, nama = nama, id = id, sampai = GetGameTimer() + LAMA_TULISAN }
+    end
     return
   end
   local cmd, a, b, c, d, e = table.unpack((function()
