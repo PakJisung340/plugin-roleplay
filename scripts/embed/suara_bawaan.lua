@@ -44,7 +44,7 @@ end
 
 local function menuTerbuka()
   return (PHONE and PHONE.terbuka and PHONE.terbuka()) or (INVENTORY and INVENTORY.terbuka and INVENTORY.terbuka())
-    or (JOB and JOB.menuTerbuka and JOB.menuTerbuka()) or ya(N.IS_PAUSE_MENU_ACTIVE())
+    or (JOB and JOB.menuTerbuka and JOB.menuTerbuka()) or (CARRY and CARRY.menuTerbuka and CARRY.menuTerbuka()) or ya(N.IS_PAUSE_MENU_ACTIVE())
 end
 
 -- penuh sampai seperempat jarak, lalu mengecil sampai hilang di batas bar
