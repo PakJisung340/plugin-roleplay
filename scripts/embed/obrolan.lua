@@ -180,6 +180,7 @@ local function bisaKetik()
   if mengetik or sekarat() then return false end
   if ya(N.IS_PAUSE_MENU_ACTIVE()) then return false end
   if JOB and JOB.menuTerbuka and JOB.menuTerbuka() then return false end
+  if CARRY and CARRY.menuTerbuka and CARRY.menuTerbuka() then return false end
   if JISUNG_ADMIN and JISUNG_ADMIN.terbuka and JISUNG_ADMIN.terbuka() then return false end
   if BANK and BANK.terbuka and BANK.terbuka() then return false end
   if INVENTORY and INVENTORY.terbuka and INVENTORY.terbuka() then return false end
