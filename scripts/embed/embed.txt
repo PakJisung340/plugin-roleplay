@@ -44,6 +44,7 @@ resource.lua
 unduh_dlc.lua
 sinkron_dunia.lua
 jisung_admin.lua
+dunia_tambahan.lua
 carry.lua
 seret.lua
 senjata.lua
