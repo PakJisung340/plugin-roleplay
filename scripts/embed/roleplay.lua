@@ -2853,31 +2853,34 @@ function ROLEPLAY.utama()
   CreateThread(function() ROLEPLAY.jagaPersiapan(id) end)
   native.micaktif(true)
   mulaiMain = GetGameTimer()
-  -- DLC pakaian harus aktif SEBELUM pilih gender dan karakter dibuat. Pemain baru belum punya filenya: layar tetap ditahan
-  -- selama paket "baju" diunduh dan dipasang (unduh_dlc.lua). Paket dari server diterima lewat receive(), jadi dipanggil di sini.
-  if UNDUH_DLC and UNDUH_DLC.statusBaju and not native.readfile("dlc_off") then
-    layarMuat("Memuat DLC baju...")
+  -- SEMUA paket DLC diunduh dan dipasang (unduh_dlc.lua) di layar loading, sebelum pilih gender / spawn.
+  -- Paket dari server diterima lewat receive(), jadi dipanggil di sini.
+  if UNDUH_DLC and UNDUH_DLC.statusSemua and not native.readfile("dlc_off") then
+    layarMuat("Memeriksa DLC...")
     local mulai = GetGameTimer()
-    local maju, persenLama, status = mulai, -1, nil
+    local maju, lalu, teksLalu, status = mulai, -1, nil, nil
     local detak = 0
     while true do
       -- posisi belum dikirim di layar ini: kirim "L" tiap detik supaya relay tahu aku masih ada
       if GetGameTimer() - detak >= PING_MS then detak = GetGameTimer(); native.udp_send(MAGIC .. "L" .. id) end
       receive(GetGameTimer(), 200)
-      local persen
-      status, persen = UNDUH_DLC.statusBaju()
+      local beres, jumlah, nama, persen, angka
+      status, beres, jumlah, nama, persen, angka = UNDUH_DLC.statusSemua()
       if status ~= "tunggu" or dikick then break end
       local now = GetGameTimer()
-      if persen and persen ~= persenLama then
-        persenLama, maju = persen, now
+      if angka ~= lalu then lalu, maju = angka, now end
+      local t = nama and ("Mengunduh DLC " .. nama .. " " .. persen .. "% (" .. beres .. "/" .. jumlah .. " selesai)")
+                or (jumlah > 0 and ("Memasang DLC (" .. beres .. "/" .. jumlah .. " selesai)") or "Memeriksa DLC...")
+      if t ~= teksLalu then
+        teksLalu = t
         N.BEGIN_TEXT_COMMAND_BUSYSPINNER_ON("STRING")
-        N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME("Mengunduh DLC baju... " .. persen .. "%")
+        N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(t)
         N.END_TEXT_COMMAND_BUSYSPINNER_ON(5)
       end
       if now - maju > 90000 then break end     -- 90 detik tanpa kemajuan (gagal / server tidak punya folder unduhan): lanjut saja
       Wait(0)
     end
-    log("roleplay: tunggu dlc baju " .. (GetGameTimer() - mulai) .. " ms, status=" .. tostring(status))
+    log("roleplay: tunggu dlc " .. (GetGameTimer() - mulai) .. " ms, status=" .. tostring(status))
   end
 
   local firstTime = skin == nil
