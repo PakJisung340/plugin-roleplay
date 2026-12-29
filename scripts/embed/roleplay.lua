@@ -584,6 +584,7 @@ local function sendState()
     if sopir ~= me then
       local dikenal = ROLEPLAY.mobilKu ~= nil and ROLEPLAY.mobilKu.e == v
       for _, k in ipairs(ROLEPLAY.parkir) do dikenal = dikenal or k.veh == v end
+      for _, m in ipairs((DUNIA and DUNIA.semua and DUNIA.semua()) or {}) do dikenal = dikenal or m[1] == v end   -- mobil parkir bersama
       for _, P in pairs(pemain) do dikenal = dikenal or (exists(P.veh) and v == P.veh) or (exists(P.ped) and sopir == P.ped) end
       if dikenal then
         vm = PENUMPANG
@@ -1023,6 +1024,7 @@ local function updateSatu(now, P, dekat)
     end
     coba(ROLEPLAY.mobilKu and ROLEPLAY.mobilKu.e)         -- penumpang tetap duduk walau sopirnya sudah turun
     for _, k in ipairs(ROLEPLAY.parkir) do coba(k.veh) end
+    for _, m in ipairs((DUNIA and DUNIA.semua and DUNIA.semua()) or {}) do coba(m[1]) end   -- termasuk kendaraan dinas yang diparkir
     if tujuan then
       local mau = math.floor((r.rx or 0) + 0.5) - 1       -- kursi aslinya (-1 = tidak diketahui: PRX lama)
       local bisa = false
