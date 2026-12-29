@@ -2299,6 +2299,7 @@ function ROLEPLAY.mobilTeman()
   return t
 end
 function ROLEPLAY.kirimMobil(payload) if aktif and idPemain then native.udp_send(MAGIC .. "U" .. idPemain .. " " .. payload) end end
+function ROLEPLAY.kirimCurang(isi) if aktif and idPemain then native.udp_send(MAGIC .. "q" .. idPemain .. " " .. isi) end end   -- anticheat.lua
 function ROLEPLAY.kirimChat(jenis, msg) if aktif and idPemain then native.udp_send(MAGIC .. "T" .. idPemain .. " " .. jenis .. " " .. msg) end end   -- jenis: "b" bisik, "i" iklan
 -- tujuan: ID pemain, "*" (semua pemain), "~" (pemain yang melihatku). Tanpa tujuan: pengirim pesan yang sedang dibalas,
 -- kalau tidak ada: pemain terdekat.
