@@ -1928,6 +1928,16 @@ function JOB.terimaSociety(p)
       if s then j.blipLain[#j.blipLain + 1] = { sprite = tonumber(s), warna = tonumber(w), x = tonumber(x), y = tonumber(y), z = tonumber(z), nama = nm } end
     end
     j.data = sisa
+  elseif c == "g" then           -- "g 13 nama1|nama2|..." : nama grade mafia dari admin
+    local id, daftar = sisa:match("^(%d+) (.+)$")
+    id = tonumber(id)
+    if id and JOBS[id] and JOBS[id].mafia then
+      local i = 0
+      for n in daftar:gmatch("[^|]+") do
+        i = i + 1
+        if TITIK[id].grade[i] then TITIK[id].grade[i][2] = n end
+      end
+    end
   elseif c == "a" then           -- daftar mafia yang masih ada
     local ada = {}
     for id in sisa:gmatch("%d+") do ada[tonumber(id)] = true end
