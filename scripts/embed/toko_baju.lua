@@ -434,3 +434,68 @@ CreateThread(function()
     Wait(tunggu)
   end
 end)
+
+---------------------------------------------------------------- baju khusus job
+-- Isi BAJU_JOB: pakaian nomor "dari".."sampai" hanya boleh dipakai job yang terdaftar di "job"; job lain otomatis dilepas.
+-- kelamin: "pria" / "wanita". bagian: baju, kaus, lengan, celana, sepatu, masker, tas, kalung, rompi, dekal.
+-- job: 1 Polisi, 2 Mechanic, 3 Medis, 4 Taxi, 5 Pedagang, 13-17 mafia; atau nama job, mis. "DECEIVER".
+local BAJU_JOB = {
+  -- jaket addon DECEIVER: "terakhir = 1" = 1 nomor paling akhir (baru berlaku setelah paket "baju" terpasang)
+  { kelamin = "pria", bagian = "baju", terakhir = 1, job = { "DECEIVER" } },
+  -- { kelamin = "pria", bagian = "lengan", dari = 0, sampai = 0, job = { "DECEIVER" } },  -- ganti 0 dengan nomor baju DECEIVER, lalu hapus tanda -- di depan
+  -- { kelamin = "pria",   bagian = "baju",   dari = 400, sampai = 405, job = { 1 } },        -- contoh: hanya Polisi
+  -- { kelamin = "wanita", bagian = "celana", dari = 150, sampai = 150, job = { 13, 14 } },   -- contoh: hanya mafia 1 dan 2
+}
+
+local KOMPONEN_JOB = { masker = 1, lengan = 3, celana = 4, tas = 5, sepatu = 6, kalung = 7, kaus = 8, rompi = 9, dekal = 10, baju = 11 }
+-- pengganti saat dilepas (nomor bawaan GTA, "polos"); bagian yang tidak ada di sini memakai 0
+local POLOS = { pria = { baju = 15, kaus = 15, lengan = 15, celana = 21, sepatu = 34 },
+                wanita = { baju = 15, kaus = 15, lengan = 15, celana = 15, sepatu = 35 } }
+
+local function bolehJob(daftar)
+  local saya = JOB and JOB.job and JOB.job() or 0
+  local nama = (JOB and JOB.namaJob and JOB.namaJob(saya) or ""):lower()
+  for _, j in ipairs(daftar) do            -- isi boleh nomor job atau nama job (untuk mafia custom)
+    if j == saya or (type(j) == "string" and j:lower() == nama) then return true end
+  end
+  return false
+end
+
+CreateThread(function()
+  local siapSejak, tLapor = nil, 0
+  while true do
+    if aktif() and #BAJU_JOB > 0 then
+      siapSejak = siapSejak or GetGameTimer()
+      if GetGameTimer() - siapSejak > 5000 then        -- tunggu data job termuat dulu
+        local ped = me()
+        local model = N.GET_ENTITY_MODEL(ped) & 0xFFFFFFFF
+        local kelamin = (model == (native.joaat("mp_m_freemode_01") & 0xFFFFFFFF) and "pria")
+                     or (model == (native.joaat("mp_f_freemode_01") & 0xFFFFFFFF) and "wanita")
+        for _, a in ipairs(BAJU_JOB) do
+          local k = KOMPONEN_JOB[a.bagian]
+          if k and a.kelamin == kelamin and not bolehJob(a.job) then
+            local d = N.GET_PED_DRAWABLE_VARIATION(ped, k)
+            local dari, sampai = a.dari, a.sampai
+            if a.terakhir then
+              dari, sampai = -1, -2                       -- paket belum terpasang: jangan kunci apa pun
+              if UNDUH_DLC and UNDUH_DLC.terpasang.baju then
+                sampai = N.GET_NUMBER_OF_PED_DRAWABLE_VARIATIONS(ped, k) - 1
+                dari = sampai - a.terakhir + 1
+              end
+            end
+            if d >= dari and d <= sampai then
+              N.SET_PED_COMPONENT_VARIATION(ped, k, POLOS[kelamin][a.bagian] or 0, 0, 2)
+              if GetGameTimer() >= tLapor then
+                tLapor = GetGameTimer() + 4000
+                lapor("pakaian ini khusus job tertentu")
+              end
+            end
+          end
+        end
+      end
+    else
+      siapSejak = nil
+    end
+    Wait(500)
+  end
+end)
