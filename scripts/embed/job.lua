@@ -1434,6 +1434,7 @@ end
 
 function menuUmum()
   local j = jobAktif()
+  if not j or j.bebas then return end      -- menu job hanya untuk job whitelist / mafia (job bebas & pengangguran: tidak ada)
   local item = {}
   item[#item + 1] = { "Job: " .. (j and j.nama or "pengangguran") .. ((state.duty and not (j and j.mafia)) and " (duty)" or ""), function()
     lapor("job: " .. (j and j.nama or "pengangguran") .. "\nuang: " .. rupiah(state.uang))
