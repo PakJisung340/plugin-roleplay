@@ -1268,6 +1268,7 @@ local function bisaBuka()
   if sekarat() or sibuk then return false end
   if OBROLAN and OBROLAN.sibuk and OBROLAN.sibuk() then return false end
   if JOB and JOB.menuTerbuka and JOB.menuTerbuka() then return false end
+  if CARRY and CARRY.menuTerbuka and CARRY.menuTerbuka() then return false end
   if JISUNG_ADMIN and JISUNG_ADMIN.terbuka and JISUNG_ADMIN.terbuka() then return false end
   if BANK and BANK.terbuka and BANK.terbuka() then return false end
   if LUCKY_MENU and LUCKY_MENU.terbuka and LUCKY_MENU.terbuka() then return false end
