@@ -87,7 +87,7 @@ end
 
 -- mobil tiruan dihapus: lupakan hitungan kerusakannya
 function PVP.lepasMobil(P)
-  P.kond, P.tulis, P.dve, P.dvb, P.dvt, P.banAt = nil, nil, nil, nil, nil, nil
+  P.kond, P.tulis, P.dve, P.dvb, P.dvt, P.banAt, P.banDulu = nil, nil, nil, nil, nil, nil, nil
 end
 
 ---------------------------------------------------------------- kirim
@@ -161,12 +161,17 @@ function PVP.perbarui(now, P)
     -- ban: yang baru pecah di layarku (kutembak) dilaporkan ke sopirnya; selebihnya ikuti kondisi asli dari dia
     local asli = k.ban or 0
     P.banAt = P.banAt or {}
+    local dulu = P.banDulu or 0               -- kondisi ban dari pemilik pada frame sebelumnya
+    P.banDulu = asli
     local baru = 0
     for i = 0, 5 do
       local pecah, diDia = banPecah(P.veh, i), (asli & (1 << i)) ~= 0
       if diDia then
         P.banAt[i] = nil
         if not pecah then N.SET_VEHICLE_TYRE_BURST(P.veh, i, true, 1000.0) end
+      elseif (dulu & (1 << i)) ~= 0 then        -- pemiliknya baru memperbaiki: ikut utuhkan, JANGAN dilaporkan sebagai tembakan
+        if pecah then N.SET_VEHICLE_TYRE_FIXED(P.veh, i) end
+        P.banAt[i] = nil
       elseif not pecah then
         P.banAt[i] = nil
       elseif not P.banAt[i] then
