@@ -32,7 +32,7 @@ local GAYA = {
   { nama = "Gendong (carry)", bawa = { LIB_BAWA, ANIM_BAWA }, dibawa = { LIB_DIBAWA, ANIM_DIBAWA },
     x = GESER_X, y = GESER_Y, z = TINGGI, rz = PUTAR },
   { nama = "Gendong punggung (piggyback)", bawa = { LIB_PUNGGUNG, "piggyback_c_player_a" }, dibawa = { LIB_PUNGGUNG, "piggyback_c_player_b" },
-    x = 0.0, y = -0.07, z = 0.45, rz = 180.0 },
+    x = 0.0, y = -0.07, z = 0.45, rz = 0.0 },
 }
 local gaya = 1             -- gaya yang sedang dipakai
 
