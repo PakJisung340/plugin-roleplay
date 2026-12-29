@@ -1133,24 +1133,6 @@ function menuArsenal()
 end
 
 JOB.pinjamanMafia = {}
-JOB.SENJATA_MAFIA = {
-  { "weapon_pistol", "Pistol", 120 }, { "weapon_appistol", "AP pistol", 120 }, { "weapon_revolver", "Revolver", 60 },
-  { "weapon_microsmg", "Micro SMG", 150 }, { "weapon_knife", "Pisau", 1 }, { "weapon_bat", "Tongkat bisbol", 1 },
-}
-
-function menuArsenalMafia()
-  local item = {}
-  for _, a in ipairs(JOB.SENJATA_MAFIA) do
-    item[#item + 1] = { a[2], function()
-      if not (state.duty and JOB.mafia(state.job)) then lapor("gudang hanya untuk anggota mafia yang sedang duty"); return end
-      if not ya(N.HAS_PED_GOT_WEAPON(me(), native.joaat(a[1]), false)) then JOB.pinjamanMafia[a[1]] = true end
-      beriSenjata(a[1], a[3], a[2] .. " diambil")
-    end }
-  end
-  item[#item + 1] = { "Tutup", function() end }
-  bukaMenu("GUDANG SENJATA", item)
-end
-
 function menuMafia()
   bukaMenu("MAFIA", {
     { "Borgol / ikat", function() if kePemainDekat("borgol 1", 6.0) then lapor("sandera diikat") end end },
@@ -1183,7 +1165,6 @@ function menuMarkas()
     end }
   end
   if j.mafia then
-    item[#item + 1] = { "Gudang senjata", function() menuArsenalMafia() end }
     item[#item + 1] = { "Boss menu", function() JOB.bukaBoss() end }
   end
   if j.id == 1 then
