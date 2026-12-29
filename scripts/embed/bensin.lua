@@ -15,6 +15,7 @@ local N = Native
 
 ---------------------------------------------------------------- pengaturan (dari esx_LegacyFuel/config.lua)
 local CONFIG = {
+  Boros           = 3.0,      -- pengali pemakaian: 1.0 = asli, makin besar makin cepat habis
   TampilHud       = true,     -- teks "BBM xx%" di panel mobil hud.lua
   TampilBlip      = true,     -- Config.ShowAllGasStations
   SembunyikanBlipBawaan = true,
@@ -107,7 +108,7 @@ local function pakai(v)
   if ya(N.GET_IS_VEHICLE_ENGINE_RUNNING(v)) and kelas > 0 then
     local v_ms = tonumber(N.GET_ENTITY_SPEED(v)) or 0.0
     local idx = jepit(math.floor(v_ms / KECEPATAN_MAKS * 10 + 0.5), IDLE_INDEKS, 10)
-    f = math.max(0.0, f - PENGGUNAAN[idx] * kelas / 10)
+    f = math.max(0.0, f - PENGGUNAAN[idx] * kelas * CONFIG.Boros / 10)
     tangki[v] = f
   end
   if f <= 0.0 then N.SET_VEHICLE_ENGINE_ON(v, false, true, true) end       -- tangki kosong: mesin mati
