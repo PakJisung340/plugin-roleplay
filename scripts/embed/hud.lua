@@ -104,22 +104,17 @@ local CONFIG = {
     StaminaSimRegen = 6.0,    -- detik diam/jalan sampai bar penuh lagi
     StaminaRecover  = 0.30,   -- setelah habis, sprint baru boleh lagi saat bar >= 30%
 
-    -- true = minimap SELALU tampil (jalan kaki maupun di kendaraan, termasuk sepeda). Bar HP/armor bawaan
-    -- GTA dibiarkan tampil (hide_bar.lua sudah dihapus). false = perilaku lama (radar hanya di kendaraan, mati saat jalan kaki).
+    -- true = minimap SELALU tampil (jalan kaki maupun di kendaraan, termasuk sepeda).
+    -- false = perilaku lama (radar hanya di kendaraan, mati saat jalan kaki).
     RadarAlways = true,
 
     -- Minimap kosong saat pertama naik kendaraan: radar sengaja dimatikan saat jalan kaki, jadi minimap
     -- bawaan belum sempat siap. Selama N frame pertama setelah layar tampil, radar dibiarkan menyala
     -- (60 frame ~ 1 detik). Setelah itu baru disembunyikan lagi saat jalan kaki. 0 = matikan fitur ini.
     RadarWarmupFrames = 240,
-    -- Minimap BLANK saat baru masuk game (jalan kaki), baru muncul setelah naik kendaraan:
-    -- minimap bawaan belum "bangun". Script menyegarkannya sendiri begitu layar siap, lalu
-    -- mengulang di waktu (ms sejak layar siap) yang tercantum di bawah. {} atau nil = matikan.
-    -- Saat penyegaran peta besar tampil sekilas (+-0,3 detik) -- itu normal.
-    -- Kalau masih blank: tambah waktu, mis. { 2500, 7000, 12000 }.
-    -- JISUNG FIX: dimatikan ({}) karena penyegaran ini memunculkan peta besar sekilas, terlihat seperti
-    -- minimap tiba-tiba zoom sendiri. Kalau minimap blank lagi saat baru masuk game, ubah ke { 2000, 6000 }.
-    RadarKickAtMs = {},
+
+    -- true = bar darah & armor bawaan GTA di bawah minimap disembunyikan (minimap tidak di-refresh).
+    HideGtaBars = true,
 
     -- "key"    = titik hijau selama tombol TalkKey ditahan (untuk single player: native tidak bisa
     --            membaca mic, dan NETWORK_IS_PLAYER_TALKING malah membaca suara karakter/NPC)
@@ -797,7 +792,28 @@ end
 -- ============================================================
 --  RADAR / MINIMAP
 -- ============================================================
--- Bar HP/armor bawaan GTA dibiarkan tampil (tidak disembunyikan).
+-- ---------- bar darah & armor bawaan GTA ----------
+-- Hanya mengirim tipe HUD ke scaleform "minimap" tiap frame: 3 = tanpa bar (golf), 1 = normal.
+-- Peta besar TIDAK dinyalakan/dimatikan, jadi minimap tidak berkedip atau zoom sendiri.
+local mmHandle, barHidden = nil, false
+
+local function setGtaBars(tipe)
+    if not mmHandle or mmHandle == 0 then mmHandle = i32(N.REQUEST_SCALEFORM_MOVIE("minimap")) end
+    if not mmHandle or mmHandle == 0 or not truthy(N.HAS_SCALEFORM_MOVIE_LOADED(mmHandle)) then return false end
+    if not truthy(N.BEGIN_SCALEFORM_MOVIE_METHOD(mmHandle, "SETUP_HEALTH_ARMOUR")) then return false end
+    N.SCALEFORM_MOVIE_METHOD_ADD_PARAM_INT(tipe)
+    N.END_SCALEFORM_MOVIE_METHOD()
+    return true
+end
+
+local function hideGtaBars()
+    if CONFIG.HideGtaBars and setGtaBars(3) then barHidden = true end
+end
+
+local function restoreGtaBars()
+    if barHidden then pcall(setGtaBars, 1) end
+    barHidden, mmHandle = false, nil
+end
 
 local radarVisible = false  -- status radar yang KITA terapkan di frame terakhir
 
@@ -812,59 +828,6 @@ local function warmupActive()
     return readyFrames < need
 end
 
--- layar belum siap: pause menu / loading / fade. Minimap bawaan sedang di-reset game.
-local function screenBlocked()
-    if truthy(N.IS_PAUSE_MENU_ACTIVE()) then return true end
-    if truthy(N.GET_IS_LOADING_SCREEN_ACTIVE()) then return true end
-    local faded = N.IS_SCREEN_FADED_IN()
-    if faded ~= nil and not truthy(faded) then return true end
-    return false
-end
-
--- ---------- penyegaran minimap (anti blank saat awal permainan) ----------
--- Urutan per penyegaran: radar OFF 150 ms -> peta besar ON 300 ms -> peta besar OFF + zoom default.
--- Memaksa game membangun ulang tekstur minimap, sama seperti yang terjadi saat naik kendaraan.
-local kick = { readySince = nil, done = 0, stage = 0, stageAt = 0, finished = false }
-local kickHide = false   -- true = updateRadar mematikan radar sebentar (tahap 1)
-
-local function radarKick()
-    local list = CONFIG.RadarKickAtMs
-    if type(list) ~= "table" or #list == 0 then return end
-    if kick.finished then return end      -- penyegaran cukup SEKALI per sesi (anti minimap kedip & bar bawaan muncul)
-    local t = now()
-    if screenBlocked() then
-        -- pause / loading / fade: minimap di-reset game -> mulai hitung dari awal lagi
-        if kick.stage == 2 then N.SET_BIGMAP_ACTIVE(false, false) end
-        kick.readySince, kick.done, kick.stage = nil, 0, 0
-        kickHide = false
-        return
-    end
-    if kick.readySince == nil then kick.readySince = t end
-    if kick.stage == 0 then
-        local nextAt = list[kick.done + 1]
-        if nextAt and t - kick.readySince >= nextAt then
-            kick.stage, kick.stageAt = 1, t
-        end
-        return
-    end
-    if kick.stage == 1 then
-        kickHide = true
-        if t - kick.stageAt >= 150 then
-            kickHide = false
-            kick.stage, kick.stageAt = 2, t
-        end
-    elseif kick.stage == 2 then
-        N.SET_BIGMAP_ACTIVE(true, false)
-        if t - kick.stageAt >= 300 then
-            N.SET_BIGMAP_ACTIVE(false, false)
-            N.SET_RADAR_ZOOM(0)
-            kick.done = kick.done + 1
-            kick.stage = 0
-            if kick.done >= #list then kick.finished = true end
-        end
-    end
-end
-
 local function updateRadar(inVeh, veh, warm)
     local t = now()
     local show
@@ -877,7 +840,6 @@ local function updateRadar(inVeh, veh, warm)
         end
     end
 
-    if kickHide then show = false end     -- tahap 1 penyegaran minimap
     N.DISPLAY_RADAR(show)                 -- tiap frame, tanpa cache
     radarVisible = show
     _G.HudRadarShown = show               
@@ -1225,6 +1187,7 @@ local function frame()
 
     local warm = warmupActive()
     updateRadar(inVeh, veh, warm)
+    pcall(hideGtaBars)
     updateVoice()
     alcoholTick()
 
@@ -1259,10 +1222,10 @@ local hudSesi = false     -- true selama HUD berjalan di sesi Roleplay
 -- kembalikan hal yang sempat diubah HUD saat keluar dari Roleplay
 local function akhiriHud()
     hudSesi, wasCinema, initDone = false, false, false
-    radarVisible, kickHide, kick.stage = false, false, 0
+    radarVisible = false
     _G.HudRadarShown = nil
     setSeatbelt(false, true)
-    pcall(N.SET_BIGMAP_ACTIVE, false, false)
+    restoreGtaBars()
     pcall(N.DISPLAY_RADAR, true)
 end
 
@@ -1280,12 +1243,10 @@ function onFrame()
         wasCinema = true
         -- Mode Sinematik mengatur radar sendiri
         radarVisible = false
-        kickHide, kick.stage = false, 0
         return                                  -- HUD buatan disembunyikan
     end
     if wasCinema then wasCinema = false; radarVisible = true end   -- radar dinyalakan lagi oleh mode sinematik
     -- Selalu dijalankan (terpisah dari HUD buatan): error di HUD tidak boleh melewatkan frame
-    pcall(radarKick)
     local ok, err = pcall(frame)
     if not ok then
         err = tostring(err)
@@ -1300,5 +1261,6 @@ end
 local prevOnShutdown = onShutdown
 function onShutdown()
     if prevOnShutdown then prevOnShutdown() end
+    restoreGtaBars()
     pcall(N.DISPLAY_RADAR, true)
 end
