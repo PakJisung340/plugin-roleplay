@@ -1,6 +1,7 @@
 -- carry.lua: port cl_carry.lua + sv_carry.lua (cmg2_animations, /carry) untuk PS4, aktif selama mode Roleplay.
 --
---   Menggendong : dekati pemain lain (maks 3 m), tahan L1 + tekan KOTAK. Tekan lagi untuk menurunkan.
+--   Menggendong : dekati pemain lain (maks 3 m), tahan L1 + tekan KOTAK, pilih "Gendong" atau "Gendong punggung".
+--                 Tekan L1 + KOTAK lagi untuk menurunkan.
 --   Digendong   : otomatis begitu temanmu menggendong. Tahan L1 + KOTAK untuk memberontak / turun sendiri.
 --
 -- Pengganti perintah /carry di versi FiveM. Tombol dipilih supaya tidak bentrok dengan yang sudah dipakai:
@@ -24,6 +25,16 @@ local LIB_BAWA,   ANIM_BAWA   = "missfinale_c2mcs_1", "fin_c2_mcs_1_camman"
 local LIB_DIBAWA, ANIM_DIBAWA = "nm", "firemans_carry"
 local GESER_X, GESER_Y, TINGGI, PUTAR = 0.27, 0.15, 0.63, 0.0     -- posisi yang digendong terhadap penggendong
 local FLAG_BAWA, FLAG_DIBAWA = 49, 33
+
+-- gaya gendong. 1 = carry (angka di atas), 2 = piggyback (port cl_piggyback.lua)
+local LIB_PUNGGUNG = "anim@arena@celeb@flat@paired@no_props@"
+local GAYA = {
+  { nama = "Gendong (carry)", bawa = { LIB_BAWA, ANIM_BAWA }, dibawa = { LIB_DIBAWA, ANIM_DIBAWA },
+    x = GESER_X, y = GESER_Y, z = TINGGI, rz = PUTAR },
+  { nama = "Gendong punggung (piggyback)", bawa = { LIB_PUNGGUNG, "piggyback_c_player_a" }, dibawa = { LIB_PUNGGUNG, "piggyback_c_player_b" },
+    x = 0.0, y = -0.07, z = 0.45, rz = 180.0 },
+}
+local gaya = 1             -- gaya yang sedang dipakai
 
 ---------------------------------------------------------------- alat bantu
 local function ya(v) return v == true or (type(v) == "number" and v ~= 0) end
@@ -55,7 +66,8 @@ local function jarakKeTeman()
 end
 
 local function tempelkan(entitas, ke)
-  N.ATTACH_ENTITY_TO_ENTITY(entitas, ke, 0, GESER_X, GESER_Y, TINGGI, 0.5, 0.5, PUTAR, false, false, false, false, 2, false)
+  local g = GAYA[gaya]
+  N.ATTACH_ENTITY_TO_ENTITY(entitas, ke, 0, g.x, g.y, g.z, 0.5, 0.5, g.rz, false, false, false, false, 2, false)
 end
 
 local function mainkan(ped, lib, anim, flag)
@@ -71,6 +83,8 @@ local mintaAt, cekAt = 0, 0
 
 function CARRY.temanDigendong() return peran == "bawa" end     -- dibaca roleplay.lua: posisi ped teman diatur script ini
 function CARRY.sedang() return peran == "bawa" or peran == "dibawa" end
+local pilihan = nil      -- nomor baris menu pilihan gaya (nil = menu tertutup)
+function CARRY.menuTerbuka() return pilihan ~= nil end   -- dibaca inventory / obrolan / suara supaya tidak ikut terbuka
 
 ---------------------------------------------------------------- mulai / berhenti
 local function mulaiBawa()
@@ -88,23 +102,24 @@ local function berhenti(beritahu)
   peran = nil
   if not lama then return end
   local ped = me()
+  local g = GAYA[gaya]
   if lama == "bawa" then
-    N.STOP_ANIM_TASK(ped, LIB_BAWA, ANIM_BAWA, 1.0)
+    N.STOP_ANIM_TASK(ped, g.bawa[1], g.bawa[2], 1.0)
     N.CLEAR_PED_SECONDARY_TASK(ped)
     local tp = pedTeman()
     if tp then
       N.DETACH_ENTITY(tp, true, false)
-      N.STOP_ANIM_TASK(tp, LIB_DIBAWA, ANIM_DIBAWA, 1.0)
+      N.STOP_ANIM_TASK(tp, g.dibawa[1], g.dibawa[2], 1.0)
     end
   elseif lama == "dibawa" then
-    N.STOP_ANIM_TASK(ped, LIB_DIBAWA, ANIM_DIBAWA, 1.0)
+    N.STOP_ANIM_TASK(ped, g.dibawa[1], g.dibawa[2], 1.0)
     N.CLEAR_PED_SECONDARY_TASK(ped)
     N.DETACH_ENTITY(ped, true, false)
   end
   if beritahu then kabari("gendong 0") end
 end
 
-local function minta()
+local function minta(jenis)
   local ped = me()
   local d = jarakKeTeman()
   if not d then lapor("tidak ada pemain lain di dekatmu"); return end
@@ -112,8 +127,9 @@ local function minta()
   if not dikaki(ped) then lapor("tidak bisa menggendong sekarang"); return end
   if diborgol() then lapor("kamu sedang diborgol"); return end
   if SERET and SERET.sedang() then lapor("sedang memegang tahanan"); return end
+  gaya = jenis
   peran, mintaAt = "minta", GetGameTimer()
-  kabari("gendong 1")
+  kabari("gendong 1 " .. jenis)
 end
 
 ---------------------------------------------------------------- pesan dari teman (diteruskan JOB.pesan -> PESAN_EKSTRA)
@@ -128,6 +144,7 @@ PESAN_EKSTRA.gendong = function(t)
       kabari("gendong_gagal")
       return
     end
+    gaya = GAYA[tonumber(t[3])] and tonumber(t[3]) or 1
     kabari("gendong_ok")
     mulaiDibawa()
   elseif peran then                                  -- "gendong 0": teman menurunkan / membatalkan
@@ -148,6 +165,37 @@ PESAN_EKSTRA.gendong_gagal = function()
   end
 end
 
+---------------------------------------------------------------- menu pilihan gaya
+local function teks(str, x, y, skala, warna)
+  N.SET_TEXT_FONT(4)
+  N.SET_TEXT_SCALE(skala, skala)
+  N.SET_TEXT_COLOUR(warna, warna, warna, 255)
+  N.SET_TEXT_CENTRE(true)
+  N.BEGIN_TEXT_COMMAND_DISPLAY_TEXT("STRING")
+  N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(str)
+  N.END_TEXT_COMMAND_DISPLAY_TEXT(x, y)
+end
+
+local function jalankanMenu()
+  for _, c in ipairs({ 19, 20, 23, 24, 25, 27, 48, 140, 141, 142, 172, 173, 201, 202, 257 }) do N.DISABLE_CONTROL_ACTION(0, c, true) end
+  local n = #GAYA
+  if sekarat() or ya(N.IS_PAUSE_MENU_ACTIVE()) or ya(N.IS_PED_IN_ANY_VEHICLE(me(), false)) or tekan(202) then pilihan = nil return end
+  if tekan(172) then pilihan = (pilihan - 2) % n + 1 end
+  if tekan(173) then pilihan = pilihan % n + 1 end
+  N.DRAW_RECT(0.17, 0.5, 0.30, 0.1 + n * 0.05, 15, 15, 15, 210)
+  teks("PILIH GENDONGAN", 0.17, 0.5 - (0.1 + n * 0.05) / 2 + 0.008, 0.50, 255)
+  for i, g in ipairs(GAYA) do
+    local y = 0.5 - (n * 0.05) / 2 + (i - 1) * 0.05 + 0.02
+    if i == pilihan then N.DRAW_RECT(0.17, y + 0.018, 0.29, 0.045, 240, 240, 240, 255) end
+    teks(g.nama, 0.17, y, 0.36, i == pilihan and 10 or 230)
+  end
+  if tekan(201) then
+    local jenis = pilihan
+    pilihan = nil
+    minta(jenis)
+  end
+end
+
 ---------------------------------------------------------------- loop
 CreateThread(function()
   while true do
@@ -156,8 +204,12 @@ CreateThread(function()
       local now = GetGameTimer()
 
       if tahan(TOMBOL_MOD) and tekan(TOMBOL_GENDONG) then
-        if peran == nil then minta() else berhenti(true) end
+        if pilihan then pilihan = nil
+        elseif peran == nil then
+          if not (JOB and JOB.menuTerbuka and JOB.menuTerbuka()) and not (INVENTORY and INVENTORY.terbuka and INVENTORY.terbuka()) then pilihan = 1 end
+        else berhenti(true) end
       end
+      if pilihan then jalankanMenu() end
 
       if peran == "minta" and now - mintaAt > TUNGGU_MS then
         peran = nil
@@ -173,8 +225,9 @@ CreateThread(function()
           if now - cekAt >= 400 then
             cekAt = now
             if not ya(N.IS_ENTITY_ATTACHED_TO_ENTITY(tp, ped)) then tempelkan(tp, ped) end
-            if not sedangAnim(tp, LIB_DIBAWA, ANIM_DIBAWA) then mainkan(tp, LIB_DIBAWA, ANIM_DIBAWA, FLAG_DIBAWA) end
-            if not sedangAnim(ped, LIB_BAWA, ANIM_BAWA) then mainkan(ped, LIB_BAWA, ANIM_BAWA, FLAG_BAWA) end
+            local g = GAYA[gaya]
+            if not sedangAnim(tp, g.dibawa[1], g.dibawa[2]) then mainkan(tp, g.dibawa[1], g.dibawa[2], FLAG_DIBAWA) end
+            if not sedangAnim(ped, g.bawa[1], g.bawa[2]) then mainkan(ped, g.bawa[1], g.bawa[2], FLAG_BAWA) end
           end
         else
           N.DISABLE_ALL_CONTROL_ACTIONS(0)                -- yang digendong tidak bisa bergerak, hanya menoleh
@@ -183,12 +236,14 @@ CreateThread(function()
           if now - cekAt >= 400 then
             cekAt = now
             if not ya(N.IS_ENTITY_ATTACHED_TO_ENTITY(ped, tp)) then tempelkan(ped, tp) end
-            if not sedangAnim(ped, LIB_DIBAWA, ANIM_DIBAWA) then mainkan(ped, LIB_DIBAWA, ANIM_DIBAWA, FLAG_DIBAWA) end
+            local g = GAYA[gaya]
+            if not sedangAnim(ped, g.dibawa[1], g.dibawa[2]) then mainkan(ped, g.dibawa[1], g.dibawa[2], FLAG_DIBAWA) end
           end
         end
       end
-    elseif peran then
-      berhenti(false)
+    else
+      pilihan = nil
+      if peran then berhenti(false) end
     end
     Wait(0)
   end
