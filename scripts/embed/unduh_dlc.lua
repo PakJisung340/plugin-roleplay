@@ -113,6 +113,7 @@ local function aktifkan(nama)
       else
         log("roleplay unduh_dlc: dictionary " .. dict .. " TIDAK termuat - periksa content.xml, nama dictionary, dan folder platform di dlc.rpf")
         native.notify("dlc " .. nama .. ": dictionary tidak termuat")
+        s.gagal = true
         return
       end
     end
@@ -168,14 +169,14 @@ local function pasang(nama)
   local ok, pesan = native.dlc_tambah(awalan)
   log("roleplay unduh_dlc: tambah " .. nama .. " (coba " .. s.coba .. ") -> " .. tostring(ok) .. " | " .. tostring(pesan))
   if not ok then
-    if s.coba >= 12 then s.mount = true; UNDUH_DLC.sibuk = nil; native.notify("dlc " .. nama .. ": gagal dipasang (" .. tostring(pesan) .. ")") end
+    if s.coba >= 12 then s.mount, s.gagal = true, true; UNDUH_DLC.sibuk = nil; native.notify("dlc " .. nama .. ": gagal dipasang (" .. tostring(pesan) .. ")") end
     return
   end
   s.mount, dipasang[nama] = true, true
   log("roleplay unduh_dlc: memproses pack " .. nama .. " (kalau game mati setelah baris ini: periksa format dlc.rpf)")
   local ok2, pesan2 = native.dlc_proses()
   log("roleplay unduh_dlc: proses -> " .. tostring(ok2) .. " | " .. tostring(pesan2))
-  if not ok2 then UNDUH_DLC.sibuk = nil return end
+  if not ok2 then s.gagal = true; UNDUH_DLC.sibuk = nil return end
   s.perlu, s.tProses = true, GetGameTimer()                -- diaktifkan 1 detik lagi (aktifkan)
 end
 
@@ -188,7 +189,7 @@ local function selesai(nama)
   log("roleplay unduh_dlc: simpan " .. nama .. " -> " .. tostring(ok) .. " | " .. tostring(pesan))
   if not ok then native.notify("dlc " .. nama .. ": " .. tostring(pesan)) return end
   native.writefile(berkasVer(nama), u.crc)
-  s.lokal = u.crc
+  s.lokal, s.dicek = u.crc, true
   for _, n2 in ipairs(DAFTAR) do st[n2].lastCek = -100000 end   -- paket lain boleh minta giliran unduh sekarang
   if s.mount and MODE == "runtime" then
     native.notify("dlc " .. nama .. " diperbarui - jalankan ulang game untuk memakai versi baru")
@@ -267,6 +268,7 @@ local function terimaDaftar(isi)
     end
   end
   if baru then simpanDaftar() end
+  UNDUH_DLC.adaServer = ada
   -- tidak ada di 2 daftar berturut-turut (~30 detik) = dihapus dari server. Daftar yang nyaris penuh bisa terpotong: abaikan.
   if MODE ~= "runtime" or #isi > 950 then return end
   local hilang = {}
@@ -293,6 +295,23 @@ function UNDUH_DLC.statusBaju()
   return "tunggu", u and (u.punya * 100 // u.total) or nil
 end
 
+-- untuk layar loading: SEMUA paket di server. "siap" | "tunggu", nomor selesai, jumlah, nama yang diunduh, persen, angka kemajuan
+function UNDUH_DLC.statusSemua()
+  if not UNDUH_DLC.daftarDiterima or not UNDUH_DLC.adaServer then return "tunggu", 0, 0, nil, nil, 0 end
+  local beres, jumlah, unduh, persen, potong = 0, 0, nil, nil, 0
+  for nama in pairs(UNDUH_DLC.adaServer) do
+    local s = st[nama]
+    if s then                                              -- nil = tidak didaftarkan (batas 40 paket)
+      jumlah = jumlah + 1
+      local u = s.unduh
+      if u then unduh, persen, potong = nama, u.punya * 100 // u.total, u.punya
+      elseif s.gagal or (s.dicek and UNDUH_DLC.terpasang[nama]) then beres = beres + 1 end
+    end
+  end
+  local siap = beres >= jumlah and GetGameTimer() >= (UNDUH_DLC.lepasAt or 0)
+  return siap and "siap" or "tunggu", beres, jumlah, unduh, persen, beres * 1000000 + potong
+end
+
 function UNDUH_DLC.rampung(nama)
   local ok, err = pcall(selesai, nama)
   if not ok then
@@ -311,7 +330,7 @@ function UNDUH_DLC.paket(isi)
   i, total = tonumber(i), tonumber(total)
   if not (i and total) or total < 1 or total > MAKS_POTONG or i >= total then return end
   if not s.logTerima then s.logTerima = true; log("roleplay unduh_dlc: server menjawab " .. nama .. " crc " .. crc .. ", potongan " .. total .. ", lokal " .. tostring(s.lokal)) end
-  if crc == s.lokal and fileAda(nama) then return end         -- sudah terbaru (catatan versi saja tidak cukup: filenya harus ada di PS4)
+  if crc == s.lokal and fileAda(nama) then s.dicek = true return end   -- sudah terbaru (catatan versi saja tidak cukup: filenya harus ada di PS4)
   local u = s.unduh
   if not u and sedangUnduh(nama) then return end              -- satu unduhan sekali jalan; dicek lagi setelah yang lain selesai
   if not u and s.sisa and s.sisa.crc == crc and s.sisa.total == total then     -- lanjutkan unduhan yang tadi terputus
