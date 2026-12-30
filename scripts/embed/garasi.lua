@@ -409,6 +409,37 @@ end
 GARASI = {}
 function GARASI.terbuka() return menu ~= nil or sibuk end
 
+-- dipakai aplikasi GPS di ponsel (phone.lua): kendaraan milik yang tidak ada di garasi.
+-- { { plat = "ABC 123", nama = ..., status = "luar" | "hilang", x = , y = , z = } }; x nil = posisi belum diketahui
+function GARASI.kendaraanGps()
+  local hasil = {}
+  for _, k in ipairs(daftarMilik()) do
+    local st = statusKend(k)
+    if st ~= "garasi" then
+      local e = { plat = teksPlat(k.plat), nama = namaModel(k.model), status = st }
+      if st == "luar" then
+        if DUNIA and DUNIA.posisi then e.x, e.y, e.z = DUNIA.posisi(k.plat) end
+        local v = diLuar()[k.plat]
+        if not e.x and ada(v) and hash32(N.GET_ENTITY_MODEL(v)) == hash32(k.model) then
+          e.x, e.y, e.z = N.GET_ENTITY_COORDS(v, true)
+        end
+      end
+      hasil[#hasil + 1] = e
+    end
+  end
+  return hasil
+end
+
+-- titik asuransi (impound) terdekat dari (x, y): nama, x, y
+function GARASI.asuransiTerdekat(x, y)
+  local dekat, jarak
+  for _, g in ipairs(ASURANSI_LIST) do
+    local d = (g.Marker[1] - x) ^ 2 + (g.Marker[2] - y) ^ 2
+    if not jarak or d < jarak then dekat, jarak = g, d end
+  end
+  return namaBlip("Asuransi", dekat), dekat.Marker[1], dekat.Marker[2]
+end
+
 local function gambarMarker(m, pos)
   N.DRAW_MARKER(m.Type, pos[1], pos[2], pos[3], 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, m.x, m.y, m.z,
     m.r, m.g, m.b, 100, false, true, 2, false, nil, nil, false)
