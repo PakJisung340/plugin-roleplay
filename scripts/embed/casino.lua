@@ -2,9 +2,6 @@
 
 local N = Native
 
--- false = tidak memanggil ON_ENTER_MP (uji crash saat mendekat)
-local PAKAI_MP = false
-
 local IPL = {
   "vw_casino_main", "vw_casino_garage", "vw_casino_carpark", "vw_casino_penthouse",
   "hei_dlc_windows_casino", "hei_dlc_windows_casino_lod", "hei_dlc_casino_aircon", "hei_dlc_casino_door",
@@ -23,17 +20,11 @@ local function jarak(x, y, z, p) return math.sqrt((x - p.x) ^ 2 + (y - p.y) ^ 2 
 
 local function muat()
   if dimuat then return end
-  dimuat = true                      -- ditandai dulu: thread lain tidak memuat dobel
   log("casino: memuat peta online + IPL")
-  if PAKAI_MP then pcall(N.ON_ENTER_MP) end
-  log("casino: tahap peta MP lewat, ON_ENTER_MP = " .. tostring(PAKAI_MP))
+  pcall(N.ON_ENTER_MP)
   Wait(1500)
-  for _, nama in ipairs(IPL) do
-    log("casino: REQUEST_IPL " .. nama)
-    N.REQUEST_IPL(nama)
-    Wait(100)
-  end
-  log("casino: semua IPL selesai diminta")
+  for _, nama in ipairs(IPL) do N.REQUEST_IPL(nama); Wait(0) end
+  dimuat = true
 end
 
 local function pindah(p)
