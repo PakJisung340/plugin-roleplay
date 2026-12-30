@@ -94,6 +94,14 @@ for _, b in ipairs(ITEM_TAMBAHAN or {}) do
   end
 end
 
+-- Kembang api (kembang_api.lua): KOTAK = nyalakan. Berat juga ada di BERAT_ITEM relay.py.
+for _, b in ipairs({ { "kembangapi1", "Kembang Api Kecil", 0.3 }, { "kembangapi2", "Kembang Api Sedang", 1.0 },
+                     { "kembangapi3", "Kembang Api Besar", 2.0 } }) do
+  DAFTAR[#DAFTAR + 1] = { kode = b[1], nama = b[2], berat = b[3], lapar = 0, haus = 0, minum = false, kembangapi = true,
+                          ket = "Kembang api (KOTAK nyalakan)" }
+  if IKON_ITEM then IKON_ITEM[b[1]] = IKON_ITEM[b[1]] or IKON_ITEM.WEAPON_FIREWORK end
+end
+
 -- Ponsel: bukan bahan kerja. KOTAK di inventory membuka ponsel (phone.lua); D-pad atas juga membuka ponsel.
 for _, d in ipairs(DAFTAR) do
   if d.kode == "pancing" then d.bahan, d.pancing, d.ket = false, true, "Pancing (KOTAK buka / simpan)" end
@@ -560,16 +568,17 @@ end
 local function gambarPanelToko(kanan, pw, sw, gx)
   INVENTORY.segarToko()
   local t = toko
-  local nT = math.min(#t.barang, KOL * BARIS_TAMPIL)
-  for i = 1, nT do
+  local nT = #t.barang
+  local awal = math.max(0, (t.sel - 1) // KOL - 1)            -- tampil 2 baris, digulir mengikuti pilihan
+  for i = awal * KOL + 1, math.min(nT, (awal + 2) * KOL) do
     local b = t.barang[i]
-    local br, k = (i - 1) // KOL, (i - 1) % KOL
+    local br, k = (i - 1) // KOL - awal, (i - 1) % KOL
     gambarSlot(kanan + k * (sw + gx), GRID_Y + br * (SH + GAP_Y), sw,
                { kode = b.kode, nama = b.nama, jenis = "toko", harga = b.harga }, t.fokus == "kanan" and i == t.sel)
   end
   local b = t.barang[t.sel]
-  local baris = math.ceil(nT / KOL)
-  if b and baris < BARIS_TAMPIL then
+  local baris = math.min(2, math.ceil(nT / KOL))
+  if b then
     local y = GRID_Y + baris * (SH + GAP_Y) + 0.02
     local x = kanan + 0.012
     local d = ITEM[b.kode]
@@ -961,6 +970,10 @@ local function pakaiMakanan(it)
     if FISHING and FISHING.pasangUmpan() then terbuka = false end
     return
   end
+  if it.kembangapi then
+    if KEMBANGAPI and KEMBANGAPI.pakai(it.kode, it.nama) then terbuka = false end
+    return
+  end
   if it.obat then return pakaiObat(it) end
   if it.amunisi then return pakaiPeluru(it) end
   if it.rompi then return pakaiRompi(it) end
@@ -1317,12 +1330,12 @@ end
 local function inputToko(daftar)
   INVENTORY.segarToko()
   local t = toko
-  local nT = math.min(#t.barang, KOL * BARIS_TAMPIL)
+  local nT = #t.barang
   local n = #daftar
   if tekan(TOMBOL_TUTUP) then terbuka = false; return end
   if t.fokus == "kanan" then
     if tekan(172) and t.sel - KOL >= 1 then t.sel = t.sel - KOL end
-    if tekan(173) and t.sel + KOL <= nT then t.sel = t.sel + KOL end
+    if tekan(173) and (t.sel - 1) // KOL < (nT - 1) // KOL then t.sel = math.min(nT, t.sel + KOL) end
     if tekan(174) then
       if (t.sel - 1) % KOL == 0 then t.fokus = "kiri" else t.sel = t.sel - 1 end
     end
