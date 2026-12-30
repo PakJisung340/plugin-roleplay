@@ -92,6 +92,7 @@ end
 local function mancing()
   local ped = me()
   N.TASK_START_SCENARIO_IN_PLACE(ped, SKENARIO, 0, true)
+  if KERJA_SINKRON then KERJA_SINKRON.mulai({ skenario = SKENARIO }) end   -- pemain lain melihat animasi + joran (gerak.lua)
   notif("umpan dilempar\ntunggu ikan menggigit (O = batal)")
   Wait(500)                      -- jeda supaya tombol dari inventory tidak ikut terbaca
 
@@ -130,8 +131,12 @@ local function mancing()
   end
 
   N.CLEAR_PED_TASKS_IMMEDIATELY(ped)   -- skenario: joran ikut hilang
+  if KERJA_SINKRON then KERJA_SINKRON.selesai() end
   sibuk = false
 end
+
+-- dipakai senjata.lua: selama mancing, pancing di punggung disembunyikan
+function FISHING.sedang() return sibuk end
 
 -- dipanggil inventory.lua saat Pancing dipakai. true = mulai mancing (inventory ditutup).
 function FISHING.mulai()
