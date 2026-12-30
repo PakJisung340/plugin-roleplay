@@ -164,7 +164,7 @@ local function interiorSiap(u)
   if not petaDimuat and (#u.ipl > 0 or not idInterior(u.dalam)) then
     petaDimuat = true
     log("rumah: memuat peta online (ON_ENTER_MP)")
-    pcall(N.ON_ENTER_MP)
+    if not PETA_MP_SIAP then pcall(N.ON_ENTER_MP) end
     Wait(1500)
   end
   for _, n in ipairs(u.ipl) do
