@@ -51,6 +51,7 @@ CreateThread(function()
         -- spawn: jadi sopir kendaraan yang tidak pernah dibuat plugin
         local asing = v and not bawaan[v] and N.GET_PED_IN_VEHICLE_SEAT(v, -1) == me
                       and (KENDARAAN_PLUGIN or {})[v] ~= N.GET_ENTITY_MODEL(v)
+                      and not (DUNIA and DUNIA.tercatat and DUNIA.tercatat(v))   -- mobil dunia yang tercatat bukan spawn mod menu
         if not asing then liar = nil
         elseif liar ~= v then liar, liarAt = v, now
         elseif now - liarAt >= SPAWN_MS then dilapor = "spawn " .. ((math.tointeger(N.GET_ENTITY_MODEL(v)) or 0) & 0xFFFFFFFF) end
