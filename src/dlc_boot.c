@@ -26,6 +26,7 @@ typedef uint64_t (*proc_fn)(void *mgr, uint64_t a, uint64_t b);
 static Detour g_det;
 static add_fn g_add;
 static volatile int g_sudah;
+int g_dlc_boot_minimap;                 /* 1 = minimap sudah didaftarkan saat boot (dibaca shv_lua.c) */
 
 static int ada_file(const char *path)
 {
@@ -40,6 +41,7 @@ static uint64_t hook_proses(void *mgr, uint64_t a, uint64_t b)
     if (!__sync_lock_test_and_set(&g_sudah, 1)) {
         plat_roleplaylog("roleplay dlc_boot: daftar pack diproses game, mendaftarkan minimap");
         int r = g_add(mgr, BOOT_AWALAN) & 0xFF;
+        g_dlc_boot_minimap = r != 0;
         plat_roleplaylog(r ? "roleplay dlc_boot: minimap diterima" : "roleplay dlc_boot: minimap DITOLAK");
     }
     return ((proc_fn)g_det.StubPtr)(mgr, a, b);
