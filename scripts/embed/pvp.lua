@@ -44,13 +44,6 @@ local PUKUL_DMG      = 8        -- damage sekali pukul tangan kosong (darah 100 
 local PUKUL_DMG_JEDA = 400      -- ms: satu ayunan hanya dihitung sekali
 local TANGAN_KOSONG  = 0xA2719263
 
--- pengali damage per senjata yang KUPAKAI (dari weapon-dmg.lua). Tangan kosong tetap memakai PUKUL_DMG.
-local PENGALI_SENJATA = {}
-for nama, x in pairs({ WEAPON_APPISTOL = 0.7, WEAPON_MACHINEPISTOL = 0.6, WEAPON_REVOLVER = 0.00001,
-                       WEAPON_PISTOL50 = 0.0, WEAPON_DOUBLEACTION = 0.00001 }) do
-  PENGALI_SENJATA[native.joaat(nama) & 0xFFFFFFFF] = x
-end
-
 PVP = {}
 function PVP.aktif() return PVP_AKTIF end
 
@@ -133,8 +126,7 @@ function PVP.perbarui(now, P)
       end
     end
     if ya(N.IS_ENTITY_DEAD(P.ped)) then
-      if tangan then pukul()
-      else P.dp = (P.dp or 0) + 250 * (PENGALI_SENJATA[N.GET_SELECTED_PED_WEAPON(me) & 0xFFFFFFFF] or 1.0) end
+      if tangan then pukul() else P.dp = (P.dp or 0) + 250 end
       if ROLEPLAY.dropPed then ROLEPLAY.dropPed(P) end        -- dibuat ulang otomatis oleh roleplay.lua
     else
       local hp = tonumber(N.GET_ENTITY_HEALTH(P.ped))
@@ -143,14 +135,9 @@ function PVP.perbarui(now, P)
         N.SET_ENTITY_HEALTH(P.ped, PROXY_HP)
         if tangan then
           pukul()
-        else
-          if not ya(N.IS_PED_IN_ANY_VEHICLE(me, false)) then
-            dmg = dmg * (PENGALI_SENJATA[N.GET_SELECTED_PED_WEAPON(me) & 0xFFFFFFFF] or 1.0)
-          end
-          if dmg >= DMG_MIN_PED then
-            if kepala(P.ped) then dmg = dmg * KEPALA_X end
-            P.dp = (P.dp or 0) + dmg
-          end
+        elseif dmg >= DMG_MIN_PED then
+          if kepala(P.ped) then dmg = dmg * KEPALA_X end
+          P.dp = (P.dp or 0) + dmg
         end
       end
     end

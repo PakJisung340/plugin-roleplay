@@ -353,15 +353,3 @@ CreateThread(function()
     end
   end
 end)
-
--- selama memegang senjata api / peledak: tidak bisa memukul pakai gagang (dari weapon-dmg.lua)
-CreateThread(function()
-  while true do
-    if aktif() and ya(N.IS_PED_ARMED(N.PLAYER_PED_ID(), 6)) then
-      for _, c in ipairs({ 140, 141, 142 }) do N.DISABLE_CONTROL_ACTION(0, c, true) end
-      Wait(0)
-    else
-      Wait(100)
-    end
-  end
-end)
