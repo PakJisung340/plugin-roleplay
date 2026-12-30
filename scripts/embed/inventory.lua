@@ -96,8 +96,8 @@ end
 
 -- Ponsel: bukan bahan kerja. KOTAK di inventory membuka ponsel (phone.lua); D-pad atas juga membuka ponsel.
 for _, d in ipairs(DAFTAR) do
-  if d.kode == "pancing" then d.bahan, d.pancing, d.ket = false, true, "Pancing (KOTAK dekat air)" end
-  if d.kode == "umpan" then d.ket = "Umpan mancing" end
+  if d.kode == "pancing" then d.bahan, d.pancing, d.ket = false, true, "Pancing (KOTAK buka / simpan)" end
+  if d.kode == "umpan" then d.bahan, d.umpanPancing, d.ket = false, true, "Umpan (buka pancingan, lalu KOTAK)" end
   if d.kode == "dietrich" then d.nama, d.ket = "Lockpick", "Alat bobol untuk merampok" end
   if d.kode == "radio" then d.bahan, d.radio, d.ket = false, true, "Radio (KOTAK buka)" end
   if d.kode == "ponsel" then d.bahan, d.ponsel, d.ket = false, true, "Ponsel (KOTAK buka, atau D-pad atas)" end
@@ -954,7 +954,11 @@ local function pakaiMakanan(it)
     return
   end
   if it.pancing then
-    if FISHING and FISHING.mulai() then terbuka = false end
+    if FISHING and FISHING.buka() then terbuka = false end
+    return
+  end
+  if it.umpanPancing then
+    if FISHING and FISHING.pasangUmpan() then terbuka = false end
     return
   end
   if it.obat then return pakaiObat(it) end
