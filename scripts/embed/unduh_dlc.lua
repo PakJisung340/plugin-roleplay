@@ -158,6 +158,11 @@ local function pasang(nama)
     UNDUH_DLC.terpasang[nama] = true
     return
   end
+  -- "minimapgfx" bukan DLC: hanya disimpan, dipakai minimap_alih.c saat game dijalankan berikutnya
+  if nama == "minimapgfx" then
+    s.mount, UNDUH_DLC.terpasang[nama] = true, true
+    return
+  end
   -- VERIFIKASI: hanya paket yang ada di daftar VPS dan CRC-nya sama yang dipasang (s.dicek diisi paket() / selesai())
   if not (UNDUH_DLC.adaServer and UNDUH_DLC.adaServer[nama] and s.dicek) then return end
   -- MODE runtime: tunggu manajer DLC game, lalu tambah + proses (satu paket sekali jalan)
