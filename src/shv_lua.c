@@ -178,9 +178,15 @@ static unsigned char *checked_addr(lua_State *l, int pidx, lua_Integer off, size
 }
 
 /* native.dlc_tambah("/data/GoldHEN/Roleplay/dlc/uji/") -> ok(bool), pesan. ok=true kalau engine menerima packnya. */
+extern int g_dlc_boot_minimap;          /* dlc_boot.c */
 static int l_dlc_tambah(lua_State *l)
 {
-    char msg[160]; int r = shv_dlc_tambah(luaL_checkstring(l, 1), msg, sizeof msg);
+    const char *awalan = luaL_checkstring(l, 1);
+    char msg[160]; int r;
+    if (g_dlc_boot_minimap && strstr(awalan, "/dlc/minimap/")) {   /* jangan didaftarkan dua kali */
+        lua_pushboolean(l, 1); lua_pushstring(l, "sudah dipasang saat boot"); return 2;
+    }
+    r = shv_dlc_tambah(awalan, msg, sizeof msg);
     lua_pushboolean(l, r == 1); lua_pushstring(l, msg); return 2;
 }
 
