@@ -116,7 +116,7 @@ local IPL = {
 }
 
 -- false = TIDAK meminta daftar IPL di atas (uji crash), pulau hanya diaktifkan lewat SET_ISLAND_ENABLED
-local PAKAI_IPL = false
+local PAKAI_IPL = true
 
 local PUSAT_X, PUSAT_Y = 4840.571, -5174.425
 local JARAK_MUAT = 2000.0
