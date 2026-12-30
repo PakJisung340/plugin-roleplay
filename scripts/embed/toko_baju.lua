@@ -341,7 +341,10 @@ CreateThread(function()
   while true do
     if aktif() and #BAJU_JOB > 0 then
       siapSejak = siapSejak or GetGameTimer()
-      if GetGameTimer() - siapSejak > 5000 then        -- tunggu data job termuat dulu
+      local job = JOB and JOB.job and JOB.job() or 0
+      -- job mafia custom: sebelum daftar dari server datang namanya masih "Mafia N" dan slotnya belum aktif (JOB.tampil = false)
+      local jobTermuat = job == 0 or (JOB.tampil and JOB.tampil(job))
+      if jobTermuat and GetGameTimer() - siapSejak > 15000 then
         local ped = me()
         local kelamin = kelaminPed(ped)
         for _, a in ipairs(BAJU_JOB) do
