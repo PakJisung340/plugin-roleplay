@@ -15,6 +15,7 @@ status.lua
 ikon_sprite.lua
 ikon_item.lua
 item_tambahan.lua
+kembang_api.lua
 inventory.lua
 radio.lua
 tenang.lua
