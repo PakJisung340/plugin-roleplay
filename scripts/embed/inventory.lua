@@ -233,6 +233,20 @@ end
 
 local function uangSaya() return (JOB and JOB.uang and JOB.uang()) or 0 end
 
+-- memakai tas (komponen pakaian 5, "bags_1" > 0) menambah batas berat. Ubah angka TAS_BONUS untuk mengatur.
+function INVENTORY.beratMaks()
+  local TAS_BONUS = 15.0   -- kg
+  local tas = tonumber(N.GET_PED_DRAWABLE_VARIATION(N.PLAYER_PED_ID(), 5)) or 0
+  return tas > 0 and BERAT_MAKS + TAS_BONUS or BERAT_MAKS
+end
+
+-- warung: perbarui daftar barang (stok bersyarat) dan jaga pilihan tetap di dalam daftar
+function INVENTORY.segarToko()
+  if not (toko and toko.barang.segar) then return end
+  toko.barang.segar()
+  toko.sel = math.max(1, math.min(toko.sel, #toko.barang))
+end
+
 function INVENTORY.jumlah(kode) return stok[kode] or 0 end
 function INVENTORY.terbuka() return terbuka end
 function INVENTORY.tokoTerbuka() return terbuka and toko ~= nil end
@@ -245,7 +259,7 @@ function INVENTORY.muat(kode, n)
   local it = ITEM[kode]
   n = math.floor(tonumber(n) or 0)
   if not it or n < 1 then return false end
-  return INVENTORY.berat() + it.berat * n <= BERAT_MAKS + 0.0001
+  return INVENTORY.berat() + it.berat * n <= INVENTORY.beratMaks() + 0.0001
 end
 
 local function simpan()
@@ -546,6 +560,7 @@ end
 
 -- panel kanan mode toko: grid barang warung + rincian barang terpilih
 local function gambarPanelToko(kanan, pw, sw, gx)
+  INVENTORY.segarToko()
   local t = toko
   local nT = math.min(#t.barang, KOL * BARIS_TAMPIL)
   for i = 1, nT do
@@ -625,10 +640,11 @@ local function gambar(daftar)
   ---- panel kiri: label, bar berat, grid
   teks("INVENTORY", kiri, LABEL_Y, 0.55, 255)
   local berat = INVENTORY.berat()
-  local frac = math.min(1.0, berat / BERAT_MAKS)
+  local maks = INVENTORY.beratMaks()
+  local frac = math.min(1.0, berat / maks)
   rect(kiri, BAR_Y, pw, 0.016, 24, 26, 30, 128)
   rect(kiri, BAR_Y, pw * frac, 0.016, frac >= 0.9 and 200 or 70, frac >= 0.9 and 70 or 104, frac >= 0.9 and 70 or 135, 255)
-  teks(string.format("BERAT: %.1f / %.1f KG", berat, BERAT_MAKS), kiri, BAR_Y + 0.019, 0.26, 235)
+  teks(string.format("BERAT: %.1f / %.1f KG", berat, maks), kiri, BAR_Y + 0.019, 0.26, 235)
 
   local n = #daftar
   local totalBaris = math.max(BARIS_TAMPIL, math.ceil(n / KOL))
@@ -1293,6 +1309,7 @@ function INVENTORY.bukaToko(judul, barang, beli)
 end
 
 local function inputToko(daftar)
+  INVENTORY.segarToko()
   local t = toko
   local nT = math.min(#t.barang, KOL * BARIS_TAMPIL)
   local n = #daftar
