@@ -1510,16 +1510,6 @@ local function spawnRoleplay(model, pos, tunda)
   local me = N.PLAYER_PED_ID()
   N.FREEZE_ENTITY_POSITION(me, true)
   local p = pos or BANDARA
-  -- peta online (casino, Cayo, dll) dimuat SEKALI di sini, sebelum karakter muncul di dunia.
-  -- Kalau game crash saat spawn: ubah true menjadi false.
-  local MUAT_PETA_SAAT_SPAWN = true
-  if MUAT_PETA_SAAT_SPAWN and not PETA_MP_SIAP then
-    log("roleplay: peta online: ON_ENTER_MP saat spawn")
-    pcall(N.ON_ENTER_MP)
-    Wait(3000)
-    PETA_MP_SIAP = true
-    log("roleplay: peta online: selesai")
-  end
   N.SET_ENTITY_COORDS_NO_OFFSET(me, p.x, p.y, p.z, false, false, false)
   N.SET_ENTITY_HEADING(me, p.h)
   t = GetGameTimer()
