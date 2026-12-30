@@ -1001,16 +1001,24 @@ local function proses(S, ped, raw, P)
         local mesin, dm, c1, c2, lm, sr2, lv = kend:match("^([01]),(%d+),(%d+),(%d+),([012]),([01]),(%d+)$")
         if mesin then
           local veh = P.veh
-          if S.vehRef ~= veh then S.vehRef, S.vehKey, S.cekVeh = veh, nil, 0 end
+          if S.vehRef ~= veh then S.vehRef, S.vehKey, S.vehLampu, S.cekVeh = veh, nil, nil, 0 end
           if S.vehKey ~= kend or now - S.cekVeh >= 2000 then
+            local berubah = S.vehKey ~= kend
             S.vehKey, S.cekVeh = kend, now
             dm = tonumber(dm)
-            N.SET_VEHICLE_COLOURS(veh, tonumber(c1), tonumber(c2))
-            N.SET_VEHICLE_LIVERY(veh, tonumber(lv) - 1)
-            N.SET_VEHICLE_SIREN(veh, sr2 == "1")
-            N.SET_VEHICLE_LIGHTS(veh, lm == "0" and 1 or 2)
-            N.SET_VEHICLE_FULLBEAM(veh, lm == "2")
-            N.SET_VEHICLE_ENGINE_ON(veh, mesin == "1", true, mesin ~= "1")
+            if berubah then N.SET_VEHICLE_COLOURS(veh, tonumber(c1), tonumber(c2)) end
+            -- hanya disetel kalau memang beda: menyetel ulang sirine / livery / lampu tiap 2 detik membuat kendaraan dinas berkedip
+            local liv = tonumber(lv) - 1
+            if liv >= 0 and N.GET_VEHICLE_LIVERY(veh) ~= liv then N.SET_VEHICLE_LIVERY(veh, liv) end
+            if ya(N.IS_VEHICLE_SIREN_ON(veh)) ~= (sr2 == "1") then N.SET_VEHICLE_SIREN(veh, sr2 == "1") end
+            if S.vehLampu ~= lm then
+              S.vehLampu = lm
+              N.SET_VEHICLE_LIGHTS(veh, lm == "0" and 1 or 2)
+              N.SET_VEHICLE_FULLBEAM(veh, lm == "2")
+            end
+            if ya(N.GET_IS_VEHICLE_ENGINE_RUNNING(veh)) ~= (mesin == "1") then
+              N.SET_VEHICLE_ENGINE_ON(veh, mesin == "1", true, mesin ~= "1")
+            end
             for i = 0, 5 do
               local buka = ((dm >> i) & 1) == 1
               local sudah = (N.GET_VEHICLE_DOOR_ANGLE_RATIO(veh, i) or 0.0) > 0.1
