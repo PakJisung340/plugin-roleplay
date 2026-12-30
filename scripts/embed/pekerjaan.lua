@@ -912,7 +912,7 @@ CreateThread(function()
         if id == leburId then return end
         leburId = id
         if id ~= 0 then
-          N.CAP_INTERIOR(id, false)
+          pcall(function() N.CAP_INTERIOR(id, false) end)   -- tidak tersedia di 1.59
           N.DISABLE_INTERIOR(id, false)
         end
         N.REQUEST_IPL("v_foundry")
@@ -944,7 +944,7 @@ CreateThread(function()
         if id == polisiId and ya(N.IS_IPL_ACTIVE(POLISI_IPL)) then return end   -- belum aktif = coba lagi
         polisiId = id
         if id ~= 0 then
-          N.CAP_INTERIOR(id, false)
+          pcall(function() N.CAP_INTERIOR(id, false) end)   -- tidak tersedia di 1.59
           N.DISABLE_INTERIOR(id, false)
         end
         log("pekerjaan: polisi REQUEST_IPL")
