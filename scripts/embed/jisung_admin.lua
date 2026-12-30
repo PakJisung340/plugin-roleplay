@@ -348,6 +348,20 @@ isiMenuServer()
 
 local KENDARAAN = {
   { "Munculkan mobil", MENU_SERVER },
+  aksi("Hapus kendaraan yang dikendarai", function()
+    local v = mobil()
+    if not v then pesan = "Kamu tidak sedang di dalam kendaraan"; return end
+    local sopir = N.GET_PED_IN_VEHICLE_SEAT(v, -1)
+    if sopir and sopir ~= 0 and sopir ~= me() then pesan = "Kamu harus di kursi sopir"; return end
+    if DUNIA and DUNIA.lepasEntitas then DUNIA.lepasEntitas(v) end   -- hilang juga di layar pemain lain
+    if v == mobilKu then mobilKu = nil end
+    local buf = native.alloc(4)
+    N.SET_ENTITY_AS_MISSION_ENTITY(v, true, true)
+    native.poke(buf, "i32", v)
+    N.DELETE_VEHICLE(buf)
+    native.free(buf)
+    pesan = "Kendaraan dihapus"
+  end),
   aksi("Perbaiki", function() local v = mobil(); if v then N.SET_VEHICLE_FIXED(v); N.SET_VEHICLE_ENGINE_ON(v, true, true, false); if DUNIA and DUNIA.siarPerbaikan then DUNIA.siarPerbaikan(v) end end end),
   aksi("Bersihkan", function() local v = mobil(); if v then N.SET_VEHICLE_DIRT_LEVEL(v, 0.0) end end),
   aksi("Max performa", function()
