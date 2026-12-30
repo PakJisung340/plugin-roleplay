@@ -2,6 +2,9 @@
 
 local N = Native
 
+-- false = tidak memanggil ON_ENTER_MP (uji crash saat mendekat)
+local PAKAI_MP = false
+
 local IPL = {
   "h4_mph4_terrain_01_grass_0", "h4_mph4_terrain_01_grass_1", "h4_mph4_terrain_02_grass_0",
   "h4_mph4_terrain_02_grass_1", "h4_mph4_terrain_02_grass_2", "h4_mph4_terrain_02_grass_3",
@@ -112,11 +115,14 @@ local IPL = {
   "h4_mph4_island_placement",
 }
 
+-- false = TIDAK meminta daftar IPL di atas (uji crash), pulau hanya diaktifkan lewat SET_ISLAND_ENABLED
+local PAKAI_IPL = false
+
 local PUSAT_X, PUSAT_Y = 4840.571, -5174.425
 local JARAK_MUAT = 2000.0
 local RADAR = native.joaat("h4_fake_islandx") & 0xFFFFFFFF
 
-local iplDimuat = false
+local iplDimuat, sedangMuat = false, false
 
 local function aktifkan(nyala)
   N.SET_ISLAND_ENABLED("HeistIsland", nyala)
@@ -128,15 +134,44 @@ local function aktifkan(nyala)
 end
 
 local function muatIpl()
+  while sedangMuat do Wait(100) end      -- sedang dimuat thread lain: tunggu, jangan dobel
   if iplDimuat then return end
-  log("cayo: memuat peta online + " .. #IPL .. " IPL")
-  pcall(N.ON_ENTER_MP)
+  sedangMuat = true
+  log("cayo: memuat peta online, pakai IPL = " .. tostring(PAKAI_IPL))
+  if PAKAI_MP then pcall(N.ON_ENTER_MP) end
   Wait(1500)
-  for i, nama in ipairs(IPL) do
+  log("cayo: tahap peta MP lewat, ON_ENTER_MP = " .. tostring(PAKAI_MP))
+  for i, nama in ipairs(PAKAI_IPL and IPL or {}) do
     N.REQUEST_IPL(nama)
-    if i % 10 == 0 then Wait(0) end      -- dicicil supaya PS4 tidak tersendat
+    if i % 3 == 0 then Wait(0) end       -- dicicil supaya PS4 tidak tersendat
+    if i % 100 == 0 then log("cayo: IPL " .. i .. "/" .. #IPL) end
   end
-  iplDimuat = true
+  iplDimuat, sedangMuat = true, false
+  log("cayo: tahap IPL selesai")
+end
+
+-- dipanggil jisung_admin.lua SEBELUM teleport ke pulau
+CAYO = {}
+function CAYO.tujuan(x, y) return (x - PUSAT_X) ^ 2 + (y - PUSAT_Y) ^ 2 < JARAK_MUAT ^ 2 end
+function CAYO.siapkan()
+  muatIpl()
+  aktifkan(true)
+  log("cayo: pulau diaktifkan")
+  Wait(3000)
+end
+
+-- jalankan fungsi teleport; kalau tujuannya Cayo, muat pulaunya dulu di balik layar hitam
+function CAYO.lalu(x, y, fn)
+  if not CAYO.tujuan(x, y) then return fn() end
+  CreateThread(function()
+    log("cayo: teleport diminta, memuat pulau dulu")
+    N.DO_SCREEN_FADE_OUT(500)
+    Wait(600)
+    local ok, e = pcall(CAYO.siapkan)
+    if ok then log("cayo: teleport sekarang"); ok, e = pcall(fn) end
+    if not ok then log("cayo: teleport gagal: " .. tostring(e)) end
+    N.DO_SCREEN_FADE_IN(500)
+  end)
 end
 
 CreateThread(function()
