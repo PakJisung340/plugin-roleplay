@@ -1,8 +1,8 @@
 -- modif.lua: modifikasi kendaraan (pribadi, dinas, maupun lainnya) oleh Mechanic (menu di titik bengkel, job.lua).
 -- Hasilnya disimpan relay.py di modif.json (kunci model + plat) dan dipasang di layar SEMUA pemain.
--- Paket: kirim "g<id> g <model> <plat>" | "g<id> t <idSopir>" | "g<id> s <model> <plat> <mod>"
---        balasan "g p <model> <plat> <mod|->" | "g t <idSopir> <model> <mod|->" | "g ok" | "g tolak"
--- <mod> = "kunci:nilai,..."; kunci 0..16 bagian, 18 turbo, 22 xenon, 23 velg, 100 tipe velg, 101 kaca, 102 plat, 200/201 warna.
+-- Paket: kirim "g<id> g <model> <plat>" | "g<id> t <idSopir>" | "g<id> s <model> <plat> <mod>" | "g<id> n <0|1>" (NOS)
+--        balasan "g p <model> <plat> <mod|->" | "g t <idSopir> <model> <mod|->" | "g ok" | "g tolak" | "g n <idSopir> <0|1>"
+-- <mod> = "kunci:nilai,..."; kunci 0..16 bagian, 17 nitrous (flag has nitrous), 18 turbo, 22 xenon, 23 velg, 100 tipe velg, 101 kaca, 102 plat, 200/201 warna.
 
 local N = Native
 MODIF = {}
@@ -13,6 +13,14 @@ local data, ditanya = {}, {}        -- "model-plat" -> mod; kunci -> kapan terak
 local sopir = {}                    -- idSopir -> { model, mod }
 local terpasang = {}                -- entitas -> "kunci=mod" yang sudah dipasang
 local menu = nil                    -- menu yang sedang terbuka
+local punyaNos = {}                 -- entitas -> true kalau kendaraan punya NOS (flag has nitrous)
+
+-- NOS: tahan LINGKARAN saat menyetir
+local NOS = { TOMBOL = 80, HABIS = 3.0, ISI = 15.0, TENAGA = 2.0, DORONG = 1.8 }
+local tangki = {}                   -- entitas -> isi tabung 0.0..1.0
+local nyala, siap, lalu = nil, false, 0
+local terkirimNos, kirimNosAt = false, 0
+local nosTeman, apiTeman = {}, {}   -- idSopir -> kapan terakhir lapor menyala; idSopir -> entitas yang apinya menyala
 local bufA, bufB = native.alloc(4), native.alloc(4)
 
 local function ya(v) return v == true or (type(v) == "number" and v ~= 0) end
@@ -56,6 +64,10 @@ local function pasang(v, t)
   if t[100] then N.SET_VEHICLE_WHEEL_TYPE(v, t[100]) end     -- tipe velg harus sebelum velg
   for k = 0, 16 do if t[k] then N.SET_VEHICLE_MOD(v, k, t[k], false) end end
   if t[23] then N.SET_VEHICLE_MOD(v, 23, t[23], false) end
+  if t[17] then
+    N.TOGGLE_VEHICLE_MOD(v, 17, t[17] == 1)
+    punyaNos[v] = t[17] == 1 or nil
+  end
   if t[18] then N.TOGGLE_VEHICLE_MOD(v, 18, t[18] == 1) end
   if t[22] then N.TOGGLE_VEHICLE_MOD(v, 22, t[22] == 1) end
   if t[101] then N.SET_VEHICLE_WINDOW_TINT(v, t[101]) end
@@ -69,6 +81,7 @@ local function baca(v)
   local t = {}
   for k = 0, 16 do t[k] = i32(N.GET_VEHICLE_MOD(v, k)) end
   t[23] = i32(N.GET_VEHICLE_MOD(v, 23))
+  t[17] = (punyaNos[v] or ya(N.IS_TOGGLE_MOD_ON(v, 17))) and 1 or 0
   t[18] = ya(N.IS_TOGGLE_MOD_ON(v, 18)) and 1 or 0
   t[22] = ya(N.IS_TOGGLE_MOD_ON(v, 22)) and 1 or 0
   t[100] = math.max(0, i32(N.GET_VEHICLE_WHEEL_TYPE(v)))
@@ -91,6 +104,7 @@ local function susunBaris(v, t)
     local n = i32(N.GET_NUM_VEHICLE_MODS(v, k))
     if n > 0 then tambah(k, NAMA[k], -1, n - 1) end
   end
+  tambah(17, "Nitrous (NOS)", 0, 1)
   tambah(18, "Turbo", 0, 1)
   tambah(22, "Lampu xenon", 0, 1)
   tambah(100, "Tipe velg", 0, 7)
@@ -119,7 +133,7 @@ local function label(b, t)
   if not b.k then return b.nama end
   local v = t[b.k] or 0
   local isi
-  if b.k == 18 or b.k == 22 then isi = v == 1 and "ON" or "OFF"
+  if b.k == 17 or b.k == 18 or b.k == 22 then isi = v == 1 and "ON" or "OFF"
   elseif b.k >= 100 then isi = tostring(v)
   else isi = v < 0 and "Standar" or ((v + 1) .. "/" .. (b.max + 1)) end
   return b.nama .. "   < " .. isi .. " >"
@@ -203,6 +217,96 @@ local function jalankan()
   end
 end
 
+---------------------------------------------------------------- NOS
+local function matikanNos()
+  if nyala and ada(nyala) then N.SET_OVERRIDE_NITROUS_LEVEL(nyala, false, 0.0, 0.0, 0.0, false) end
+  nyala = nil
+end
+
+-- menu lain yang juga memakai LINGKARAN (tombol kembali)
+local function adaMenu()
+  for _, m in ipairs({ { RADIO, "terbuka" }, { INVENTORY, "terbuka" }, { JISUNG_ADMIN, "terbuka" }, { OBROLAN, "sibuk" },
+                       { JOB, "menuTerbuka" }, { GARASI, "terbuka" } }) do
+    local t = m[1]
+    if t and t[m[2]] and t[m[2]]() then return true end
+  end
+  return false
+end
+
+local function jalankanNos(now)
+  local dt = math.min(0.1, math.max(0, now - lalu) / 1000)
+  lalu = now
+  local ped = me()
+  local v = ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) and N.GET_VEHICLE_PED_IS_IN(ped, false) or nil
+  if not (v and ada(v) and punyaNos[v] and N.GET_PED_IN_VEHICLE_SEAT(v, -1) == ped)
+     or (KEMATIAN and KEMATIAN.sekarat) or adaMenu() then
+    matikanNos(); siap = false; return
+  end
+  N.DISABLE_CONTROL_ACTION(0, NOS.TOMBOL, true)
+  if not ya(N.HAS_NAMED_PTFX_ASSET_LOADED("veh_xs_vehicle_mods")) then
+    N.REQUEST_NAMED_PTFX_ASSET("veh_xs_vehicle_mods")          -- efek api NOS
+  end
+  local isi = tangki[v] or 1.0
+  -- hanya menyala kalau tombol BARU ditekan di kendaraan (bukan sisa menutup menu)
+  if tekan(NOS.TOMBOL) then siap = true end
+  local tahan = siap and ya(N.IS_DISABLED_CONTROL_PRESSED(0, NOS.TOMBOL))
+  if tahan and isi > 0.0 then
+    isi = math.max(0.0, isi - dt / NOS.HABIS)
+    nyala = v
+    N.SET_OVERRIDE_NITROUS_LEVEL(v, true, isi, NOS.TENAGA, 1.0, false)
+    N.SET_VEHICLE_CHEAT_POWER_INCREASE(v, NOS.DORONG)
+  else
+    siap = false
+    matikanNos()
+    isi = math.min(1.0, isi + dt / NOS.ISI)
+  end
+  tangki[v] = isi
+  -- bar isi tabung
+  N.DRAW_RECT(0.5, 0.94, 0.12, 0.012, 0, 0, 0, 160)
+  if isi > 0.0 then N.DRAW_RECT(0.44 + 0.06 * isi, 0.94, 0.12 * isi, 0.008, 40, 170, 255, 230) end
+end
+
+-- beri tahu pemain lain: diulang tiap 250 ms selama menyala karena UDP bisa hilang
+local function kabariNos(now)
+  if nyala then
+    if not terkirimNos or now - kirimNosAt >= 250 then
+      terkirimNos, kirimNosAt = true, now
+      kirim("n 1")
+    end
+  elseif terkirimNos then
+    terkirimNos = false
+    for _ = 1, 2 do kirim("n 0") end
+  end
+end
+
+local function padamTeman(id)
+  local v = apiTeman[id]
+  if v and ada(v) then N.SET_OVERRIDE_NITROUS_LEVEL(v, false, 0.0, 0.0, 0.0, false) end
+  apiTeman[id] = nil
+end
+
+-- pasang efek NOS di salinan kendaraan pemain lain
+local function nosPemainLain(now)
+  if not (next(nosTeman) or next(apiTeman)) then return end
+  local mobil = {}
+  for _, m in ipairs((ROLEPLAY.mobilTeman and ROLEPLAY.mobilTeman()) or {}) do mobil[m[1]] = m[2] end
+  for id, v in pairs(apiTeman) do
+    if mobil[id] ~= v or not nosTeman[id] then padamTeman(id) end
+  end
+  for id, at in pairs(nosTeman) do
+    local v = mobil[id]
+    if now - at > 1000 then                              -- tidak ada kabar lagi (putus / paket "0" hilang)
+      nosTeman[id] = nil; padamTeman(id)
+    elseif v and ada(v) then
+      if not ya(N.HAS_NAMED_PTFX_ASSET_LOADED("veh_xs_vehicle_mods")) then
+        N.REQUEST_NAMED_PTFX_ASSET("veh_xs_vehicle_mods")
+      end
+      N.SET_OVERRIDE_NITROUS_LEVEL(v, true, 1.0, NOS.TENAGA, 1.0, false)
+      apiTeman[id] = v
+    end
+  end
+end
+
 ---------------------------------------------------------------- dipanggil job.lua / roleplay.lua
 function MODIF.terbuka() return menu ~= nil end
 
@@ -247,6 +351,11 @@ function MODIF.buka()
 end
 
 function MODIF.terima(isi)
+  local pengemudi, on = isi:match("^ n (%x+) ([01])")
+  if pengemudi then
+    nosTeman[pengemudi] = on == "1" and GetGameTimer() or nil
+    return
+  end
   local model, plat, mod = isi:match("^ p (%d+) (%d+) (%S+)")
   if model then
     data[model .. "-" .. plat] = mod ~= "-" and mod or nil
@@ -295,6 +404,7 @@ local function periksa(now)
     end
   end
   for v in pairs(terpasang) do if not ada(v) then terpasang[v] = nil end end
+  for v in pairs(punyaNos) do if not ada(v) then punyaNos[v], tangki[v] = nil, nil end end
 end
 
 CreateThread(function()
@@ -305,6 +415,14 @@ CreateThread(function()
         if not ada(menu.v) or (KEMATIAN and KEMATIAN.sekarat) then tutup(false) else jalankan() end
       end
       local now = GetGameTimer()
+      if menu then matikanNos()
+      else
+        local ok, e = pcall(jalankanNos, now)
+        if not ok and type(log) == "function" then pcall(log, "modif: nos: " .. tostring(e)) end
+      end
+      kabariNos(now)
+      local ok2, e2 = pcall(nosPemainLain, now)
+      if not ok2 and type(log) == "function" then pcall(log, "modif: nos teman: " .. tostring(e2)) end
       if now - terakhir >= 200 then
         terakhir = now
         local ok, e = pcall(periksa, now)
@@ -312,6 +430,9 @@ CreateThread(function()
       end
     else
       lepas(menu)
+      matikanNos()
+      for id in pairs(apiTeman) do padamTeman(id) end
+      punyaNos, tangki, nosTeman, terkirimNos = {}, {}, {}, false
       menu, data, ditanya, sopir, terpasang = nil, {}, {}, {}, {}
     end
     Wait(0)
