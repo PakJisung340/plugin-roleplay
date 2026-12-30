@@ -1968,11 +1968,13 @@ end
 -- ambil() mengembalikan ped dan skin yang seharusnya terpasang.
 GH.segar = {}
 function GH.segarBaju(kunci, ambil)
-  if GH.segar[kunci] then return end
-  GH.segar[kunci] = true
+  local giliran = (GH.segar[kunci] or 0) + 1     -- panggilan baru menggantikan yang lama (mis. ped dibuat ulang)
+  GH.segar[kunci] = giliran
   CreateThread(function()
-    for _, jeda in ipairs({ 1000, 3000, 8000 }) do
+    for _, jeda in ipairs({ 1000, 3000, 8000, 15000, 30000 }) do
       Wait(jeda)
+      if GH.segar[kunci] ~= giliran then return end
+      log("roleplay: segarBaju " .. tostring(kunci))
       local p, v = ambil()
       if not (p and v and exists(p)) then break end
       if not ROLEPLAY.menuSkin then
@@ -1993,7 +1995,6 @@ function GH.segarBaju(kunci, ambil)
         N.RELEASE_PED_PRELOAD_VARIATION_DATA(p)
       end
     end
-    GH.segar[kunci] = nil
   end)
 end
 
