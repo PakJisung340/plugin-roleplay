@@ -171,6 +171,7 @@ local transfer = nil      -- transfer yang menunggu balasan teman: { n, at }
 local function simpan() if ROLEPLAY and ROLEPLAY.simpanBank then ROLEPLAY.simpanBank(saldo) end end
 
 function BANK.saldo() return saldo end
+function BANK.atur(n) saldo = math.max(0, math.min(BATAS_UANG, math.floor(n))); simpan() end   -- dari admin
 function BANK.terbuka() return ui ~= nil end
 function BANK.tambah(n) saldo = math.min(BATAS_UANG, saldo + math.max(0, math.floor(n))); simpan() end
 function BANK.kurang(n)
