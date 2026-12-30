@@ -640,7 +640,7 @@ local function masukMobil()
   local ped = me()
   if ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) then return end
   local x, y, z = N.GET_ENTITY_COORDS(ped, true)
-  local v = N.GET_CLOSEST_VEHICLE(x, y, z, 8.0, 0, 70)
+  local v = JOB.cariKendaraan(x, y, z, 8.0)
   if not ada(v) then lapor("tidak ada kendaraan di dekatmu"); return end
   local k = kursiKosong(v)
   if not k then lapor("kendaraan penuh"); return end
@@ -900,12 +900,35 @@ local function aksiObati(level)
   end
 end
 
-local function kendaraanTerdekat()
+-- GET_CLOSEST_VEHICLE flag 70 TIDAK menemukan mobil polisi dan sebagian kendaraan dinas, jadi dicari juga lewat daftar
+-- kendaraan yang dikenal plugin (dinas / pribadi tercatat, salinan pemain lain, buatan plugin).
+function JOB.cariKendaraan(x, y, z, maks, kecuali)
+  local hasil, terdekat = nil, maks
+  local function coba(v)
+    if not (v and v ~= 0 and v ~= kecuali and ada(v)) then return end
+    local vx, vy, vz = N.GET_ENTITY_COORDS(v, true)
+    local j = jarak(x, y, z, vx, vy, vz)
+    if j < terdekat then hasil, terdekat = v, j end
+  end
+  for _, m in ipairs((DUNIA and DUNIA.semua and DUNIA.semua()) or {}) do coba(m[1]) end
+  for _, k in ipairs(ROLEPLAY.parkir or {}) do coba(k.veh) end
+  for _, m in ipairs((ROLEPLAY.mobilTeman and ROLEPLAY.mobilTeman()) or {}) do coba(m[2]) end
+  for v, model in pairs(KENDARAAN_PLUGIN or {}) do
+    if ada(v) and N.GET_ENTITY_MODEL(v) == model then coba(v) end
+  end
+  coba(N.GET_CLOSEST_VEHICLE(x, y, z, maks, 0, 70))
+  coba(N.GET_CLOSEST_VEHICLE(x, y, z, maks, 0, 127))
+  return hasil
+end
+
+-- bolehKerja: kendaraan dinasku sendiri juga boleh (perbaikan), kalau tidak ada kendaraan lain di dekatku
+local function kendaraanTerdekat(bolehKerja)
   local ped = me()
   if ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) then return nil end
   local x, y, z = N.GET_ENTITY_COORDS(ped, true)
-  local v = N.GET_CLOSEST_VEHICLE(x, y, z, 5.0, 0, 70)
-  if ada(v) and v ~= kendaraanKerja then return v end
+  local v = JOB.cariKendaraan(x, y, z, 6.0, kendaraanKerja)
+  if not v and bolehKerja then v = JOB.cariKendaraan(x, y, z, 6.0) end
+  return v
 end
 
 local function milikTeman(v)
@@ -929,6 +952,7 @@ local function aksiServis(v)
   end
   N.SET_VEHICLE_FIXED(v)
   N.SET_VEHICLE_DEFORMATION_FIXED(v)
+  N.SET_VEHICLE_UNDRIVEABLE(v, false)
   N.SET_VEHICLE_DIRT_LEVEL(v, 0.0)
   lapor("kendaraan sudah diperbaiki")
 end
@@ -936,7 +960,7 @@ end
 -- Kit Perbaikan dipakai dari inventory (warga biasa). Mechanic tetap memperbaiki lewat menu mekanik tanpa item.
 -- true = kendaraan diperbaiki (item terpakai); false = tidak ada kendaraan / dibatalkan (item dikembalikan).
 function JOB.pakaiKit()
-  local v = kendaraanTerdekat()
+  local v = kendaraanTerdekat(true)
   if not v then lapor("berdiri di dekat kendaraan yang mau diperbaiki"); return false end
   aksiServis(v)
   return JOB.servisSelesai == true
@@ -957,6 +981,7 @@ local function aksiBukaKunci(v)
 end
 
 local function aksiSita(v)
+  if v == kendaraanKerja then lapor("ini kendaraan dinasmu sendiri"); return end
   if milikTeman(v) then lapor("kendaraan milik pemain lain tidak bisa disita"); return end
   if DUNIA and DUNIA.tercatat and DUNIA.tercatat(v) then lapor("kendaraan pribadi tidak bisa disita"); return end   -- mobil pribadi tercatat di dunia
   if not progres("Menyita kendaraan...", 8000, "mini@repair", "fixing_a_ped") then return end
@@ -1408,7 +1433,7 @@ function menuUmum()
   end }
   if j then
     if bekerja(1) then item[#item + 1] = { "Menu polisi", function() menuPolisi() end } end
-    if bekerja(2) then item[#item + 1] = { "Menu mekanik", function() menuMekanik(kendaraanTerdekat()) end } end
+    if bekerja(2) then item[#item + 1] = { "Menu mekanik", function() menuMekanik(kendaraanTerdekat(true)) end } end
     if state.duty and not j.mafia and state.job >= 1 and state.job <= 5 then JOB.itemPesan(item) end
     if j.mafia and state.duty then item[#item + 1] = { "Menu mafia", function() menuMafia() end } end
     if bekerja(3) then item[#item + 1] = { "Menu medis", function() menuMedis() end } end
