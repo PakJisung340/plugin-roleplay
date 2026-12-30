@@ -1412,9 +1412,51 @@ local function kalkulator()
 end
 
 ---------------------------------------------------------------- layar: GPS
+-- GPS > Kendaraan saya: kendaraan pribadi di luar garasi (tandai posisinya) dan yang di impound (tandai asuransi terdekat).
+-- Ditaruh di tabel LOK supaya tidak menambah variabel local di file ini.
+function LOK.gpsKendaraan()
+  judul("Kendaraan Saya")
+  local items = {}
+  local daftar = GARASI and GARASI.kendaraanGps and GARASI.kendaraanGps() or {}
+  for _, st in ipairs({ "luar", "hilang" }) do
+    for _, k in ipairs(daftar) do
+      if k.status == st then
+        local it = { judul = k.plat .. " - " .. k.nama, ikon = "ic_gps" }
+        if st == "hilang" then
+          local px, py = posisi()
+          local nama, x, y = GARASI.asuransiTerdekat(px, py)
+          it.sub, it.subWarna = "Impound - " .. nama .. ", " .. LOK.jarak({ x = x, y = y }), C.oranye
+          it.aksi = function()
+            N.SET_NEW_WAYPOINT(x + 0.0, y + 0.0)
+            lapor("Tujuan GPS: " .. nama .. " (ambil " .. k.plat .. ")", "success")
+          end
+        elseif k.x then
+          it.sub = "Di luar garasi - " .. LOK.jarak(k)
+          it.aksi = function()
+            N.SET_NEW_WAYPOINT(k.x + 0.0, k.y + 0.0)
+            lapor("Tujuan GPS: " .. k.nama .. " " .. k.plat, "success")
+          end
+        else
+          it.sub = "Di luar garasi - mencari posisi..."
+          it.aksi = function() lapor("Posisi " .. k.plat .. " belum diterima dari server", "warning") end
+        end
+        items[#items + 1] = it
+      end
+    end
+  end
+  if #items == 0 then
+    T("Semua kendaraanmu ada di garasi.", 215, 400, 16, C.abu, "tengah")
+  end
+  gambarDaftar(items, 108, 76, 9)
+  petunjuk()
+  navDaftar(items, 9)
+  if ui and tekan(202) then kembali() end
+end
+
 local function gps()
   judul("GPS")
-  local items = {}
+  local items = { { judul = "Kendaraan saya", sub = "Di luar garasi dan impound", ikon = "ic_gps",
+                    aksi = function() keLayar("gps_kendaraan") end } }
   for _, l in ipairs(LOKASI) do
     items[#items + 1] = { judul = l[1], ikon = "ic_gps", aksi = function()
         N.SET_NEW_WAYPOINT(l[2] + 0.0, l[3] + 0.0)
@@ -1898,7 +1940,7 @@ local LAYAR = {
   pilih_kontak = pilihKontak, lokasi = LOK.menu,
   bagi = layarBagi, nomor_masuk = layarNomorMasuk, nomor_aksi = layarNomorAksi,
   bank = bank, bank_kontak = bankKontak, twitter = function() feed("twitter") end, yellow = function() feed("yellow") end,
-  kalkulator = kalkulator, gps = gps, setelan = setelan, kamera = kamera, galeri = galeri, foto = fotoDetail, lihatfoto = lihatFoto, album = layarAlbum, layanan = layarLayanan,
+  kalkulator = kalkulator, gps = gps, gps_kendaraan = LOK.gpsKendaraan, setelan = setelan, kamera = kamera, galeri = galeri, foto = fotoDetail, lihatfoto = lihatFoto, album = layarAlbum, layanan = layarLayanan,
 }
 
 local function bisaBuka()
