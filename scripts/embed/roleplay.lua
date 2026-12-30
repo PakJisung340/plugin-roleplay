@@ -193,6 +193,7 @@ function ROLEPLAY.semua() return pemain end                                   --
 -- kirim perintah admin ke satu pemain (target = ID) atau ke semua pemain lain (kirim / target "*")
 function ROLEPLAY.kirimKe(target, cmd) if aktif then native.udp_send(MAGIC .. "C" .. idPemain .. " " .. target .. " " .. cmd) end end
 function ROLEPLAY.kirim(cmd) ROLEPLAY.kirimKe("*", cmd) end
+function ROLEPLAY.kirimBJ(isi) if aktif then native.udp_send(MAGIC .. "K" .. idPemain .. " " .. isi) end end
 function ROLEPLAY.kick(target) if aktif then native.udp_send(MAGIC .. "X" .. idPemain .. (target and (" " .. target) or "")) end end
 
 -- daftar pemain online (khusus admin): { {id=, nama=, x=, y=, z=}, ... }, diisi balasan relay
@@ -843,6 +844,7 @@ local function receive(now, maxPkt)
         if not okH then log("roleplay: PHONE.terima error: " .. tostring(eH)) end
       end
     end
+    if jenis == MAGIC .. "K" and BLACKJACK then BLACKJACK.terima(d:sub(8)) end
     if jenis == MAGIC .. "C" and ROLEPLAY.perintah then ROLEPLAY.perintah(d:sub(8)) end
     if jenis == MAGIC .. "T" and OBROLAN and OBROLAN.terima then OBROLAN.terima(d:sub(8)) end   -- bisik / iklan dari pemain lain
     if jenis == MAGIC .. "a" and OBROLAN and OBROLAN.terimaAdmin then OBROLAN.terimaAdmin(d:sub(8)) end   -- pesan admin / balasan
