@@ -46,6 +46,7 @@ sinkron_dunia.lua
 jisung_admin.lua
 dunia_tambahan.lua
 carry.lua
+sandera.lua
 seret.lua
 senjata.lua
 taser.lua
