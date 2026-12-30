@@ -101,18 +101,21 @@ int net_open(const char *ip, int port, int local_port)
     return 0;
 }
 
+/* script diam lebih lama dari ini (game macet) = berhenti mengirim posisi, supaya relay mengeluarkan pemainnya */
+#define DIAM_MAKS 15
+
 static void *thread_ketik(void *arg)
 {
     (void)arg;
     for (;;) {
         plat_sleep_ms(1000);
-        if (g_diam < 2) g_diam++;
+        if (g_diam <= DIAM_MAKS) g_diam++;
         if (g_sock < 0) continue;
         if (g_ketik > 0) {
             g_ketik--;                              /* batas aman kalau tanda tutup tidak pernah datang */
             shv_s_sendto(g_sock, "MABAR1y1", 8, 0, &g_dest, sizeof g_dest);
-        } else if (g_diam < 2) {
-            continue;                               /* script masih mengirim sendiri */
+        } else if (g_diam < 2 || g_diam > DIAM_MAKS) {
+            continue;                               /* script masih mengirim sendiri, atau sudah macet terlalu lama */
         }
         if (g_ada_posisi) shv_s_sendto(g_sock, g_posisi, UKURAN_S, 0, &g_dest, sizeof g_dest);
     }
