@@ -1591,6 +1591,8 @@ local PINTU_TOKO = {
   "v_ilev_csr_door_l", "v_ilev_csr_door_r",
   -- peleburan penambang (v_foundry)
   "prop_ron_door_01",
+  -- toko perhiasan Vangelico (Rockford Hills): pintu depan kiri dan kanan
+  "p_jewel_door_l", "p_jewel_door_r1",
   -- kantor polisi Mission Row
   "v_ilev_rc_door2", "v_ilev_ph_gendoor002", "v_ilev_ph_gendoor005", "v_ilev_ph_cellgate", "v_ilev_gtdoor",
 }
@@ -1655,6 +1657,15 @@ local function unlockShops()
     N.SET_STATE_OF_CLOSEST_DOOR_OF_TYPE(type(m) == "number" and m or native.joaat(m), x, y, z, false, 0.0, false)
   end
   bukaPintuDihadap(ped, x, y, z)
+  -- toko perhiasan Vangelico: interiornya IPL, dimuat saat dekat (dicek ulang karena peta bisa berganti di tengah sesi)
+  if (x + 630.07) ^ 2 + (y + 236.33) ^ 2 < 200.0 ^ 2 and not truthy_ya(N.IS_IPL_ACTIVE("post_hiest_unload")) then
+    N.REMOVE_IPL("jewel2fake")            -- tampak depan tiruan (toko tertutup / rusak)
+    N.REMOVE_IPL("bh1_16_refurb")
+    N.REQUEST_IPL("post_hiest_unload")
+    local id = N.GET_INTERIOR_AT_COORDS(-630.07, -236.33, 38.06)
+    if id and id ~= 0 then N.REFRESH_INTERIOR(id) end
+    log("[perhiasan] IPL toko dimuat, interior = " .. tostring(id))
+  end
 end
 
 -- Trackpad ditahan = push-to-talk (native.ptt, dibaca langsung dari pad oleh mic.c). Selama ditahan dan 0,6 detik
