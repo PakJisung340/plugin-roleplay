@@ -908,11 +908,11 @@ local function tick(now)
     if lama then                               -- baru turun (atau pindah mobil)
       local d = dunia[lama]
       if d then
-        if ada(d.e) and ya(N.IS_VEHICLE_DRIVEABLE(d.e, false)) then
+        if ada(d.e) and not ya(N.IS_ENTITY_DEAD(d.e)) then     -- mogok / rusak tetap ada di dunia
           d.auth = true
           laporMobil(lama, 1, d)               -- parkir di tempat ini
           if kosong(d.e) then N.SET_VEHICLE_HAS_MUTED_SIRENS(d.e, true) end   -- parkir: lampu saja, tanpa suara
-        elseif ada(d.e) then                   -- hancur / terbakar: keluar dari dunia (pemilik: ambil di Asuransi)
+        elseif ada(d.e) then                   -- meledak: keluar dari dunia (pemilik: ambil di Asuransi)
           DUNIA.lepas(lama)
         end                                    -- entitas sudah tidak ada: ditangani penjaga di bawah
       end
