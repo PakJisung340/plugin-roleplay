@@ -2099,7 +2099,7 @@ local function gambarHud()
   end
   -- ikon 18px di tengah lingkaran
   local ik = IKON_JOB[j and j.id or 0]
-  if ik then
+  if ik and not (SCOREBOARD and SCOREBOARD.terbuka()) then   -- hemat jatah DRAW_RECT untuk ikon papan skor
     local ch, cw = 18 * uy / IKON_N, 18 * ux / IKON_N
     local l, t = cx - 9 * ux, cy - 9 * uy
     for i = 1, #ik do
