@@ -45,6 +45,7 @@ unduh_dlc.lua
 sinkron_dunia.lua
 jisung_admin.lua
 dunia_tambahan.lua
+cayo.lua
 carry.lua
 sandera.lua
 seret.lua
