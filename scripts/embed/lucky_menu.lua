@@ -546,7 +546,10 @@ end
 function KUNCI_SUARA.teman(plat, kali)
   if not (plat and (kali == 1 or kali == 2) and DUNIA and DUNIA.semua) then return end
   for _, m in ipairs(DUNIA.semua()) do
-    if m[2] == plat and ada(m[1]) then KUNCI_SUARA.bunyi(m[1], kali); return end
+    if m[2] == plat and ada(m[1]) then
+      N.SET_VEHICLE_DOORS_LOCKED(m[1], kali)      -- kali: 1 = buka, 2 = kunci (sama dengan status kunci game)
+      KUNCI_SUARA.bunyi(m[1], kali); return
+    end
   end
 end
 function KUNCI_SUARA.siar(v, kali)
@@ -562,7 +565,7 @@ end
 local function kunci()
   local v = kendaraanDekat()
   if not v then lapor("Tidak ada kendaraan di dekatmu") return end
-  if not kendaraanPribadi(v) then lapor("Ini bukan kendaraan pribadimu") return end
+  if not (kendaraanPribadi(v) or (DUNIA and DUNIA.dinasMilikku and DUNIA.dinasMilikku(v))) then lapor("Ini bukan kendaraanmu") return end
   local ped = me()
   local st = N.GET_VEHICLE_DOOR_LOCK_STATUS(v)
   if st == 2 or st == 4 then
