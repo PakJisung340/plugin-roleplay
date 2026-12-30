@@ -47,6 +47,7 @@ jisung_admin.lua
 dunia_tambahan.lua
 cayo.lua
 casino.lua
+blackjack.lua
 carry.lua
 sandera.lua
 seret.lua
