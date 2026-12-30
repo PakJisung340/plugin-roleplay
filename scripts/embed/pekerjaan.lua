@@ -962,7 +962,7 @@ end)
 
 CreateThread(function()
   local jejakJob = false
-  local terakhirJob, terakhirDuty, terakhirKerja = nil, nil, nil
+  local terakhirKerja = nil
   local terakhirGrade = nil
   local ipl = false
   while true do
@@ -979,11 +979,8 @@ CreateThread(function()
       local duty = JOB and JOB.duty and JOB.duty()
       if id ~= jejakJob then jejakJob = id; jejak("job sekarang " .. tostring(id) .. " duty=" .. tostring(duty)) end
 
-      -- ganti job / duty OFF: kendaraan kerja disimpan (jaminan kembali), blip diganti
-      if kend and (terakhirJob ~= id or (terakhirDuty and not duty and not (d and d.tanpaDuty))) and not sibuk then
-        simpanKendaraan(true)
-      end
-      terakhirJob, terakhirDuty = id, duty
+      -- ganti job / duty OFF: kendaraan kerja TETAP di tempat. Disimpan (jaminan kembali) lewat titik pengembalian,
+      -- atau otomatis saat mengambil kendaraan kerja yang baru.
 
       -- duty ON di ruang ganti (bukan saat job dipilih di Job Center) -> seragam dipasang + kendaraan dinas dimuat otomatis; duty OFF / ganti job -> seragam dilepas
       local job = JOB and JOB.job and JOB.job()      -- job dinas 1-5 tidak punya DATA di sini, tapi punya seragam
