@@ -178,6 +178,8 @@ local WARUNG_BARANG = {
   { kode = "air",        nama = "Air mineral", harga = 50,   lapar = 0,  haus = 40 },
   { kode = "radio",      nama = "Radio",       harga = 1500,  lapar = 0,  haus = 0 },
   { kode = "ponsel",     nama = "HP",          harga = 3000, lapar = 0,  haus = 0 },
+  { kode = "pancing",    nama = "Pancing",     harga = 500,   lapar = 0,  haus = 0 },
+  { kode = "umpan",      nama = "Umpan",       harga = 20,    lapar = 0,  haus = 0 },
   -- hanyaKosong = id job: barang cuma muncul kalau TIDAK ADA pemain job itu yang duty (2 = Mechanic, 3 = Medis)
   { kode = "perban",       nama = "Perban",        harga = 250,   lapar = 0, haus = 0, hanyaKosong = 3 },
   { kode = "kitperbaikan", nama = "Kit Perbaikan", harga = 15000, lapar = 0, haus = 0, hanyaKosong = 2 },
