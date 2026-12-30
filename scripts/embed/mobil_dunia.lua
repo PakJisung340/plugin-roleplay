@@ -51,6 +51,7 @@ local target = {}            -- plat -> data snapshot yang bayangannya belum dib
 local tomb = {}              -- plat -> waktu tombstone habis
 local modelHilang = {}       -- model yang tidak ada di game ini (jangan dicoba terus)
 local ownDunia = nil         -- { [plat] = true }: mobil milikku yang masih tercatat di relay; nil = belum dapat kabar
+local ownPos = {}            -- plat -> { x, y, z }: posisi mobil milikku menurut relay (baris "g|"), untuk GPS ponsel
 local dinasKu = {}             -- plat -> { ganti = fungsi(entitasBaru) }: kendaraan dinas yang kudaftarkan (script job menunjuk ke entitasnya)
 local dinasSeq = 0             -- nomor urut plat dinas yang kubuat sesi ini
 local kusetir = nil          -- plat mobil yang sedang kusetir
@@ -788,6 +789,17 @@ function DUNIA.adaDekat(x, y, z, r)
   return false
 end
 
+-- posisi mobil milikku untuk GPS ponsel: dari relay (berlaku sejauh apa pun), cadangan dari entitas di layarku. nil = tidak diketahui
+function DUNIA.posisi(plat)
+  local p = ownPos[plat]
+  if p then return p.x, p.y, p.z end
+  local d = dunia[plat]
+  if d and ada(d.e) then
+    local x, y, z = N.GET_ENTITY_COORDS(d.e, true)
+    return x, y, z
+  end
+end
+
 ---------------------------------------------------------------- snapshot dari relay (dipanggil roleplay.lua)
 -- isi: baris pertama "#plat,plat,..." (mobil milikku yang masih ada), lalu "state|plat|model|x|y|z|h|w1|w2|hp|pengemudi|dinas|livery|bits|pintu|bbm"
 -- dipakai gerak.lua (animasi naik pemain lain): mobil tercatat terdekat dengan model itu
@@ -847,6 +859,11 @@ function DUNIA.snapshot(isi)
       local milikku = {}
       for p in daftar:gmatch("%d+") do milikku[math.tointeger(tonumber(p))] = true end
       ownDunia = milikku
+      ownPos = {}
+    elseif baris:sub(1, 2) == "g|" then
+      local p, x, y, z = baris:match("^g|(%d+)|(%-?[%d%.]+)|(%-?[%d%.]+)|(%-?[%d%.]+)$")
+      p = p and math.tointeger(tonumber(p))
+      if p and tonumber(x) and tonumber(y) and tonumber(z) then ownPos[p] = { x = tonumber(x), y = tonumber(y), z = tonumber(z) } end
     else
       -- "state|plat|model|x|y|z|h|w1|w2|hp|pengemudi|dinas|livery|bits|pintu" (4 kolom terakhir tidak ada di relay lama)
       local st, plat, model, x, y, z, h, w1, w2, hp, drv, dn, lv, bt, pt, bb =
@@ -894,6 +911,7 @@ end
 local function bersih()
   for _, g in pairs(pendorong) do lepasPendorong(g) end
   dunia, target, tomb, ownDunia, kusetir, dinasKu, pendorong = {}, {}, {}, nil, nil, {}, {}
+  ownPos = {}
   DUNIA.kudorong = nil
   jejak = {}
 end
