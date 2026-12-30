@@ -58,6 +58,7 @@ local DAFTAR = {
   { kode = "burger", nama = "Burger",      berat = 0.8, lapar = 60, haus = 0,  minum = false, ket = "Sangat mengenyangkan" },
   { kode = "air",    nama = "Air mineral", berat = 0.5, lapar = 0,  haus = 40, minum = true,  ket = "Menghilangkan haus" },
   { kode = "soda",   nama = "Soda",        berat = 0.5, lapar = 5,  haus = 30, minum = true,  ket = "Segar, sedikit mengenyangkan" },
+  { kode = "pompano", nama = "Pompano",    berat = 0.5, lapar = 0,  haus = 0,  minum = false, bahan = true, ket = "Jual di Fish Market" },
 }
 
 -- Bahan kerja dari pekerjaan.lua (port esx_jobs): disimpan di inventory seperti makanan, tapi tidak bisa dimakan / dipakai.
@@ -95,6 +96,8 @@ end
 
 -- Ponsel: bukan bahan kerja. KOTAK di inventory membuka ponsel (phone.lua); D-pad atas juga membuka ponsel.
 for _, d in ipairs(DAFTAR) do
+  if d.kode == "pancing" then d.bahan, d.pancing, d.ket = false, true, "Pancing (KOTAK dekat air)" end
+  if d.kode == "umpan" then d.ket = "Umpan mancing" end
   if d.kode == "dietrich" then d.nama, d.ket = "Lockpick", "Alat bobol untuk merampok" end
   if d.kode == "radio" then d.bahan, d.radio, d.ket = false, true, "Radio (KOTAK buka)" end
   if d.kode == "ponsel" then d.bahan, d.ponsel, d.ket = false, true, "Ponsel (KOTAK buka, atau D-pad atas)" end
@@ -948,6 +951,10 @@ local function pakaiMakanan(it)
   end
   if it.radio then
     if RADIO then terbuka = false; RADIO.buka() else notif("radio belum dimuat") end
+    return
+  end
+  if it.pancing then
+    if FISHING and FISHING.mulai() then terbuka = false end
     return
   end
   if it.obat then return pakaiObat(it) end
