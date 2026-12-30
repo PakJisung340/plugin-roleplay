@@ -60,6 +60,8 @@ local SENJATA = {
   { "WEAPON_SPECIALCARBINE", "w_ar_specialcarbine", 0.08, -0.2, -0.15, 90.0, 180.0, 0.0 },
   { "WEAPON_PUMPSHOTGUN", "w_sg_pumpshotgun", -0.25, -0.11, -0.21, 90.0, -170.0, 0.0 },
   { "WEAPON_MUSKET", "w_ar_musket", 0.2, -0.2, 0.15, 90.0, 180.0, 0.0 },
+  -- bukan senjata: Pancing dari inventory, tampil di punggung. HARUS tetap paling akhir (posisinya = bit di paket "senjata").
+  { "ITEM_PANCING", "prop_fishing_rod_01", -0.20, -0.17, 0.10, 0.0, -40.0, 0.0 },
 }
 
 ---------------------------------------------------------------- alat bantu
@@ -126,6 +128,12 @@ local function selaraskan(s, ped, mau)
 end
 
 ---------------------------------------------------------------- senjataku
+local function punyaPancing(ped)
+  if not (INVENTORY and INVENTORY.jumlah and INVENTORY.jumlah("pancing") > 0) then return false end
+  if FISHING and FISHING.sedang() then return false end        -- sedang dipegang
+  return not ya(N.IS_PED_IN_ANY_VEHICLE(ped, false))
+end
+
 local maskSaya = 0
 
 CreateThread(function()
@@ -136,7 +144,10 @@ CreateThread(function()
       local pegang = N.GET_SELECTED_PED_WEAPON(ped)
       local mau, mask = {}, 0
       for i, h in ipairs(hashSenjata) do
-        if ya(N.HAS_PED_GOT_WEAPON(ped, h, false)) and not samaHash(pegang, h) then
+        local tampil
+        if SENJATA[i][1] == "ITEM_PANCING" then tampil = punyaPancing(ped)
+        else tampil = ya(N.HAS_PED_GOT_WEAPON(ped, h, false)) and not samaHash(pegang, h) end
+        if tampil then
           mau[i] = true
           mask = mask | (1 << (i - 1))
         end
