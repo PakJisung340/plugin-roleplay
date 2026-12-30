@@ -637,7 +637,7 @@ end
 -- BENAR-BENAR berkelahi dengan lawan itu lewat sistem melee game (TASK_PUT_PED_DIRECTLY_INTO_MELEE), bukan memutar animasi.
 -- Damage pukulan tetap hanya lewat paket "d" (pvp.lua); pukulan ped tiruan sendiri dinolkan (SET_AI_MELEE_WEAPON_DAMAGE_MODIFIER),
 -- jadi tidak ada damage ganda dan pukulan antar ped tiruan tidak terhitung sebagai damage dariku.
-local TB = { TEMBAK_JEDA_MS = 40, BIDIK_JEDA_MS = 100, BIDIK_HILANG_MS = 450, PUKUL_JEDA_MS = 150, TEMBAK_BASI_MS = 400, lastTembak = 0, lastPukul = 0,
+local TB = { TEMBAK_JEDA_MS = 25, BIDIK_JEDA_MS = 100, BIDIK_HILANG_MS = 450, PUKUL_JEDA_MS = 150, TEMBAK_BASI_MS = 400, lastTembak = 0, lastPukul = 0,
   PUKUL_NYATA = true,         -- true = berkelahi sungguhan (melee game); false = kembali ke animasi pukulan lama (ANIM_PUKUL)
   PUKUL_JENDELA_MS = 1100,    -- ped tiruan terus berkelahi selama masih ada ayunan baru dalam waktu ini, lalu berhenti
   PUKUL_JANGKAU = 2.6,        -- meter: lawan di depan penyerang sedekat ini dianggap sedang dipukul
@@ -1310,6 +1310,8 @@ end
 function TB.bidik(P, now, w, x, y, z)
   if P.melee then P.melee.aktif = false end            -- membidik / menembak: berhenti adu pukul
   P.bidikan = { w = w, x = x, y = y, z = z, sampai = now + TB.BIDIK_HILANG_MS }
+  -- muat aset senjata sejak dia membidik, supaya peluru pertama langsung berbunyi
+  if w and not TB.benar(N.HAS_WEAPON_ASSET_LOADED(w)) then N.REQUEST_WEAPON_ASSET(w, 31, 0) end
 end
 
 function TB.pegang(P, w)
@@ -1352,6 +1354,10 @@ end
 -- jadi tidak dobel, dan tembakan antar ped tiruan tidak terhitung sebagai damage dariku.
 function TB.terapkan(now, P)
   local antre = P.peluru
+  -- aset senjata belum siap: tahan antrean (maks TEMBAK_BASI_MS) daripada keluar tanpa suara
+  if antre and P.bidikan and not TB.benar(N.HAS_WEAPON_ASSET_LOADED(P.bidikan.w)) and now - antre[1].at < TB.TEMBAK_BASI_MS then
+    antre = nil
+  end
   if antre then
     P.peluru = nil
     if exists(P.ped) and P.bidikan then
