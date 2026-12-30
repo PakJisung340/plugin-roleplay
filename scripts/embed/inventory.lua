@@ -44,7 +44,8 @@ local JARAK_BERI   = 3.0     -- meter ke teman
 local BAGASI_BERAT_MAKS = 50.0   -- kg isi satu bagasi (tampilan; batas sebenarnya di relay.py: BAGASI_BERAT_MAKS)
 local BAGASI_POLL_MS    = 2000   -- segarkan isi bagasi tiap 2 detik selama terbuka
 local BAGASI_ULANG_MS   = 1500   -- kirim ulang perintah bagasi kalau belum dibalas
-local BAGASI_COBA_MAKS  = 5      -- setelah sekian kali tanpa balasan, menyerah
+local BAGASI_COBA_MAKS  = 5      -- setelah sekian kali tanpa balasan, kirim ulang diperlambat
+local BAGASI_ULANG_LAMBAT_MS = 5000
 local UANG_LANGKAH = 1000    -- L2/R2 pada slot uang
 local UANG_MAKS_KIRIM = 100000000
 local LAMA_MAKAN   = 2500    -- ms animasi makan/minum
@@ -391,23 +392,17 @@ local function kirimOp(op, key, kode, n)
   kirimBagasi(pesan)
 end
 
--- dipanggil terus (juga saat inventory sudah ditutup): kirim ulang perintah yang belum dibalas, atau menyerah
+-- dipanggil terus (juga saat inventory sudah ditutup): kirim ulang perintah yang belum dibalas
 local function prosesBagasi()
   local now = GetGameTimer()
   for seq, p in pairs(bgsTunda) do
-    if now - p.kirimAt >= BAGASI_ULANG_MS then
-      if p.coba >= BAGASI_COBA_MAKS then
-        bgsTunda[seq] = nil
-        if p.op == "s" then
-          kembalikanKeTas(p.kode, p.n)
-          notif("server bagasi tidak merespons\n" .. namaBarang(p.kode) .. " dikembalikan")
-        else
-          notif("server bagasi tidak merespons")
-        end
-      else
-        p.coba, p.kirimAt = p.coba + 1, now
-        kirimBagasi(p.pesan)
-      end
+    -- JANGAN pernah mengembalikan barang karena tidak ada balasan: relay bisa saja sudah memprosesnya (balasannya
+    -- yang hilang / telat), sehingga barang jadi ganda. Kirim ulang terus (seq sama) sampai relay menjawab.
+    local jeda = p.coba >= BAGASI_COBA_MAKS and BAGASI_ULANG_LAMBAT_MS or BAGASI_ULANG_MS
+    if now - p.kirimAt >= jeda then
+      p.coba, p.kirimAt = p.coba + 1, now
+      if p.coba == BAGASI_COBA_MAKS then notif("server bagasi lambat\nmasih menunggu: " .. namaBarang(p.kode)) end
+      kirimBagasi(p.pesan)
     end
   end
 end
@@ -1731,6 +1726,7 @@ function INVENTORY.lepasSenjata(kode)
   if not ya(N.HAS_PED_GOT_WEAPON(ped, h, false)) then notif("senjata sudah tidak ada"); return nil end
   local peluru = math.max(0, math.min(9999, math.floor(tonumber(N.GET_AMMO_IN_PED_WEAPON(ped, h)) or 0)))
   N.REMOVE_WEAPON_FROM_PED(ped, h)
+  if ROLEPLAY.simpanSenjata then ROLEPLAY.simpanSenjata(senjataDiBadan(ped)) end   -- simpan SEKARANG, jangan tunggu cek berkala
   cacheAt = -10000
   return nama, peluru
 end
