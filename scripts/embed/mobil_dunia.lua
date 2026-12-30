@@ -51,6 +51,7 @@ local target = {}            -- plat -> data snapshot yang bayangannya belum dib
 local tomb = {}              -- plat -> waktu tombstone habis
 local modelHilang = {}       -- model yang tidak ada di game ini (jangan dicoba terus)
 local ownDunia = nil         -- { [plat] = true }: mobil milikku yang masih tercatat di relay; nil = belum dapat kabar
+local sopirPlat = {}         -- ID pemain -> plat mobil yang sedang dia setir (baris state 2 dari relay)
 local ownPos = {}            -- plat -> { x, y, z }: posisi mobil milikku menurut relay (baris "g|"), untuk GPS ponsel
 local dinasKu = {}             -- plat -> { ganti = fungsi(entitasBaru) }: kendaraan dinas yang kudaftarkan (script job menunjuk ke entitasnya)
 local dinasSeq = 0             -- nomor urut plat dinas yang kubuat sesi ini
@@ -348,6 +349,20 @@ function DUNIA.semua()
   return t
 end
 
+-- plat mobil yang sedang disetir pemain lain (nil = belum ada kabar / mobilnya tidak tercatat)
+function DUNIA.platSopir(id) return sopirPlat[id] end
+function DUNIA.platEntitas(e) return platDari(e) or platJejak(e) end
+
+-- serahkan mobil parkir dengan plat INI kepada pemain yang menyetirnya
+function DUNIA.ambilPlat(plat, model, x, y, z)
+  local d = dunia[plat]
+  if not (d and ada(d.e) and hash32(N.GET_ENTITY_MODEL(d.e)) == hash32(model)) then return nil end
+  local e = d.e
+  local vx, vy, vz = N.GET_ENTITY_COORDS(e, true)
+  local p = N.GET_PED_IN_VEHICLE_SEAT(e, -1)
+  if (p == nil or p == 0) and dist(vx, vy, vz, x, y, z) < 60.0 and DUNIA.serahkan(e) then return e end
+end
+
 function DUNIA.daftar(v, plat)
   if not (ada(v) and plat) then return end
   local d = { e = v, auth = true, lahir = GetGameTimer(), lapor = 0 }
@@ -366,7 +381,6 @@ function DUNIA.kenali(v)
   local ada_plat = platDari(v)
   if ada_plat then return ada_plat end
   local tanda = platJejak(v)
-  if tanda and not (dunia[tanda] or target[tanda]) then tanda = nil end
   local salinan = tanda ~= nil
   for _, k in ipairs(ROLEPLAY.parkir or {}) do salinan = salinan or k.veh == v end
   if not salinan then return nil end              -- kendaraan biasa / spawn: bukan salinan, biarkan
@@ -388,7 +402,10 @@ function DUNIA.kenali(v)
   end
   if not plat then return nil end
   local d = dunia[plat]
-  if not d then d = { dinas = target[plat].dinas, bbm = target[plat].bbm }; dunia[plat] = d end
+  if not d then
+    local t = target[plat] or { dinas = plat >= 900000000 }
+    d = { dinas = t.dinas, bbm = t.bbm }; dunia[plat] = d
+  end
   if d.e and d.e ~= v then hapusEntitasLokal(d.e) end
   d.e, d.auth, d.lahir, d.lapor, d.beku = v, true, GetGameTimer(), 0, false
   simpanPose(d)
@@ -817,15 +834,17 @@ end
 
 -- pemain lain menyetir mobil di dekat (x,y,z): bayangan parkir yang sama diserahkan, tidak dibuat mobil kedua
 function DUNIA.ambil(model, x, y, z)
+  local hasil, terdekat = nil, 3.0
   for _, d in pairs(dunia) do
     -- TIDAK dibatasi "not d.auth": mobil yang kupegang (kumunculkan / terakhir kusetir) juga harus diserahkan
     -- ke pemain yang sekarang menyetirnya, kalau tidak di layarku jadi dua mobil
     if ada(d.e) and hash32(d.model) == hash32(model) and kosong(d.e) then
       local vx, vy, vz = N.GET_ENTITY_COORDS(d.e, true)
-      local e = d.e
-      if dist(vx, vy, vz, x, y, z) < 6.0 and DUNIA.serahkan(e) then return e end
+      local j = dist(vx, vy, vz, x, y, z)
+      if j < terdekat then hasil, terdekat = d.e, j end
     end
   end
+  if hasil and DUNIA.serahkan(hasil) then return hasil end
 end
 
 -- mobil parkir (bayangan atau yang kupegang) yang baru dinaiki pemain lain diserahkan ke roleplay.lua sebagai mobil yang dia setir
@@ -859,7 +878,7 @@ function DUNIA.snapshot(isi)
       local milikku = {}
       for p in daftar:gmatch("%d+") do milikku[math.tointeger(tonumber(p))] = true end
       ownDunia = milikku
-      ownPos = {}
+      ownPos, sopirPlat = {}, {}
     elseif baris:sub(1, 2) == "g|" then
       local p, x, y, z = baris:match("^g|(%d+)|(%-?[%d%.]+)|(%-?[%d%.]+)|(%-?[%d%.]+)$")
       p = p and math.tointeger(tonumber(p))
@@ -873,6 +892,7 @@ function DUNIA.snapshot(isi)
         dalam[plat] = true
         local d = dunia[plat]
         if tonumber(st) == 2 then
+          if drv ~= "-" and drv ~= idSaya then sopirPlat[drv] = plat end
           -- dikendarai pemain lain: bayangan parkirku dihapus (dia terlihat lewat paket posisinya). Kalau akulah
           -- pengemudinya, tidak ada yang perlu dilakukan.
           if drv ~= idSaya and d and ada(d.e) and plat ~= kusetir and not kuTempati(d.e) then
@@ -911,7 +931,7 @@ end
 local function bersih()
   for _, g in pairs(pendorong) do lepasPendorong(g) end
   dunia, target, tomb, ownDunia, kusetir, dinasKu, pendorong = {}, {}, {}, nil, nil, {}, {}
-  ownPos = {}
+  ownPos, sopirPlat = {}, {}
   DUNIA.kudorong = nil
   jejak = {}
 end
@@ -952,6 +972,8 @@ local function tick(now)
 
   -- 2. tiap mobil tercatat
   for plat, d in pairs(dunia) do
+    -- nomor entitas bisa dipakai ulang game untuk mobil lain: jangan sampai posisi mobil itu dilaporkan sebagai plat ini
+    if d.e and d.model and ada(d.e) and hash32(N.GET_ENTITY_MODEL(d.e)) ~= hash32(d.model) then d.e = nil end
     if ada(d.e) then
       if d.auth then
         if plat == kusetir then
