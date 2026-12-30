@@ -951,6 +951,8 @@ end
 local function aksiBukaKunci(v)
   if not progres("Membuka kunci kendaraan...", 6000, "mini@repair", "fixing_a_ped") then return end
   N.SET_VEHICLE_DOORS_LOCKED(v, 1)
+  if KUNCI_SUARA then KUNCI_SUARA.siar(v, 1) end            -- terbuka juga di layar pemain lain
+  if DUNIA and DUNIA.kunciUbah then DUNIA.kunciUbah(v) end
   lapor("kendaraan terbuka")
 end
 
