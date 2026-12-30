@@ -1291,7 +1291,6 @@ end
 
 function menuPolisi()
   local item = {}
-  JOB.itemPesan(item)
   item[#item + 1] = { "Interaksi warga", function() menuWarga() end }
   item[#item + 1] = { "Interaksi kendaraan", function() menuKendaraanPolisi() end }
   item[#item + 1] = { "Penjara", function() JOB.menuPenjara() end }
@@ -1320,36 +1319,6 @@ function JOB.catatPesan(id, dari, teks)
   p.teks = teks
   -- aplikasi Pesan diisi server (phone_server.py > layanan), supaya permanen dan tidak dobel
   lapor("PESAN WARGA" .. (p.nomor and ("\ndari " .. p.nomor) or "") .. "\n" .. teks)
-end
-
-function JOB.menuPesan()
-  local id = state.job
-  local d = JOB.pesanWarga[id] or {}
-  local item = {}
-  for i, m in ipairs(d) do
-    local baris = (m.nomor or "?") .. ": " .. (m.teks or "(panggilan)")
-    if #baris > 30 then baris = baris:sub(1, 28) .. ".." end
-    item[#item + 1] = { baris, function()
-      lapor("dari " .. (m.nomor or "?") .. "\n" .. (m.teks or "(panggilan)"))
-      local aksi = {}
-      if m.nomor and PHONE and PHONE.bukaPesan then aksi[#aksi + 1] = { "Balas lewat SMS", function() PHONE.bukaPesan(m.nomor) end } end
-      if m.x then aksi[#aksi + 1] = { "Pasang waypoint", function() N.SET_NEW_WAYPOINT(m.x + 0.0, m.y + 0.0) end } end
-      aksi[#aksi + 1] = { "Hapus", function()
-        for k, v in ipairs(d) do if v == m then table.remove(d, k); break end end
-        JOB.menuPesan()
-      end }
-      aksi[#aksi + 1] = { "Kembali", function() JOB.menuPesan() end }
-      bukaMenu("PESAN " .. (m.nomor or "?"), aksi)
-    end }
-  end
-  if #d == 0 then lapor("belum ada pesan warga"); return end
-  item[#item + 1] = { "Tutup", function() end }
-  bukaMenu("PESAN WARGA", item)
-end
-
-function JOB.itemPesan(item)
-  local id = state.job
-  item[#item + 1] = { "Pesan warga (" .. #(JOB.pesanWarga[id] or {}) .. ")", function() JOB.menuPesan() end }
 end
 
 ---------------------------------------------------------------- penjara (penjara.lua)
@@ -1390,7 +1359,6 @@ end
 
 function menuMedis()
   local item = {}
-  JOB.itemPesan(item)
   if pasienDekat() then item[#item + 1] = { "Tolong pasien (revive)", function() aksiMedis() end } end
   item[#item + 1] = { "Obati luka ringan", function() aksiObati(1) end }
   item[#item + 1] = { "Obati luka berat", function() aksiObati(2) end }
@@ -1403,7 +1371,6 @@ end
 
 function menuMekanik(v)
   local item = {}
-  JOB.itemPesan(item)
   if v and ada(v) then
     item[#item + 1] = { "Perbaiki kendaraan", function() aksiServis(v) end }
     item[#item + 1] = { "Bersihkan kendaraan", function() aksiBersih(v) end }
@@ -1434,7 +1401,6 @@ function menuUmum()
   if j then
     if bekerja(1) then item[#item + 1] = { "Menu polisi", function() menuPolisi() end } end
     if bekerja(2) then item[#item + 1] = { "Menu mekanik", function() menuMekanik(kendaraanTerdekat(true)) end } end
-    if state.duty and not j.mafia and state.job >= 1 and state.job <= 5 then JOB.itemPesan(item) end
     if j.mafia and state.duty then item[#item + 1] = { "Menu mafia", function() menuMafia() end } end
     if bekerja(3) then item[#item + 1] = { "Menu medis", function() menuMedis() end } end
     if bekerja(2) and dalamFlatbed() then
