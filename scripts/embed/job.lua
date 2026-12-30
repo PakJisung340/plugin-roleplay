@@ -541,6 +541,15 @@ local function ambilJob(id)
 end
 
 function JOB.diborgol() return borgol end              -- dipakai carry.lua: yang diborgol tidak boleh menggendong / digendong
+function JOB.jobku() return state.job end            -- dipakai sandera.lua
+function JOB.menuSandera()
+  bukaMenu("SANDERA", {
+    { "Sandera pemain terdekat", function() SANDERA.mulai() end },
+    { "Lepaskan sandera", function() SANDERA.lepas() end },
+    { "Bunuh sandera", function() SANDERA.bunuh() end },
+    { "Tutup", function() end },
+  })
+end
 function JOB.menuTerbuka() return menu ~= nil end   -- dipakai inventory.lua supaya tidak membuka di atas menu job
 function JOB.bebas(id) return JOBS[id] ~= nil and JOBS[id].bebas == true end     -- job bebas (6-12): dipakai pekerjaan.lua
 function JOB.jumlah() return #JOBS end
@@ -1402,6 +1411,7 @@ function menuUmum()
     if bekerja(1) then item[#item + 1] = { "Menu polisi", function() menuPolisi() end } end
     if bekerja(2) then item[#item + 1] = { "Menu mekanik", function() menuMekanik(kendaraanTerdekat(true)) end } end
     if j.mafia and state.duty then item[#item + 1] = { "Menu mafia", function() menuMafia() end } end
+    if j.mafia and SANDERA then item[#item + 1] = { "Sandera", function() JOB.menuSandera() end } end
     if bekerja(3) then item[#item + 1] = { "Menu medis", function() menuMedis() end } end
     if bekerja(2) and dalamFlatbed() then
       item[#item + 1] = { "Flatbed: " .. (JOB.adaMuatan() and "turunkan" or "naikkan"), function() aksiFlatbed() end }
@@ -2132,7 +2142,7 @@ CreateThread(function()
         elseif tekan(202) then jawabTawaran(false)
         elseif GetGameTimer() - tawaran.at > TAWARAN_MS then jawabTawaran(false) end
       elseif not sibuk then
-        if tahan(205) and tekan(TOMBOL_MENU) then
+        if tahan(205) and tekan(TOMBOL_MENU) and not (SANDERA and SANDERA.jadiSandera()) then
           menuUmum()
         else
           local titik = titikDekat()
