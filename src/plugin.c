@@ -42,7 +42,6 @@
 #define WAIT_TICK_MAX_S  900u
 
 void dlc_boot_pasang(void);              /* dlc_boot.c */
-void minimap_alih_pasang(void);          /* minimap_alih.c */
 
 static shv_native_fn g_orig_timer;
 static volatile int  g_started;
@@ -309,7 +308,6 @@ int attr_public plugin_load(int argc, const char *argv[])
 {
     (void)argc; (void)argv;
     if (__sync_lock_test_and_set(&g_started, 1)) return 0;   /* cegah thread init ganda */
-    minimap_alih_pasang();
     dlc_boot_pasang();                                       /* matikan lewat dlc_boot_off.txt */
     return plat_start_thread(init_thread, NULL) == 0 ? 0 : -1;
 }
