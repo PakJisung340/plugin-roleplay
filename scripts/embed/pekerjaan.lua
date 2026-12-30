@@ -422,8 +422,8 @@ local kantorSiap = false
 
 -- Semua IPL untuk lokasi yang dipakai script plugin ini. aktif = false untuk mematikan satu grup. muat = IPL yang diminta,
 -- hapus = IPL versi lama / palsu yang dicabut, pin = titik interior yang ditahan di memori (supaya tidak hilang saat jauh).
--- aktif = false pada tiga grup tambahan (Pillbox, kamar mayat, Mission Row): nama IPL-nya belum terverifikasi di PS4 dan mengganti IPL saat
--- game berjalan bisa membuat crash. Nyalakan SATU per satu kalau mau mencoba.
+-- Pillbox, kamar mayat, dan grup story mode di bawah belum terverifikasi di PS4: mengganti IPL saat game berjalan bisa membuat crash.
+-- Mission Row tetap aktif = false di sini karena dimuat terpisah (butuh DLC mrpd).
 -- Lokasi tanpa IPL khusus (bank Fleeca / Pacific Standard, toko 24/7 / LTD / Rob's, garasi, Mount Zonah, Sandy Shores, Paleto) memang
 -- sudah tampil bawaan game, jadi tidak ada di sini. Showroom (shr_int) dimuat oleh vehicleshop.lua.
 local IPL_LOKASI = {
@@ -435,10 +435,15 @@ local IPL_LOKASI = {
     muat = { "CS1_02_cf_onmission1", "CS1_02_cf_onmission2", "CS1_02_cf_onmission3", "CS1_02_cf_onmission4" } },
   { nama = "Pabrik pakaian (Penjahit)", aktif = true,
     muat = { "id2_14_during_door", "id2_14_during1" } },
-  { nama = "Rumah Sakit Pillbox (job Medis)", aktif = false,
+  { nama = "Rumah Sakit Pillbox (job Medis)", aktif = true,
     muat = { "RC12B_HospitalInterior" }, pin = { { 308.5, -594.0, 43.3 } } },
-  { nama = "Kamar mayat Pillbox", aktif = false,
+  { nama = "Kamar mayat Pillbox", aktif = true,
     muat = { "coronertrash", "Coroner_Int_on" }, pin = { { 275.4, -1361.0, 24.5 } } },
+  -- IPL bawaan story mode (tidak perlu ON_ENTER_MP). Kalau crash setelah salah satu dimuat, lihat baris "ipl mulai" terakhir di log
+  -- lalu jadikan grup itu aktif = false.
+  { nama = "Farmhouse", aktif = true, muat = { "farm", "farmint", "farm_props" } },
+  { nama = "Lobi LifeInvader", aktif = true, muat = { "facelobby" } },
+  { nama = "Terowongan", aktif = true, muat = { "v_tunnel_hole" } },
   { nama = "Kantor Polisi Mission Row (job Polisi)", aktif = false, mp = true,   -- butuh DLC mrpd terpasang
     muat = { "hei_dt1_19_interior_0_heist_police_dlc_milo_" }, pin = { { 441.0, -982.0, 30.7 } } },
 }
