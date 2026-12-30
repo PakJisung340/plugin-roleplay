@@ -1105,6 +1105,7 @@ local function updateSatu(now, P, dekat)
       if not v or v == 0 then return end
       if RESOURCE and RESOURCE.samakan then RESOURCE.samakan(v, r.veh) end
       P.veh, P.vehModel = v, r.veh
+      log("roleplay: salinan mobil dibuat, pemain " .. tostring(P.id) .. ", model " .. tostring(r.veh))   -- berulang terus = mobil dihapus lalu dibuat lagi (kedip)
       if PVP and PVP.lindungiMobil then PVP.lindungiMobil(P.veh) else protect(P.veh) end   -- pvp.lua: bisa rusak karena tembakan
       N.SET_MODEL_AS_NO_LONGER_NEEDED(r.veh)
     end
