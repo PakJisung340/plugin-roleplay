@@ -2175,10 +2175,32 @@ local function ambilId()
   return nil, "server"
 end
 
+-- udp_send memotong paket di 1400 byte (shv_lua.c). Data karakter yang lebih panjang dikirim per potongan:
+-- "w<id> <cap> <ke> <jumlah>\n<isi>", digabung lagi oleh relay, dibalas "K" kalau lengkap.
+ROLEPLAY._POTONG = 1200
+function ROLEPLAY._paketSimpan(id, data)
+  local P = ROLEPLAY._POTONG
+  if #data <= P then return { MAGIC .. "W" .. id .. "\n" .. data } end
+  ROLEPLAY._cap = ((ROLEPLAY._cap or math.floor(GetGameTimer())) + 1) % 1000000000
+  local n, t = (#data + P - 1) // P, {}
+  for i = 1, n do
+    t[i] = MAGIC .. "w" .. id .. " " .. ROLEPLAY._cap .. " " .. i .. " " .. n .. "\n" .. data:sub((i - 1) * P + 1, i * P)
+  end
+  return t
+end
+function ROLEPLAY._kirimSimpan(id, data)
+  for _, p in ipairs(ROLEPLAY._paketSimpan(id, data)) do native.udp_send(p) end
+end
+
 local function saveSkin(id, male, v)
   curMale, curSkin = male, v
   local data = encodeSkin(male, v)
-  if ask(MAGIC .. "W" .. id .. "\n" .. data, "K") then
+  local paket, ok = ROLEPLAY._paketSimpan(id, data), false
+  for _ = 1, 3 do
+    for i = 1, #paket - 1 do native.udp_send(paket[i]) end
+    if ask(paket[#paket], "K") then ok = true; break end
+  end
+  if ok then
     log("roleplay: karakter tersimpan di PC")
   else
     native.notify("roleplay: PC tidak merespons\nkarakter belum tersimpan")
@@ -2291,7 +2313,7 @@ function ROLEPLAY.simpanKend(daftar)
   kendNow = {}
   for i, k in ipairs(daftar or {}) do kendNow[i] = { model = k.model, plat = k.plat, warna = k.warna, luar = k.luar, bbm = k.bbm, rsk = k.rsk } end
   if not (aktif and curSkin and idPemain) then return end
-  native.udp_send(MAGIC .. "W" .. idPemain .. "\n" .. encodeSkin(curMale, curSkin))
+  ROLEPLAY._kirimSimpan(idPemain, encodeSkin(curMale, curSkin))
 end
 
 -- SIM (sim.lua): ikut tersimpan di database PC bersama data karakter
@@ -2299,12 +2321,12 @@ function ROLEPLAY.simAwal() return ROLEPLAY.simNow or 0 end
 function ROLEPLAY.simpanSIM(v)
   ROLEPLAY.simNow = math.max(0, math.floor(v))
   if not (aktif and curSkin and idPemain) then return end
-  native.udp_send(MAGIC .. "W" .. idPemain .. "\n" .. encodeSkin(curMale, curSkin))
+  ROLEPLAY._kirimSimpan(idPemain, encodeSkin(curMale, curSkin))
 end
 function ROLEPLAY.simpanPenjara(menit)
   ROLEPLAY.penjaraNow = math.max(0, math.floor(menit))
   if not (aktif and curSkin and idPemain) then return end
-  native.udp_send(MAGIC .. "W" .. idPemain .. "\n" .. encodeSkin(curMale, curSkin))
+  ROLEPLAY._kirimSimpan(idPemain, encodeSkin(curMale, curSkin))
 end
 function ROLEPLAY.jobAwal() return jobAwal end
 function ROLEPLAY.bankAwal() return bankAwal end
@@ -2312,7 +2334,7 @@ function ROLEPLAY.bankAwal() return bankAwal end
 function ROLEPLAY.simpanBank(saldo)
   bankNow = math.max(0, math.floor(saldo))
   if not (aktif and curSkin and idPemain) then return end
-  native.udp_send(MAGIC .. "W" .. idPemain .. "\n" .. encodeSkin(curMale, curSkin))
+  ROLEPLAY._kirimSimpan(idPemain, encodeSkin(curMale, curSkin))
 end
 function ROLEPLAY.invAwal() return invAwal end
 function ROLEPLAY.senjataAwal() return senjataAwal or {} end
@@ -2323,27 +2345,27 @@ function ROLEPLAY.sudahKuis() return ROLEPLAY.kuisNow == true end
 function ROLEPLAY.simpanKuis()
   ROLEPLAY.kuisNow = true
   if not (aktif and curSkin and idPemain) then return end
-  native.udp_send(MAGIC .. "W" .. idPemain .. "\n" .. encodeSkin(curMale, curSkin))
+  ROLEPLAY._kirimSimpan(idPemain, encodeSkin(curMale, curSkin))
 end
 -- simpan kartu ijin senjata ke database PC (satu paket "W" bersama data karakter); dipanggil toko_senjata.lua tiap berubah
 function ROLEPLAY.simpanIzin(v)
   izinNow = v and true or false
   if not (aktif and curSkin and idPemain) then return end
-  native.udp_send(MAGIC .. "W" .. idPemain .. "\n" .. encodeSkin(curMale, curSkin))
+  ROLEPLAY._kirimSimpan(idPemain, encodeSkin(curMale, curSkin))
 end
 -- simpan senjata yang dibawa ke database PC (satu paket "W" bersama data karakter); dipanggil inventory.lua tiap berubah
 function ROLEPLAY.simpanSenjata(t)
   senjataNow = {}
   for k, n in pairs(t or {}) do senjataNow[k] = n end
   if not (aktif and curSkin and idPemain) then return end
-  native.udp_send(MAGIC .. "W" .. idPemain .. "\n" .. encodeSkin(curMale, curSkin))
+  ROLEPLAY._kirimSimpan(idPemain, encodeSkin(curMale, curSkin))
 end
 -- simpan inventory ke database PC (satu paket "W" bersama data karakter); dipanggil inventory.lua tiap isi berubah
 function ROLEPLAY.simpanInv(stok)
   invNow = {}
   for k, n in pairs(stok or {}) do invNow[k] = n end
   if not (aktif and curSkin and idPemain) then return end
-  native.udp_send(MAGIC .. "W" .. idPemain .. "\n" .. encodeSkin(curMale, curSkin))
+  ROLEPLAY._kirimSimpan(idPemain, encodeSkin(curMale, curSkin))
 end
 
 -- tato (tato.lua): daftar nomor tato dimuat dari database PC dan disimpan lagi tiap berubah (satu paket "W" bersama data karakter)
@@ -2356,7 +2378,7 @@ function ROLEPLAY.simpanTato(daftar)
   end
   ROLEPLAY._tatoNow = t
   if not (aktif and curSkin and idPemain) then return end
-  native.udp_send(MAGIC .. "W" .. idPemain .. "\n" .. encodeSkin(curMale, curSkin))
+  ROLEPLAY._kirimSimpan(idPemain, encodeSkin(curMale, curSkin))
 end
 
 -- dipanggil job.lua tiap job / uang berubah: ikut tersimpan di database PC bersama data karakter
@@ -2364,7 +2386,7 @@ function ROLEPLAY.simpanJob(job, uang, grade, asal, asalGrade)
   jobNow = { job = math.floor(job), uang = math.max(0, math.floor(uang)), grade = math.max(0, math.floor(grade or 0)),
              asal = math.floor(asal or 0), asalGrade = math.floor(asalGrade or 0) }
   if not (aktif and curSkin and idPemain) then return end
-  native.udp_send(MAGIC .. "W" .. idPemain .. "\n" .. encodeSkin(curMale, curSkin))
+  ROLEPLAY._kirimSimpan(idPemain, encodeSkin(curMale, curSkin))
 end
 
 -- pesan job ke teman (medis, borgol, bayar, dst). Relay meneruskannya apa adanya.
@@ -2408,7 +2430,25 @@ function ROLEPLAY.simpanStatus(lapar, haus)
   statusNow = { lapar = math.floor(lapar + 0.5), haus = math.floor(haus + 0.5) }
   if not (aktif and curSkin and idPemain) then return end
   local data = encodeSkin(curMale, curSkin)
-  native.udp_send(MAGIC .. "W" .. idPemain .. "\n" .. data)
+  ROLEPLAY._kirimSimpan(idPemain, data)
+end
+
+-- udp_recv hanya menampung 1500 byte: data karakter panjang diambil per potongan ("l<id> <ke>")
+function ROLEPLAY._muatPotongan(id)
+  local bagian, ke, jumlah = {}, 1, 1
+  while ke <= jumlah do
+    local isi
+    for _ = 1, 5 do
+      local kind, d = ask(MAGIC .. "l" .. id .. " " .. ke, "l")
+      if kind then
+        local i, n, x = d:match("^(%d+) (%d+)\n(.*)$")
+        if tonumber(i) == ke then jumlah, isi = tonumber(n), x; break end
+      end
+    end
+    if not isi then return nil end
+    bagian[ke], ke = isi, ke + 1
+  end
+  return table.concat(bagian)
 end
 
 -- return online, male, skin (skin nil kalau pemain baru)
@@ -2417,6 +2457,10 @@ local function loadSkin(id)
   if not kind then return false end                       -- server mati: tidak boleh masuk
   if kind == "Q" then dikick = true; return false end     -- masih dalam masa kick
   if kind == "D" then
+    if #data >= 1300 then                               -- mungkin terpotong: ambil utuh. Gagal = jangan masuk
+      data = ROLEPLAY._muatPotongan(id)
+      if not data then return false end
+    end
     namaPemain = bacaNama(data)
     statusAwal = bacaStatus(data)
     jobAwal = bacaJob(data)
@@ -2651,7 +2695,7 @@ function ROLEPLAY.setPakaian(v, simpan)
   curSkin = salinSkin(v)
   applySkin(skinEfektif())
   kirimSkin(true)
-  if simpan and idPemain then native.udp_send(MAGIC .. "W" .. idPemain .. "\n" .. encodeSkin(curMale, curSkin)) end
+  if simpan and idPemain then ROLEPLAY._kirimSimpan(idPemain, encodeSkin(curMale, curSkin)) end
   return true
 end
 
@@ -2718,7 +2762,7 @@ function ROLEPLAY.simpanLemari(daftar)
     if lemariNow[i].nama == "" then lemariNow[i].nama = "Outfit " .. i end
   end
   if not (aktif and curSkin and idPemain) then return end
-  native.udp_send(MAGIC .. "W" .. idPemain .. "\n" .. encodeSkin(curMale, curSkin))
+  ROLEPLAY._kirimSimpan(idPemain, encodeSkin(curMale, curSkin))
 end
 
 ---------------------------------------------------------------- cek PRX asing
