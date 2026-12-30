@@ -1658,7 +1658,7 @@ local function kamera()
   if not kam then
     kam = { selfie = false, filter = 1, geserX = 0.0, geserY = 0.0, jarak = 1.0, flash = -10000, tJepret = -10000 }
     kam.cam = N.CREATE_CAM("DEFAULT_SCRIPTED_CAMERA", true)
-    N.SET_CAM_NEAR_CLIP(kam.cam, 0.05)
+    pcall(function() N.SET_CAM_NEAR_CLIP(kam.cam, 0.05) end)   -- tidak tersedia di 1.59: diabaikan
     kamPosisi()
     N.SET_CAM_ACTIVE(kam.cam, true)
     N.RENDER_SCRIPT_CAMS(true, false, 0, true, true)
