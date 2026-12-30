@@ -230,6 +230,7 @@ local function jalankanPraktik(jenis)
   if not ada(v) then lapor("Kendaraan tes gagal dibuat") return false end
   N.SET_ENTITY_AS_MISSION_ENTITY(v, true, true)
   N.SET_VEHICLE_ON_GROUND_PROPERLY(v, 5.0)
+  if BENSIN and BENSIN.set then BENSIN.set(v, 100.0) end        -- kendaraan tes SIM: tangki selalu penuh
   N.SET_PED_INTO_VEHICLE(ped, v, -1)
 
   local cp, kesalahan, zona = 1, 0, "residence"
