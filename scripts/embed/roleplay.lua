@@ -277,11 +277,12 @@ function ROLEPLAY.lupakanParkir(v)
 end
 
 -- salinan yang ditinggal, model sama dan di dekat (x,y,z), kursi sopir kosong: dikeluarkan dari daftar dan dikembalikan
-function ROLEPLAY.ambilParkir(model, x, y, z)
+function ROLEPLAY.ambilParkir(model, x, y, z, plat)
   for i = #ROLEPLAY.parkir, 1, -1 do
     local k = ROLEPLAY.parkir[i]
     if not exists(k.veh) then table.remove(ROLEPLAY.parkir, i)
-    elseif samaModel(k.model, model) and sopirKosong(k.veh) then
+    elseif samaModel(k.model, model) and sopirKosong(k.veh)
+       and (not plat or ((DUNIA.platEntitas(k.veh)) or plat) == plat) then
       local vx, vy, vz = N.GET_ENTITY_COORDS(k.veh, true)
       if dist(vx, vy, vz, x, y, z) < 6.0 then table.remove(ROLEPLAY.parkir, i); return k.veh end
     end
@@ -1076,7 +1077,13 @@ local function updateSatu(now, P, dekat)
 
   if r.veh ~= 0 and r.veh ~= PENUMPANG then     -- hash model = int32 BERTANDA: separuh kendaraan hash-nya negatif, jadi jangan pakai "> 0"
     if not P.veh then
-      local lama = ROLEPLAY.ambilParkir(r.veh, tx, ty, tz) or (DUNIA and DUNIA.ambil and DUNIA.ambil(r.veh, tx, ty, tz))
+      local lama
+      local plat = DUNIA and DUNIA.platSopir and DUNIA.platSopir(P.id)
+      if plat then     -- plat yang dia setir diketahui: hanya mobil itu, jangan menarik mobil lain yang modelnya sama
+        lama = DUNIA.ambilPlat(plat, r.veh, tx, ty, tz) or ROLEPLAY.ambilParkir(r.veh, tx, ty, tz, plat)
+      else
+        lama = ROLEPLAY.ambilParkir(r.veh, tx, ty, tz) or (DUNIA and DUNIA.ambil and DUNIA.ambil(r.veh, tx, ty, tz))
+      end
       if lama then
         P.veh, P.vehModel = lama, r.veh
         if PVP and PVP.lindungiMobil then PVP.lindungiMobil(P.veh) else protect(P.veh) end
