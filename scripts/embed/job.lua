@@ -178,7 +178,9 @@ local WARUNG_BARANG = {
   { kode = "air",        nama = "Air mineral", harga = 50,   lapar = 0,  haus = 40 },
   { kode = "radio",      nama = "Radio",       harga = 1500,  lapar = 0,  haus = 0 },
   { kode = "ponsel",     nama = "HP",          harga = 3000, lapar = 0,  haus = 0 },
-  { kode = "kitperbaikan", nama = "Kit Perbaikan", harga = 15000, lapar = 0, haus = 0 },
+  -- hanyaKosong = id job: barang cuma muncul kalau TIDAK ADA pemain job itu yang duty (2 = Mechanic, 3 = Medis)
+  { kode = "perban",       nama = "Perban",        harga = 250,   lapar = 0, haus = 0, hanyaKosong = 3 },
+  { kode = "kitperbaikan", nama = "Kit Perbaikan", harga = 15000, lapar = 0, haus = 0, hanyaKosong = 2 },
 }
 
 ---------------------------------------------------------------- alat bantu
@@ -1502,7 +1504,40 @@ end
 ---------------------------------------------------------------- warung (beli makanan dan minuman)
 local menuWarung
 
+-- true kalau barang boleh dijual sekarang. Papan pemain tidak memuat diriku sendiri, jadi dicek terpisah.
+-- Selama papan belum pernah diterima dari server, barang bersyarat disembunyikan.
+function JOB.bolehDijual(b)
+  local id = b.hanyaKosong
+  if not id then return true end
+  if bekerja(id) then return false end
+  if not (ROLEPLAY and ROLEPLAY.versiPapan and ROLEPLAY.versiPapan() > 0) then return false end
+  for _, p in ipairs(ROLEPLAY.papan()) do
+    if p.job == id and p.duty then return false end
+  end
+  return true
+end
+
+-- daftar barang warung saat ini. segar() mengisi ulang tabel yang sama selagi warung terbuka.
+function JOB.daftarWarung()
+  local daftar = {}
+  local mintaAt = 0
+  function daftar.segar()
+    if ROLEPLAY and ROLEPLAY.mintaPapan and GetGameTimer() >= mintaAt then
+      mintaAt = GetGameTimer() + 3000
+      ROLEPLAY.mintaPapan()
+    end
+    local n = 0
+    for _, b in ipairs(WARUNG_BARANG) do
+      if JOB.bolehDijual(b) then n = n + 1; daftar[n] = b end
+    end
+    for k = #daftar, n + 1, -1 do daftar[k] = nil end
+  end
+  daftar.segar()
+  return daftar
+end
+
 local function beliWarung(b, n)
+  if not JOB.bolehDijual(b) then lapor(b.nama .. " tidak dijual\nada petugas yang sedang duty"); return false end
   n = math.max(1, math.floor(tonumber(n) or 1))
   local total = b.harga * n
   if state.uang < total then lapor("uang tidak cukup\n" .. b.nama .. " x" .. n .. "  " .. rupiah(total)); return false end
@@ -1525,11 +1560,11 @@ end
 -- Kalau inventory.lua tidak ada, jatuh ke menu job biasa.
 function menuWarung()
   if INVENTORY and INVENTORY.bukaToko then
-    INVENTORY.bukaToko("WARUNG", WARUNG_BARANG, beliWarung)
+    INVENTORY.bukaToko("WARUNG", JOB.daftarWarung(), beliWarung)
     return
   end
   local item = {}
-  for _, b in ipairs(WARUNG_BARANG) do
+  for _, b in ipairs(JOB.daftarWarung()) do
     item[#item + 1] = { b.nama .. "  " .. rupiah(b.harga), function() beliWarung(b); menuWarung() end }
   end
   item[#item + 1] = { "Uangmu: " .. rupiah(state.uang), function() menuWarung() end }
