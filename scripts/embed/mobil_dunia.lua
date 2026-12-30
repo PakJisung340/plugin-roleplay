@@ -580,11 +580,19 @@ end)
 
 -- Pemilik mengunci / membuka kendaraan (lucky_menu.lua): laporkan SEKARANG. Kalau entitasnya bayangan dari snapshot (bukan yang
 -- kulaporkan), pemilik yang menguncinya otomatis jadi pemegang laporannya, supaya status kunci sampai ke semua pemain.
+function DUNIA.dinasMilikku(v)              -- kendaraan dinas yang kuambil sendiri (juga setelah masuk ulang)
+  local plat = v and platDari(v)
+  local d = plat and dunia[plat]
+  if not (d and d.dinas) then return false end
+  local k = dinasKu[plat]
+  return (k ~= nil and (k.ganti ~= nil or k.klaim == true)) or platDinasKu(plat)
+end
+
 function DUNIA.kunciUbah(v)
   local plat = v and platDari(v)
   local d = plat and dunia[plat]
   if not (d and ada(d.e)) then return end
-  if not d.auth and not (ownDunia and ownDunia[plat]) then return end   -- hanya mobil pribadiku sendiri
+  if not d.auth and not (ownDunia and ownDunia[plat]) and not DUNIA.dinasMilikku(v) then return end   -- mobil pribadi / dinasku
   d.auth = true
   laporMobil(plat, kosong(d.e) and 1 or 2, d)
 end
