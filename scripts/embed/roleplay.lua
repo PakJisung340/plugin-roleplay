@@ -333,7 +333,10 @@ function ROLEPLAY.pantauMobilKu(me)
   if m and not exists(m.e) then
     local x, y, z = N.GET_ENTITY_COORDS(me, true)
     if dist(x, y, z, m.x, m.y, m.z) < 60.0 then
-      ROLEPLAY.kirimJob(string.format("mobil_hapus %d %.1f %.1f %.1f", m.model, m.x, m.y, m.z), "*")
+      local pesanHapus = string.format("mobil_hapus %d %.1f %.1f %.1f", m.model, m.x, m.y, m.z)
+      CreateThread(function()                 -- UDP bisa hilang: kirim 3 kali (menghapus dua kali tidak berefek)
+        for _ = 1, 3 do ROLEPLAY.kirimJob(pesanHapus, "*"); Wait(700) end
+      end)
     end
     ROLEPLAY.mobilKu = nil
   end
