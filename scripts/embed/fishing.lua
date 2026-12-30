@@ -1,5 +1,6 @@
 -- fishing.lua: port esx_fishing untuk PS4. Mancing di perairan mana saja, hasil ikan Pompano hanya untuk dijual di Fish Market.
--- Pancing + Umpan dibeli di Warung Umum (job.lua). Mulai: pakai Pancing dari inventory. Satu lemparan = 1 umpan.
+-- Pancing + Umpan dibeli di Warung Umum (job.lua). Mulai: pakai Pancing (buka pancingan), lalu pakai Umpan
+-- (pasang umpan = lempar). Tanpa umpan tidak bisa mancing. Satu lemparan = 1 umpan.
 
 local N = Native
 
@@ -14,6 +15,10 @@ local SKENARIO    = "WORLD_HUMAN_STAND_FISHING"
 local PASAR = { x = -1845.09, y = -1197.11, z = 19.186, r = 2.0, nama = "Fish Market" }
 
 local sibuk, jualAt = false, 0
+local dibuka, joran, menuAt = false, nil, 0     -- pancingan sedang dibuka (dipegang), propnya, kapan menu terakhir terbuka
+local MODEL_JORAN = native.joaat("prop_fishing_rod_01")
+local TULANG_TANGAN = 60309                     -- tangan kiri, sama dengan posisi joran di skenario mancing
+local idJoran = native.alloc(4)
 local blips = {}
 local bufAir = native.alloc(4)
 FISHING = {}
@@ -135,19 +140,81 @@ local function mancing()
   sibuk = false
 end
 
--- dipakai senjata.lua: selama mancing, pancing di punggung disembunyikan
-function FISHING.sedang() return sibuk end
+local function hapusJoran()
+  if joran and ya(N.DOES_ENTITY_EXIST(joran)) then
+    N.SET_ENTITY_AS_MISSION_ENTITY(joran, true, true)
+    native.poke(idJoran, "i32", joran)
+    N.DELETE_OBJECT(idJoran)
+  end
+  joran = nil
+end
 
--- dipanggil inventory.lua saat Pancing dipakai. true = mulai mancing (inventory ditutup).
-function FISHING.mulai()
-  if sibuk or sekarat() or not ROLEPLAY.aktif() then return false end
+local function tutup(pesan)
+  dibuka = false
+  hapusJoran()
+  if pesan then notif(pesan) end
+end
+
+-- pancingan hanya bisa dipegang saat berdiri dengan tangan kosong
+local function bisaPegang(ped)
+  return not sekarat() and ya(N.IS_PED_ON_FOOT(ped)) and not ya(N.IS_PED_SWIMMING(ped)) and not ya(N.IS_PED_RAGDOLL(ped))
+end
+
+local function pasangJoran(ped)
+  if joran and ya(N.DOES_ENTITY_EXIST(joran)) and ya(N.IS_ENTITY_ATTACHED_TO_ENTITY(joran, ped)) then return end
+  hapusJoran()
+  if not ya(N.HAS_MODEL_LOADED(MODEL_JORAN)) then N.REQUEST_MODEL(MODEL_JORAN); return end
+  local o = N.CREATE_OBJECT(MODEL_JORAN, 1.0, 1.0, 1.0, false, false, false)
+  if not o or o == 0 then return end
+  N.ATTACH_ENTITY_TO_ENTITY(o, ped, N.GET_PED_BONE_INDEX(ped, TULANG_TANGAN), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+    true, true, false, false, 2, true)
+  N.SET_MODEL_AS_NO_LONGER_NEEDED(MODEL_JORAN)
+  joran = o
+end
+
+-- tiap frame selama pancingan dibuka tapi belum dilempar
+local function pegangPancing()
   local ped = me()
-  if not ya(N.IS_PED_ON_FOOT(ped)) or ya(N.IS_PED_SWIMMING(ped)) or ya(N.IS_PED_RAGDOLL(ped)) then notif("berdiri dulu untuk memancing"); return false end
+  if not bisaPegang(ped) or ya(N.IS_PED_ARMED(ped, 7)) or INVENTORY.jumlah("pancing") < 1 then return tutup("pancingan disimpan") end
+  pasangJoran(ped)
+  if INVENTORY.terbuka() or (JOB.menuTerbuka and JOB.menuTerbuka()) then menuAt = GetGameTimer(); return end
+  if jarak(PASAR) >= PASAR.r then
+    if INVENTORY.jumlah("umpan") > 0 then teks("Buka inventory, pakai Umpan untuk melempar   O: simpan pancingan", 0.5, 0.9, 0.42)
+    else teks("Tidak ada umpan, beli di Warung Umum   O: simpan pancingan", 0.5, 0.9, 0.42) end
+  end
+  -- jeda setelah menu ditutup supaya O penutup inventory tidak ikut menyimpan pancingan
+  if GetGameTimer() - menuAt > 500 and tekan(202) then tutup("pancingan disimpan") end
+end
+
+-- dipakai senjata.lua: selama pancingan dipegang / dipakai, pancing di punggung disembunyikan
+function FISHING.sedang() return sibuk or dibuka end
+
+-- dipanggil inventory.lua saat Pancing dipakai. true = pancingan dibuka / disimpan (inventory ditutup).
+function FISHING.buka()
+  if sibuk or not ROLEPLAY.aktif() then return false end
+  if dibuka then tutup("pancingan disimpan"); return true end
+  local ped = me()
+  if not bisaPegang(ped) then notif("berdiri dulu untuk memancing"); return false end
+  if INVENTORY.jumlah("pancing") < 1 then return false end
+  N.SET_CURRENT_PED_WEAPON(ped, native.joaat("WEAPON_UNARMED"), true)
+  dibuka, menuAt = true, GetGameTimer()
+  if INVENTORY.jumlah("umpan") > 0 then notif("pancingan dibuka\npasang Umpan dari inventory")
+  else notif("pancingan dibuka\nkamu tidak punya umpan") end
+  return true
+end
+
+-- dipanggil inventory.lua saat Umpan dipakai. true = umpan dipasang dan dilempar (inventory ditutup).
+function FISHING.pasangUmpan()
+  if sibuk or not ROLEPLAY.aktif() then return false end
+  if not dibuka then notif("buka pancingan dulu\nbaru pasang umpan"); return false end
+  local ped = me()
+  if not bisaPegang(ped) then notif("berdiri dulu untuk memancing"); return false end
   if INVENTORY.jumlah("pancing") < 1 then return false end
   if INVENTORY.jumlah("umpan") < 1 then notif("umpan habis\nbeli di Warung Umum"); return false end
   if not adaAir() then notif("tidak ada air di depanmu\nhadapkan badan ke air"); return false end
   if not INVENTORY.kurang("umpan", 1) then return false end
   sibuk = true
+  hapusJoran()                  -- skenario mancing membawa jorannya sendiri
   CreateThread(mancing)
   return true
 end
@@ -168,6 +235,7 @@ CreateThread(function()
         cekBlip = GetGameTimer() + 3000
         pasangBlip(1, PASAR, 356, 75)
       end
+      if dibuka and not sibuk then pegangPancing() end
       if not sibuk and not sekarat() and not INVENTORY.terbuka() and not (JOB.menuTerbuka and JOB.menuTerbuka())
          and not ya(N.IS_PED_IN_ANY_VEHICLE(me(), false)) then
         local d = jarak(PASAR)
@@ -179,6 +247,7 @@ CreateThread(function()
       end
     else
       sibuk = false
+      if dibuka then tutup() end
     end
     Wait(0)
   end
