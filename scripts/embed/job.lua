@@ -180,6 +180,9 @@ local WARUNG_BARANG = {
   { kode = "ponsel",     nama = "HP",          harga = 3000, lapar = 0,  haus = 0 },
   { kode = "pancing",    nama = "Pancing",     harga = 500,   lapar = 0,  haus = 0 },
   { kode = "umpan",      nama = "Umpan",       harga = 20,    lapar = 0,  haus = 0 },
+  { kode = "kembangapi1", nama = "Kembang Api Kecil",  harga = 500,  lapar = 0,  haus = 0 },
+  { kode = "kembangapi2", nama = "Kembang Api Sedang", harga = 2500, lapar = 0,  haus = 0 },
+  { kode = "kembangapi3", nama = "Kembang Api Besar",  harga = 7500, lapar = 0,  haus = 0 },
   -- hanyaKosong = id job: barang cuma muncul kalau TIDAK ADA pemain job itu yang duty (2 = Mechanic, 3 = Medis)
   { kode = "perban",       nama = "Perban",        harga = 250,   lapar = 0, haus = 0, hanyaKosong = 3 },
   { kode = "kitperbaikan", nama = "Kit Perbaikan", harga = 15000, lapar = 0, haus = 0, hanyaKosong = 2 },
@@ -688,6 +691,8 @@ function JOB.pesan(isi, dari)
     if SUARA then SUARA.terima(dari, t[2]) end
   elseif cmd == "radio_ptt" then                            -- radio.lua: bunyi radio saat teman bicara
     if RADIO then RADIO.bicaraTeman(tonumber(t[2]), t[3] == "1") end
+  elseif cmd == "kembangapi" then                       -- kembang_api.lua: kembang api pemain lain
+    if KEMBANGAPI then KEMBANGAPI.teman(t[2], tonumber(t[3]), tonumber(t[4]), tonumber(t[5])) end
   elseif cmd == "kunci_mobil" then                      -- lucky_menu.lua: bunyi kunci mobil pemain lain
     if KUNCI_SUARA then KUNCI_SUARA.teman(tonumber(t[2]), tonumber(t[3])) end
   elseif cmd == "dorong_mobil" then                     -- lucky_menu.lua: mobil parkir didorong pemain lain
