@@ -248,6 +248,10 @@ ROLEPLAY.perintah = function(isi)
     local n = math.max(0, math.min(math.floor(tonumber(a)), 100000000))
     if cmd == "addmoney" and JOB.tambahUang then JOB.tambahUang(n); native.notify("admin menambah uangmu\n+$" .. n)
     elseif cmd == "setmoney" and JOB.setUang then JOB.setUang(n); native.notify("admin mengatur uangmu\n$" .. n) end
+  elseif (cmd == "addbank" or cmd == "setbank") and tonumber(a) and BANK then
+    local n = math.max(0, math.min(math.floor(tonumber(a)), 100000000))
+    if cmd == "addbank" then BANK.tambah(n); native.notify("admin menambah saldo bankmu\n+$" .. n)
+    elseif BANK.atur then BANK.atur(n); native.notify("admin mengatur saldo bankmu\n$" .. n) end
   elseif cmd == "hapusinv" and a then
     if INVENTORY and INVENTORY.hapusAdmin then INVENTORY.hapusAdmin(a); native.notify("admin menghapus isi inventorymu") end
   elseif cmd == "giveitem" and a and tonumber(b) then
