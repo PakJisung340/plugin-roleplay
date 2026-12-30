@@ -24,6 +24,7 @@ kematian.lua
 job_titik.lua
 job.lua
 pekerjaan.lua
+fishing.lua
 bus.lua
 rampok.lua
 bank.lua
