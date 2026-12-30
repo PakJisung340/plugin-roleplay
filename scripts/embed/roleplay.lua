@@ -441,6 +441,16 @@ function ROLEPLAY.sapuEkspedisi(x, y, z)
   end
 end
 
+-- kendaraan yang tidak boleh disapu: pribadi & dinas tercatat, mobil terakhirku, salinan milik pemain lain
+function ROLEPLAY.kendaraanDijaga()
+  local t = {}
+  for _, m in ipairs((DUNIA and DUNIA.semua and DUNIA.semua()) or {}) do t[m[1]] = true end
+  for _, k in ipairs(ROLEPLAY.parkir or {}) do t[k.veh] = true end
+  for _, m in ipairs((ROLEPLAY.mobilTeman and ROLEPLAY.mobilTeman()) or {}) do t[m[2]] = true end
+  if ROLEPLAY.mobilKu then t[ROLEPLAY.mobilKu.e] = true end
+  return t
+end
+
 -- Sapuan satu per satu untuk NPC yang lolos dari CLEAR_AREA: pejalan kaki, dan kendaraan yang disetir NPC (termasuk
 -- taksi). Ped / kendaraan buatan script (pemain lain, petugas toko, medis, job) = "mission entity" dan tidak disentuh.
 function ROLEPLAY.sapuNpc()
@@ -468,6 +478,7 @@ function ROLEPLAY.sapuNpc()
   ROLEPLAY.bufDaftar = ROLEPLAY.bufDaftar or native.alloc((MAKS * 2 + 2) * 4)
   local me = N.PLAYER_PED_ID()
   local punyaku = N.GET_VEHICLE_PED_IS_IN(me, true)
+  local dipakai = ROLEPLAY.kendaraanDijaga()
   -- semua kendaraan yang bukan buatan plugin dihapus: terparkir maupun disetir NPC, termasuk kendaraan skrip bawaan
   -- game (mission entity). Aman: buatan plugin, mobil pribadi tercatat, mobilku, dan yang berisi pemain.
   local function berisiPemain(v)
@@ -478,7 +489,7 @@ function ROLEPLAY.sapuNpc()
     return false
   end
   for _, v in ipairs(daftar(N.GET_PED_NEARBY_VEHICLES, me, ROLEPLAY.bufDaftar)) do
-    if v and v ~= 0 and v ~= punyaku and benar(N.DOES_ENTITY_EXIST(v))
+    if v and v ~= 0 and v ~= punyaku and not dipakai[v] and benar(N.DOES_ENTITY_EXIST(v))
        and KENDARAAN_PLUGIN[v] ~= N.GET_ENTITY_MODEL(v) and not (DUNIA and DUNIA.tercatat and DUNIA.tercatat(v))
        and not berisiPemain(v) then
       for kursi = -1, 6 do
@@ -506,11 +517,12 @@ function ROLEPLAY.sapuHeli()
   local me = N.PLAYER_PED_ID()
   local punyaku = N.GET_VEHICLE_PED_IS_IN(me, true)
   local x, y, z = N.GET_ENTITY_COORDS(me, true)
+  local dipakai = ROLEPLAY.kendaraanDijaga()
   for nama in ([[frogger frogger2 maverick buzzard buzzard2 swift swift2 supervolito supervolito2 volatus polmav]]):gmatch("%S+") do
     local model = native.joaat(nama)
     for _, flag in ipairs({ 127, 16384 }) do          -- 16384: pencarian yang ikut menemukan helikopter
       local v = N.GET_CLOSEST_VEHICLE(x, y, z, 300.0, model, flag)
-      if v and v ~= 0 and v ~= punyaku and benar(N.DOES_ENTITY_EXIST(v))
+      if v and v ~= 0 and v ~= punyaku and not dipakai[v] and benar(N.DOES_ENTITY_EXIST(v))
          and KENDARAAN_PLUGIN[v] ~= N.GET_ENTITY_MODEL(v) and not (DUNIA and DUNIA.tercatat and DUNIA.tercatat(v)) then
         local pilot = N.GET_PED_IN_VEHICLE_SEAT(v, -1)
         local adaPilot = pilot and pilot ~= 0
