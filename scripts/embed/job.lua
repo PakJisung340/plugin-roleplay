@@ -521,7 +521,7 @@ local function dutyOff()
   end
   if ada(muatan) then N.DETACH_ENTITY(muatan, true, true) end
   muatan = nil
-  hapusKendaraan()
+  -- kendaraan dinas SENGAJA tidak dihapus: tetap di tempat sampai disimpan atau diganti yang baru
 end
 
 local function ambilJob(id)
