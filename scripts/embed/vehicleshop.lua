@@ -261,6 +261,7 @@ for _, v in ipairs(KENDARAAN) do OLEH[hash(v.model)] = v end
 
 local milik = {}                     -- { {model = hash, plat = angka, warna = primer*1000+sekunder}, ... }
 local termuat = false
+local menjual = false       -- sedang proses jual kendaraan ke pemain lain
 
 local function simpanMilik() ROLEPLAY.simpanKend(milik) end
 
@@ -686,7 +687,7 @@ local function siapkanInterior()
 end
 
 VEHICLESHOP = {}
-function VEHICLESHOP.terbuka() return menu ~= nil or sedangBelanja end
+function VEHICLESHOP.terbuka() return menu ~= nil or sedangBelanja or menjual end
 function VEHICLESHOP.milik() return milik end
 -- dipakai garasi.lua (garasi hanya menerima kendaraan yang tercatat di daftar milik ini)
 function VEHICLESHOP.simpan() simpanMilik() end
@@ -775,6 +776,150 @@ function VEHICLESHOP.angkaKePlat(n)       -- kebalikan platKeAngka: angka -> "AB
   local t = ""
   for _ = 1, C.PlateLetters do t = string.char(65 + h % 26) .. t; h = h // 26 end
   return t .. (C.PlateUseSpace and " " or "") .. string.format("%0" .. C.PlateNumbers .. "d", d)
+end
+
+---------------------------------------------------------------- jual kendaraan pribadi ke pemain lain (R3 > Jual)
+-- Penjual: "jual_mobil <model> <plat> <warna> <bbm> <rsk>"  ->  pembeli menambah ke daftar miliknya, lalu membalas
+-- "jual_ok <plat>" (atau "jual_tolak <plat> <alasan>"). relay.py memindahkan pemilik mobil di dunia saat melihat jual_ok.
+local menunggu = {}          -- plat -> { id = pembeli, nama = , k = entri milik } (belum dibalas)
+local diterima = {}          -- plat -> id penjual (kiriman ulang paket tidak menambah dua kali)
+
+local function teksLayar(str, y, skala)
+  N.SET_TEXT_FONT(4); N.SET_TEXT_SCALE(skala, skala); N.SET_TEXT_COLOUR(255, 255, 255, 255)
+  N.SET_TEXT_CENTRE(true); N.SET_TEXT_OUTLINE()
+  N.BEGIN_TEXT_COMMAND_DISPLAY_TEXT("STRING")
+  N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(str)
+  N.END_TEXT_COMMAND_DISPLAY_TEXT(0.5, y)
+end
+
+local function ketikId()
+  N.DISPLAY_ONSCREEN_KEYBOARD(0, "FMMC_KEY_TIP8", "", "", "", "", "", 4)
+  local status = 0
+  while status == 0 do
+    N.DISABLE_ALL_CONTROL_ACTIONS(0)
+    teksLayar("Ketik ID pemain yang menerima kendaraan", 0.10, 0.45)
+    Wait(0)
+    status = N.UPDATE_ONSCREEN_KEYBOARD()
+  end
+  if status ~= 1 then return nil end
+  return math.tointeger(tonumber(tostring(N.GET_ONSCREEN_KEYBOARD_RESULT()):match("^%s*(%d+)%s*$")))
+end
+
+local function cariPemain(no)
+  local versi = ROLEPLAY.versiDaftar()
+  ROLEPLAY.mintaDaftar()
+  local t = GetGameTimer()
+  while ROLEPLAY.versiDaftar() == versi and GetGameTimer() - t < 3000 do Wait(50) end
+  if ROLEPLAY.versiDaftar() == versi then return nil, "server tidak merespons" end
+  for _, p in ipairs(ROLEPLAY.daftar() or {}) do
+    if p.no == no then return p end
+  end
+  return nil, "tidak ada pemain online dengan ID " .. no
+end
+
+local function konfirmasi(judul, ket)
+  local t = GetGameTimer()
+  while aktif() do
+    N.DISABLE_ALL_CONTROL_ACTIONS(0)
+    N.DRAW_RECT(0.5, 0.5, 0.52, 0.18, 0, 0, 0, 210)
+    teksLayar(judul, 0.43, 0.45)
+    teksLayar(ket, 0.485, 0.36)
+    teksLayar("X: Jual     O: Batal", 0.54, 0.34)
+    if GetGameTimer() - t > 300 then
+      if ya(N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 201)) then return true end
+      if ya(N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 202)) then return false end
+    end
+    Wait(0)
+  end
+  return false
+end
+
+-- kendaraan yang sedang kunaiki -> entri milik (nil = bukan kendaraan pribadiku)
+local function milikDinaiki()
+  local ped = me()
+  if not ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) then return nil, "Naik ke kendaraan pribadimu dulu" end
+  local v = N.GET_VEHICLE_PED_IS_IN(ped, false)
+  local angka = platKeAngka(platKendaraan(v))
+  local idx = angka and cariMilik(angka, N.GET_ENTITY_MODEL(v))
+  if not idx then return nil, L.not_yours end
+  return milik[idx]
+end
+
+local function prosesJual()
+  local k, galat = milikDinaiki()
+  if not k then lapor(galat); return end
+  if menunggu[k.plat] then lapor("penjualan kendaraan ini masih diproses") end
+  local no = ketikId()
+  if not no then return end
+  local p, salah = cariPemain(no)
+  if not p then lapor(salah); return end
+  local nama = (VEHICLESHOP.dataModel(k.model) or {}).name or "Kendaraan"
+  local plat = VEHICLESHOP.angkaKePlat(k.plat)
+  if not konfirmasi("Jual " .. nama .. " (" .. plat .. ")", "ke [" .. no .. "] " .. p.nama .. "  -  kepemilikan langsung pindah") then return end
+  k, galat = milikDinaiki()                              -- dicek lagi: bisa sudah turun selagi mengetik
+  if not k or VEHICLESHOP.angkaKePlat(k.plat) ~= plat then lapor(galat or "kendaraan berubah, batal"); return end
+  local angka = k.plat
+  local bbm = (BENSIN and BENSIN.dapat and BENSIN.dapat(N.GET_VEHICLE_PED_IS_IN(me(), false))) or k.bbm or 100
+  menunggu[angka] = { id = p.id, nama = p.nama, k = k }
+  local paket = string.format("jual_mobil %d %d %d %d %s", k.model, angka, k.warna or 0, math.floor(bbm), k.rsk or "-")
+  for _ = 1, 5 do                                        -- diulang: paket UDP bisa hilang
+    if not menunggu[angka] then return end
+    ROLEPLAY.kirimJob(paket, p.id)
+    local t = GetGameTimer()
+    while menunggu[angka] and GetGameTimer() - t < 1200 do Wait(100) end
+  end
+  if menunggu[angka] then lapor("tidak ada balasan dari " .. p.nama .. "\ncek lagi garasimu sebentar lagi") end
+end
+
+function VEHICLESHOP.jualPemain()
+  if menjual or not aktif() or not termuat then return end
+  menjual = true
+  CreateThread(function()
+    local ok, err = pcall(prosesJual)
+    if not ok then log("vehicleshop: galat jual: " .. tostring(err)) end
+    menjual = false
+  end)
+end
+
+-- dipanggil job.lua: aku yang menerima kendaraan
+function VEHICLESHOP.terimaJual(t, dari)
+  local model, angka = math.tointeger(tonumber(t[2])), math.tointeger(tonumber(t[3]))
+  if not (model and angka and dari and termuat) then return end
+  local function balas(s) ROLEPLAY.kirimJob(s, dari) end
+  if diterima[angka] == dari and cariMilik(angka, model) then balas("jual_ok " .. angka); return end
+  if platDipakai(angka) then balas("jual_tolak " .. angka .. " plat"); return end
+  if #milik >= KEND_MAKS then
+    balas("jual_tolak " .. angka .. " penuh")
+    lapor(string.format(L.garasi_penuh, KEND_MAKS))
+    return
+  end
+  milik[#milik + 1] = { model = model, plat = angka, warna = math.tointeger(tonumber(t[4])) or 0,
+                        bbm = tonumber(t[5]), rsk = (t[6] ~= "-") and t[6] or nil, luar = 1 }
+  diLuar[angka] = 0                                      -- mobilnya masih di luar garasi
+  diterima[angka] = dari
+  simpanMilik()
+  if DUNIA and DUNIA.milikUbah then DUNIA.milikUbah(angka, true) end
+  balas("jual_ok " .. angka)
+  lapor(string.format(L.vehicle_belongs, VEHICLESHOP.angkaKePlat(angka)))
+end
+
+-- dipanggil job.lua: balasan dari penerima
+function VEHICLESHOP.balasanJual(cmd, t, dari)
+  local angka = math.tointeger(tonumber(t[2]))
+  local m = angka and menunggu[angka]
+  if not (m and m.id == dari) then return end
+  menunggu[angka] = nil
+  if cmd == "jual_tolak" then
+    lapor("gagal: " .. (t[3] == "penuh" and ("garasi " .. m.nama .. " penuh") or (m.nama .. " sudah punya plat yang sama")))
+    return
+  end
+  local idx = cariMilik(angka, m.k.model)
+  if idx then table.remove(milik, idx) end
+  diLuar[angka] = nil
+  diterima[angka] = nil
+  simpanMilik()
+  if DUNIA and DUNIA.milikUbah then DUNIA.milikUbah(angka, false) end
+  lapor("kendaraan " .. VEHICLESHOP.angkaKePlat(angka) .. " sekarang milik " .. m.nama)
 end
 
 ---------------------------------------------------------------- loop utama
