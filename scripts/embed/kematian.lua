@@ -11,7 +11,7 @@
 
 local N = Native
 
-local SEKARAT_DETIK = 180     -- lama menunggu medis sebelum koma
+local SEKARAT_DETIK = 300     -- lama menunggu medis sebelum koma (5 menit)
 local BLUR_MS       = 1000    -- lama layar menjadi blur saat mulai sekarat
 local RAGDOLL_MS    = 2500    -- lama jatuh sebelum berbaring
 local AMBANG_HP     = 101     -- HP segini atau kurang dianggap mati (HP pemain: 100 = mati)
@@ -248,7 +248,14 @@ local function bersihkan(ped)
   KEMATIAN.sekarat = false
 end
 
-local function koma()
+-- koma: semua item dan senjata di inventory hilang. Uang tidak disentuh (disimpan job.lua)
+local function hilangkanBarang()
+  if INVENTORY and INVENTORY.hapusAdmin then INVENTORY.hapusAdmin("semua") end
+end
+
+-- px, py: tempat pingsan (dipakai saat koma karena keluar server); kosong = posisi sekarang
+local function koma(px, py)
+  hilangkanBarang()                                      -- paling dulu: keluar server di tengah transisi tidak menyelamatkan barang
   hapusDokter(0)
   N.TRIGGER_SCREENBLUR_FADE_OUT(1500)
   N.DO_SCREEN_FADE_OUT(1500)
@@ -258,7 +265,7 @@ local function koma()
 
   local ped = me()
   local x, y = N.GET_ENTITY_COORDS(ped, true)
-  local rs = terdekat(x, y)
+  local rs = terdekat(px or x, py or y)
   N.CLEAR_PED_TASKS_IMMEDIATELY(ped)
   N.FREEZE_ENTITY_POSITION(ped, true)
   N.SET_ENTITY_COORDS_NO_OFFSET(ped, rs.x, rs.y, rs.z, false, false, false)
@@ -278,7 +285,7 @@ local function koma()
   Wait(1200)                                             -- layar tetap hitam sebentar
   gelapMulai = GetGameTimer()
   N.DO_SCREEN_FADE_IN(1500)
-  native.notify("kamu sadar di " .. rs.nama)
+  native.notify("kamu sadar di " .. rs.nama .. "\nbarang di inventory hilang, uang tetap")
   log("kematian: koma, dipindah ke " .. rs.nama)
 end
 
@@ -415,6 +422,20 @@ local function sekarat()
     return
   end
   koma()
+end
+
+-- relay: pemain keluar server saat sekarat, jadi begitu masuk lagi langsung koma. Relay mengulang perintah sampai dijawab "koma_ok"
+local sedangKoma = false
+function KEMATIAN.komaPaksa(x, y)
+  if sedangKoma or KEMATIAN.sekarat or not aktif() then return end
+  if not (ROLEPLAY.siap() and INVENTORY and INVENTORY.sudahDimuat) then return end   -- tunggu karakter dan inventory termuat
+  sedangKoma = true
+  CreateThread(function()
+    local ok, e = pcall(koma, x, y)
+    if ok then ROLEPLAY.kirimJob("koma_ok", "~") else log("kematian: " .. tostring(e)) end
+    Wait(3000)
+    sedangKoma = false
+  end)
 end
 
 CreateThread(function()
