@@ -1606,6 +1606,8 @@ local PINTU_TOKO = {
   "p_jewel_door_l", "p_jewel_door_r1",
   -- kantor polisi Mission Row
   "v_ilev_rc_door2", "v_ilev_ph_gendoor002", "v_ilev_ph_gendoor005", "v_ilev_ph_cellgate", "v_ilev_gtdoor",
+  -- Mission Row: pintu depan, ruang loker, senjata, dan pintu belakang
+  "v_ilev_ph_door01", "v_ilev_ph_door002", "v_ilev_ph_gendoor004", "v_ilev_ph_gendoor006", "v_ilev_arm_secdoor", "v_ilev_gtdoor02",
 }
 
 -- Pintu MLO buatan sendiri (car dealer dll.) memakai nama model yang tidak ada di daftar atas.
@@ -1619,6 +1621,7 @@ local PINTU_KUSTOM = {
 local AREA_PINTU_AUTO = {            -- { x, y, z, radius meter }
   { -33.7, -1102.0, 25.4, 80.0 },    -- car dealer (sama dengan vehicleshop.lua: ShopEntering)
   { 1109.14, -2007.87, 30.0, 60.0 },   -- peleburan penambang (pekerjaan.lua)
+  { 455.0, -990.0, 28.0, 45.0 },      -- kantor polisi Mission Row (loker dan penjara bawah)
   -- rumah sakit (koordinat sama dengan kematian.lua)
   { 341.0, -1397.3, 32.5, 80.0 },      -- Central Los Santos
   { 298.6, -584.5, 43.26, 80.0 },      -- Pillbox Hill
