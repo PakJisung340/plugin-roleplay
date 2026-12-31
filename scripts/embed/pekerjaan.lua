@@ -903,18 +903,28 @@ end
 -- = false) lalu IPL-nya diminta. Dimuat tiap PS4 sendiri (tidak disinkronkan), jadi harus dicek ulang: dipasang lagi kalau
 -- peta berganti (ON_ENTER_MP dari casino / cayo / motel / rumah), interiornya belum siap, dan sekali lagi saat sudah dekat.
 local LEBUR = { x = 1087.195, y = -1988.445, z = 28.649 }
-local leburId, leburPeta, leburDekat, leburCoba, leburAt = nil, nil, false, 0, 0
+local leburId, leburPeta, leburDekat, leburAt = nil, nil, false, 0
 
 local function bukaLebur(id)
   pcall(function() N.CAP_INTERIOR(id, false) end)   -- tidak tersedia di 1.59
   N.DISABLE_INTERIOR(id, false)
   N.REQUEST_IPL("v_foundry")
-  local t = GetGameTimer()
-  while not ya(N.IS_IPL_ACTIVE("v_foundry")) and GetGameTimer() - t < 5000 do Wait(0) end
   N.PIN_INTERIOR_IN_MEMORY(id)
   N.REFRESH_INTERIOR(id)
+  Wait(1000)
   log("pekerjaan: interior v_foundry = " .. tostring(id) .. " ipl=" .. tostring(ya(N.IS_IPL_ACTIVE("v_foundry")))
-      .. " siap=" .. tostring(ya(N.IS_INTERIOR_READY(id))))
+      .. " siap=" .. tostring(ya(N.IS_INTERIOR_READY(id))) .. " mati=" .. tostring(ya(N.IS_INTERIOR_DISABLED(id)))
+      .. " peta=" .. tostring(PETA_VERSI))
+end
+
+-- PETA_VERSI naik tiap ada script yang memuat peta online, supaya interior di bawah dipasang ulang
+PETA_VERSI = PETA_VERSI or 0
+do
+  local asli = N.ON_ENTER_MP
+  N.ON_ENTER_MP = function(...)
+    PETA_VERSI = PETA_VERSI + 1
+    return asli(...)
+  end
 end
 
 CreateThread(function()
@@ -926,15 +936,14 @@ CreateThread(function()
         if j2 > 200.0 ^ 2 then leburId, leburDekat = nil, false; return end
         local id = N.GET_INTERIOR_AT_COORDS(LEBUR.x, LEBUR.y, LEBUR.z) or 0
         if id == 0 then N.REQUEST_IPL("v_foundry"); leburId = nil; return end   -- belum ter-stream: coba lagi
-        local now, dekat = GetGameTimer(), j2 < 60.0 ^ 2
+        local now, dekat = GetGameTimer(), j2 < 80.0 ^ 2
         local baru = id ~= leburId or leburPeta ~= PETA_VERSI
-        if baru then leburCoba = 0 end
+        -- selama masih di dekatnya dan interiornya belum jadi, dicoba terus (tiap 6 detik), tidak berhenti setelah 5x.
+        -- Yang sudah siap tidak disegarkan lagi, supaya tidak berkedip.
         local belumSiap = ya(N.IS_INTERIOR_DISABLED(id)) or not ya(N.IS_INTERIOR_READY(id))
-        -- dibatasi 5x dengan jeda, supaya interior tidak disegarkan terus-menerus
-        local ulang = belumSiap and leburCoba < 5 and now - leburAt >= 9000
+        local ulang = dekat and belumSiap and now - leburAt >= 6000
         if baru or ulang or (dekat and not leburDekat) then
           leburId, leburPeta, leburAt = id, PETA_VERSI, now
-          if ulang then leburCoba = leburCoba + 1 end
           bukaLebur(id)
         end
         leburDekat = dekat
