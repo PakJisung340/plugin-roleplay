@@ -2415,6 +2415,7 @@ end
 function ROLEPLAY.simpanSenjata(t)
   senjataNow = {}
   for k, n in pairs(t or {}) do senjataNow[k] = n end
+  senjataAwal = senjataNow              -- pemulihan setelah sekarat memakai daftar terbaru, bukan daftar saat masuk
   if not (aktif and curSkin and idPemain) then return end
   ROLEPLAY._kirimSimpan(idPemain, encodeSkin(curMale, curSkin))
 end
