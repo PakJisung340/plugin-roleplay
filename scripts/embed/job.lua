@@ -696,6 +696,10 @@ function JOB.pesan(isi, dari)
     if RADIO then RADIO.bicaraTeman(tonumber(t[2]), t[3] == "1") end
   elseif cmd == "kembangapi" then                       -- kembang_api.lua: kembang api pemain lain
     if KEMBANGAPI then KEMBANGAPI.teman(t[2], tonumber(t[3]), tonumber(t[4]), tonumber(t[5])) end
+  elseif cmd == "jual_mobil" then                        -- vehicleshop.lua: pemain lain menjual kendaraan kepadaku
+    if VEHICLESHOP and VEHICLESHOP.terimaJual then VEHICLESHOP.terimaJual(t, dari) end
+  elseif cmd == "jual_ok" or cmd == "jual_tolak" then
+    if VEHICLESHOP and VEHICLESHOP.balasanJual then VEHICLESHOP.balasanJual(cmd, t, dari) end
   elseif cmd == "kunci_mobil" then                      -- lucky_menu.lua: bunyi kunci mobil pemain lain
     if KUNCI_SUARA then KUNCI_SUARA.teman(tonumber(t[2]), tonumber(t[3])) end
   elseif cmd == "dorong_mobil" then                     -- lucky_menu.lua: mobil parkir didorong pemain lain
