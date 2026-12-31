@@ -5,6 +5,7 @@ pausemenu.lua
 watermark.lua
 notif.lua
 hud.lua
+identitas.lua
 roleplay.lua
 anticheat.lua
 headset.lua
