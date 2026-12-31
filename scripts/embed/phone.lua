@@ -1945,6 +1945,7 @@ local LAYAR = {
 
 local function bisaBuka()
   if not aktif() or sekarat() then return false end
+  if MDT and MDT.terbuka() then return false end
   if BANK and BANK.terbuka and BANK.terbuka() then return false end
   if INVENTORY and INVENTORY.terbuka and INVENTORY.terbuka() then return false end
   if PERLU_PONSEL and INVENTORY and INVENTORY.jumlah and INVENTORY.jumlah("ponsel") < 1 and not panggil then
