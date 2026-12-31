@@ -2188,7 +2188,7 @@ end)
 -- Kontrol 27 (telepon bawaan game, juga D-pad atas) dimatikan supaya telepon bawaan game tidak ikut terbuka.
 -- Daftar semua menu / layar penuh milik skrip lain. Selama salah satu terbuka, D-pad atas TIDAK membuka ponsel
 -- (D-pad atas dipakai menu-menu itu untuk memilih). Menu baru: tambahkan satu baris di tabel MENU_LAIN.
-local MENU_LAIN = {
+local MENU_LAIN = { { "BOOMBOX", "terbuka" },
   { "INVENTORY", "terbuka" }, { "LUCKY_MENU", "terbuka" }, { "BANK", "terbuka" }, { "GARASI", "terbuka" },
   { "JISUNG_ADMIN", "terbuka" }, { "JOB", "menuTerbuka" }, { "SIM", "terbuka" }, { "TATO", "terbuka" },
   { "TOKO_BAJU", "terbuka" }, { "BARBERSHOP", "terbuka" }, { "TOKO_SENJATA", "terbuka" }, { "VEHICLESHOP", "terbuka" }, { "SCOREBOARD", "terbuka" },
