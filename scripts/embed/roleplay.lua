@@ -1674,6 +1674,7 @@ local function bukaPintuDihadap(ped, x, y, z)
   if not ok and not pintuTercatat.galat then pintuTercatat.galat = true; log("[pintu] galat: " .. tostring(err)) end
 end
 
+local rsSegarLagi = 0
 local function unlockShops()
   local ped = N.PLAYER_PED_ID()
   local x, y, z = N.GET_ENTITY_COORDS(ped, true)
@@ -1686,13 +1687,22 @@ local function unlockShops()
   end
   bukaPintuDihadap(ped, x, y, z)
   -- rumah sakit Pillbox Hill: interior bawaan GTA (IPL story mode, tanpa ON_ENTER_MP). Dimuat saat dekat.
-  if (x - 307.17) ^ 2 + (y + 590.81) ^ 2 < 200.0 ^ 2 and (truthy_ya(N.IS_IPL_ACTIVE("rc12b_default"))
-      or not truthy_ya(N.IS_IPL_ACTIVE("rc12b_hospitalinterior"))) then
-    N.REMOVE_IPL("rc12b_default")         -- tampak luar berpintu tertutup
-    N.REQUEST_IPL("rc12b_hospitalinterior")
-    local id = N.GET_INTERIOR_AT_COORDS(307.17, -590.81, 43.28)
-    if id and id ~= 0 then N.REFRESH_INTERIOR(id) end
-    log("[rumahsakit] IPL Pillbox dimuat, interior = " .. tostring(id))
+  if (x - 307.17) ^ 2 + (y + 590.81) ^ 2 < 200.0 ^ 2 then
+    local ubah = false
+    -- cabut semua tampak luar berpintu tertutup, bukan hanya rc12b_default
+    for _, nama in ipairs({ "rc12b_default", "rc12b_fixed", "rc12b_destroyed" }) do
+      if truthy_ya(N.IS_IPL_ACTIVE(nama)) then N.REMOVE_IPL(nama); ubah = true; log("[rumahsakit] cabut " .. nama) end
+    end
+    if not truthy_ya(N.IS_IPL_ACTIVE("rc12b_hospitalinterior")) then
+      N.REQUEST_IPL("rc12b_hospitalinterior"); ubah = true
+    end
+    -- jeda 15 detik: interior tidak boleh disegarkan terus-menerus (berkedip)
+    if ubah and GetGameTimer() >= rsSegarLagi then
+      rsSegarLagi = GetGameTimer() + 15000
+      local id = N.GET_INTERIOR_AT_COORDS(307.17, -590.81, 43.28)
+      if id and id ~= 0 then N.REFRESH_INTERIOR(id) end
+      log("[rumahsakit] IPL Pillbox diperbarui, interior = " .. tostring(id))
+    end
   end
   -- toko perhiasan Vangelico: interiornya IPL, dimuat saat dekat (dicek ulang karena peta bisa berganti di tengah sesi)
   if (x + 630.07) ^ 2 + (y + 236.33) ^ 2 < 200.0 ^ 2 and not truthy_ya(N.IS_IPL_ACTIVE("post_hiest_unload")) then
