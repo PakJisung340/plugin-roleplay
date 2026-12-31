@@ -2008,12 +2008,21 @@ function GH.segarBaju(kunci, ambil)
         end
         p, v = ambil()                              -- bisa berubah selama menunggu
         if not (p and v and exists(p)) then break end
+        local r = N.HAS_PED_PRELOAD_VARIATION_DATA_FINISHED(p)
+        if r == true or (type(r) == "number" and r ~= 0) then     -- belum termuat: coba lagi di putaran berikutnya
+        -- lepas-pasang baju terlihat seperti kedip: cukup SEKALI untuk ped + baju yang sama
+        local tanda = p .. "/" .. v.torso_1 .. "/" .. v.torso_2
+        GH.sudahSegar = GH.sudahSegar or {}
+        if GH.sudahSegar[kunci] == tanda then N.RELEASE_PED_PRELOAD_VARIATION_DATA(p); break end
         N.SET_PED_COMPONENT_VARIATION(p, 11, 15, 0, 2)
         Wait(100)
         p, v = ambil()
         if not (p and v and exists(p)) then break end
         N.SET_PED_COMPONENT_VARIATION(p, 11, v.torso_1, v.torso_2, 2)
         N.RELEASE_PED_PRELOAD_VARIATION_DATA(p)
+        GH.sudahSegar[kunci] = tanda
+        break
+        end
       end
     end
   end)
