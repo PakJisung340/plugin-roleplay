@@ -161,6 +161,9 @@ local function pincangOff()
   N.RESET_PED_STRAFE_CLIPSET(ped)
 end
 
+-- dipakai status.lua: efek mabuk tidak menimpa gaya jalan jongkok / pincang
+function GERAK_GAYA_KHUSUS() return jongkok or pincang end
+
 ---------------------------------------------------------------- jongkok (L3)
 local function jongkokOn()
   N.REQUEST_ANIM_SET(SET_JONGKOK)
