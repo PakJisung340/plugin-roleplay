@@ -69,6 +69,47 @@ local function muatAnim(dict)
   return ya(N.HAS_ANIM_DICT_LOADED(dict))
 end
 
+---------------------------------------------------------------- tangga
+-- Pengirim: selama memanjat tangga (task game CTaskClimbLadder) dikirim lewat field "kerja" di paket G, jadi relay.py tidak
+-- berubah. Penerima: klip naik / turun / diam dipilih dari kecepatan vertikal pemain itu; posisinya diikuti roleplay.lua.
+local TANGGA = { task = 1, dict = "laddersbase", kirim = "a:laddersbase:climb_up:1" }
+
+function TANGGA.aku()
+  local ped = me()
+  return not ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) and ya(N.GET_IS_TASK_ACTIVE(ped, TANGGA.task))
+end
+
+function TANGGA.lepas(S, ped, P)
+  if P then P.tangga = nil end
+  if not S.tangga then return end
+  if ped and ya(N.DOES_ENTITY_EXIST(ped)) then
+    N.FREEZE_ENTITY_POSITION(ped, false)
+    N.STOP_ANIM_TASK(ped, TANGGA.dict, S.tangga, 2.0)
+  end
+  S.tangga, S.tanggaAt = nil, nil
+  if P then P.lastTask = 0 end
+end
+
+function TANGGA.teman(S, ped, P)
+  if not (P and P.remote) then return end
+  -- kecepatan vertikal dari perubahan ketinggian kiriman (kecepatan dari game bisa 0 saat memanjat)
+  local r = P.remote
+  if not S.tanggaAt or r.at - S.tanggaAt >= 100 then
+    S.vz = (S.tanggaAt and r.at - S.tanggaAt < 1000) and (r.z - S.tanggaZ) * 1000.0 / (r.at - S.tanggaAt) or (r.vz or 0.0)
+    S.tanggaZ, S.tanggaAt = r.z, r.at
+  end
+  local vz = GetGameTimer() - r.at > 600 and 0.0 or S.vz
+  local klip = vz > 0.15 and "climb_up" or (vz < -2.5 and "slide_climb_down") or (vz < -0.15 and "climb_down") or "base_left_hand_up"
+  if not muatAnim(TANGGA.dict) then return end
+  if not S.tangga then N.CLEAR_PED_TASKS(ped) end          -- hentikan task jalan yang masih tersisa
+  P.tangga = true
+  N.FREEZE_ENTITY_POSITION(ped, true)                      -- tidak ditarik gravitasi; posisi diatur roleplay.lua
+  if S.tangga ~= klip or not ya(N.IS_ENTITY_PLAYING_ANIM(ped, TANGGA.dict, klip, 3)) then
+    S.tangga = klip
+    N.TASK_PLAY_ANIM(ped, TANGGA.dict, klip, 8.0, -8.0, -1, 1, 0.0, false, false, false)
+  end
+end
+
 ---------------------------------------------------------------- gerak mulut
 local function mulutOn(ped)
   N.REQUEST_ANIM_DICT(DICT_MULUT)
@@ -461,7 +502,10 @@ CreateThread(function()                  -- ped pemain lain hilang: propnya ikut
   end
 end)
 
-local function kerjaSaya() return kerjaSaya_ or ANIMSYNC.deteksi() or "-" end
+local function kerjaSaya()
+  if TANGGA.aku() then return TANGGA.kirim end
+  return kerjaSaya_ or ANIMSYNC.deteksi() or "-"
+end
 
 local function emoteSaya()
   local e = LUCKY_MENU and LUCKY_MENU.emote and LUCKY_MENU.emote() or nil
@@ -473,7 +517,7 @@ end
 local function gerakSaya()
   local ped = me()
   local l, p, r, g, s = 0, 0, 0, 0, 0
-  if not ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) then
+  if not ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) and not TANGGA.aku() then
     l = ya(N.IS_PED_JUMPING(ped)) and 1 or 0
     p = (ya(N.IS_PED_CLIMBING(ped)) or ya(N.IS_PED_VAULTING(ped))) and 1 or 0
     if ya(N.IS_PED_SWIMMING_UNDER_WATER(ped)) then r = 2 elseif ya(N.IS_PED_SWIMMING(ped)) then r = 1 end
@@ -766,6 +810,7 @@ local function berhentiKerja(ped, kj, ganti)
 end
 
 local function temanReset(ped, S)
+  TANGGA.lepas(S, ped)
   if ped and ya(N.DOES_ENTITY_EXIST(ped)) then
     N.SET_PED_MOVE_RATE_OVERRIDE(ped, 1.0)
     if S.guling and S.guling > 0 then N.STOP_ANIM_TASK(ped, DICT_GULING, ANIM_GULING[S.guling], 1.0) end
@@ -792,7 +837,7 @@ local function proses(S, ped, raw, P)
     if ped ~= S.ped then                       -- ped baru / hilang: status lama tidak berlaku lagi
       S.ped, S.pincang, S.angkat, S.tunjuk, S.bicara = ped, false, false, false, false
       S.jongkok, S.sekarat, S.borgol, S.setrum, S.emote, S.lepas, S.lepasMenunggu, S.vehRef = false, false, false, false, nil, 0, false, nil
-      S.kerja = nil
+      S.kerja, S.tangga, S.tanggaAt = nil, nil, nil
       S.loncat, S.panjat, S.guling, S.renang, S.lyaw, S.lpit = false, false, 0, 0, nil, nil
     end
     local ml, mp, mr, mg, ms, tyaw, tpit = 0, 0, 0, 0, 0, nil, nil
@@ -864,6 +909,14 @@ local function proses(S, ped, raw, P)
           local jd = LIHAT_JARAK * math.cos(pr)
           N.TASK_LOOK_AT_COORD(ped, px - math.sin(h) * jd, py + math.cos(h) * jd, pz + 0.65 + math.sin(pr) * LIHAT_JARAK, 600, LIHAT_FLAG, 2)
         end
+      end
+
+      -- tangga: ditangani terpisah dari animasi kerja
+      if kj and kj:find("^a:laddersbase:") then
+        kj = nil
+        TANGGA.teman(S, ped, P)
+      else
+        TANGGA.lepas(S, ped, P)
       end
 
       -- animasi kerja (job.lua / pekerjaan.lua): putar yang sama dengan pemain itu, ulangi kalau terhapus tugas lain
