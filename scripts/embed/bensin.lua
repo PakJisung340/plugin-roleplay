@@ -8,7 +8,9 @@
 --   * Ikon peta SPBU (sprite 361) di semua pompa bensin Config.GasStations. Ikon SPBU bawaan game disembunyikan supaya tidak dobel.
 --   * SINKRON: isi tangki ikut dilaporkan ke relay bersama data kendaraan dunia (BENSIN.dapat -> mobil_dunia.lua), dan dipasang
 --     ke kendaraan di layar pemain lain (BENSIN.set). Mobil yang dicuri / diparkir pemain lain tetap berisi bensin yang sama.
---   * Tidak dipakai (tidak ada di PS4): jerrycan (senjata dikelola senjata.lua), qtarget, decor, ESX.
+--   * Menu pompa: isi kendaraan langsung, atau beli Drigen Bensin (item "drigen"). KOTAK di inventory = tuang ke kendaraan
+--     terdekat (+HargaDrigen/IsiDrigen diatur di CONFIG). Drigen habis sekali pakai.
+--   * Tidak dipakai (tidak ada di PS4): senjata jerrycan, qtarget, decor, ESX.
 --     Uang diambil lewat JOB.uang / JOB.kurangUang.
 
 local N = Native
@@ -22,7 +24,10 @@ local CONFIG = {
   JarakPompa      = 5.0,      -- pumpDistance < 5.0
   JarakKendaraan  = 5.0,      -- kendaraan harus sedekat ini dari pemain
   PenuhDi         = 95.0,     -- GetVehicleFuelLevel < 95 baru boleh diisi
-  BiayaBagi       = 0.5,      -- extraCost = fuelToAdd / 1.5
+  BiayaBagi       = 0.5,      -- biaya = tambahan / BiayaBagi (0.5 = $2 per 1%)
+  HargaDrigen     = 130,      -- isi 50% ($100) + wadah ($30)
+  IsiDrigen       = 50,       -- % tangki per drigen
+  LamaTuang       = 6000,     -- ms
 }
 
 -- RPM tidak bisa dibaca di PS4: beban mesin diperkirakan dari kecepatan (0..1) dengan batas kecepatan ini (m/s)
@@ -153,6 +158,8 @@ local function pompaTerdekat(x, y, z)
 end
 
 local sibuk = false
+local menu = false            -- menu SPBU terbuka (dicek AKSI, inventory, ponsel, menu R3)
+function BENSIN.terbuka() return menu end
 
 local function muatAnim()
   N.REQUEST_ANIM_DICT(DICT_ISI)
@@ -194,6 +201,7 @@ local function isiBensin(pompa, v)
           lapor("Tidak cukup uang")
         else
           isi, biaya = isi + tambah, biaya + ekstra
+          if (tangki[v] or 0) <= 0.0 then N.SET_VEHICLE_ENGINE_ON(v, false, true, false) end   -- bisa dihidupkan lagi
           tangki[v] = isi
         end
       end
@@ -217,6 +225,118 @@ local function isiBensin(pompa, v)
   sibuk = false
 end
 
+---------------------------------------------------------------- drigen
+local function kendaraanDekat(x, y, z)
+  local function cocok(v)
+    if not ada(v) or (tonumber(N.GET_VEHICLE_CLASS(v)) or 0) == 13 then return false end
+    local vx, vy, vz = N.GET_ENTITY_COORDS(v, true)
+    return jarak3(x, y, z, vx, vy, vz) < CONFIG.JarakKendaraan
+  end
+  local v = N.GET_PLAYERS_LAST_VEHICLE()
+  if cocok(v) then return v end
+  for _, bendera in ipairs({ 70, 127 }) do
+    v = N.GET_CLOSEST_VEHICLE(x, y, z, CONFIG.JarakKendaraan, 0, bendera)
+    if cocok(v) then return v end
+  end
+  return nil
+end
+
+-- kendaraan yang bisa dituangi, atau nil + alasan (dipanggil inventory.lua sebelum drigen dikurangi)
+function BENSIN.cekDrigen()
+  if sibuk then return nil, "sedang mengisi bensin" end
+  local ped = me()
+  if not ya(N.IS_PED_ON_FOOT(ped)) then return nil, "turun dari kendaraan dulu" end
+  local v = kendaraanDekat(N.GET_ENTITY_COORDS(ped, true))
+  if not v then return nil, "tidak ada kendaraan di dekatmu" end
+  if (BENSIN.ambil(v) or 100.0) >= CONFIG.PenuhDi then return nil, "tangki masih penuh" end
+  return v
+end
+
+-- tuang satu drigen; true = berhasil. O = batal (drigen dikembalikan oleh inventory.lua)
+function BENSIN.tuang(v)
+  sibuk = true
+  local ped = me()
+  local ok, hasil = pcall(function()
+    N.TASK_TURN_PED_TO_FACE_ENTITY(ped, v, 1000)
+    Wait(1000)
+    N.SET_CURRENT_PED_WEAPON(ped, -1569615261, true)
+    local animOk = muatAnim()
+    if animOk then N.TASK_PLAY_ANIM(ped, DICT_ISI, ANIM_ISI, 2.0, 8.0, -1, 50, 0.0, false, false, false) end
+    local t = GetGameTimer()
+    while GetGameTimer() - t < CONFIG.LamaTuang do
+      Wait(0)
+      for _, k in ipairs(KONTROL_MATI) do N.DISABLE_CONTROL_ACTION(0, k, true) end
+      if not ada(v) or not aktif() or sekarat() then return false end
+      if ya(N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 202)) then return false end
+      local px, py, pz = N.GET_ENTITY_COORDS(ped, true)
+      local vx, vy, vz = N.GET_ENTITY_COORDS(v, true)
+      if jarak3(px, py, pz, vx, vy, vz) > 8.0 then return false end
+      if PROGRES then PROGRES.gambar("Menuang bensin (O batal)", (GetGameTimer() - t) / CONFIG.LamaTuang) end
+    end
+    local lama = BENSIN.ambil(v) or 0.0
+    if lama <= 0.0 then N.SET_VEHICLE_ENGINE_ON(v, false, true, false) end
+    tangki[v] = math.min(100.0, lama + CONFIG.IsiDrigen)
+    lapor(string.format("Bensin ditambah, sekarang %d%%", BENSIN.dapat(v)))
+    return true
+  end)
+  pcall(function()
+    N.CLEAR_PED_TASKS(ped)
+    N.REMOVE_ANIM_DICT(DICT_ISI)
+  end)
+  sibuk = false
+  if not ok then log("bensin: galat tuang: " .. tostring(hasil)) end
+  return ok and hasil == true
+end
+
+---------------------------------------------------------------- menu SPBU
+local function beliDrigen()
+  if not (INVENTORY and INVENTORY.muat("drigen", 1)) then lapor("Tas penuh"); return end
+  if JOB.uang() < CONFIG.HargaDrigen then lapor("Tidak cukup uang"); return end
+  if INVENTORY.tambah("drigen", 1) then
+    JOB.kurangUang(CONFIG.HargaDrigen)
+    lapor("Berhasil beli Drigen Bensin\n-$" .. CONFIG.HargaDrigen)
+  end
+end
+
+local function menuSpbu(pompa, v)
+  menu = true
+  local pilih, t = 1, GetGameTimer()
+  local isi = v and BENSIN.ambil(v)
+  local daftar = {
+    not v and "Isi kendaraan (dekatkan kendaraanmu)"
+      or (isi >= CONFIG.PenuhDi and "Isi kendaraan (tangki penuh)")
+      or string.format("Isi kendaraan  -  $%d (penuh sekitar $%d)", math.floor(1 / CONFIG.BiayaBagi), math.ceil((100 - isi) / CONFIG.BiayaBagi)),
+    string.format("Beli Drigen (isi %d%%)  -  $%d", CONFIG.IsiDrigen, CONFIG.HargaDrigen),
+    "Batal",
+  }
+  local aksi = nil
+  while aktif() and not sekarat() do
+    N.DISABLE_ALL_CONTROL_ACTIONS(0)
+    N.DRAW_RECT(0.5, 0.5, 0.40, 0.24, 0, 0, 0, 210)
+    teks("SPBU", 0.5, 0.39, 0.55, 255, 196, 0, true)
+    for i, s in ipairs(daftar) do
+      if i == pilih then teks("> " .. s .. " <", 0.5, 0.43 + i * 0.045, 0.38, 255, 196, 0, true)
+      else teks(s, 0.5, 0.43 + i * 0.045, 0.38, 255, 255, 255, true) end
+    end
+    if GetGameTimer() - t > 300 then
+      if ya(N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 172)) then pilih = (pilih - 2) % #daftar + 1 end
+      if ya(N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 173)) then pilih = pilih % #daftar + 1 end
+      if ya(N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 201)) then aksi = pilih break end
+      if ya(N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 202)) then break end
+    end
+    Wait(0)
+  end
+  menu = false
+  if aksi == 1 then
+    if not v then lapor("Tidak ada kendaraanmu di dekat pompa")
+    elseif (BENSIN.ambil(v) or 100.0) >= CONFIG.PenuhDi then lapor("Tangki masih penuh")
+    elseif JOB.uang() <= 0 then lapor("Tidak cukup uang")
+    else CreateThread(function() isiBensin(pompa, v) end) end
+  elseif aksi == 2 then
+    beliDrigen()
+  end
+end
+
 CreateThread(function()
   while true do
     local tunggu = 600
@@ -227,19 +347,16 @@ CreateThread(function()
         local pompa = pompaTerdekat(x, y, z)
         if pompa then
           tunggu = 0
-          local v = N.GET_PLAYERS_LAST_VEHICLE()
-          if ada(v) and (tonumber(N.GET_VEHICLE_CLASS(v)) or 0) ~= 13 then
-            local vx, vy, vz = N.GET_ENTITY_COORDS(v, true)
-            if jarak3(x, y, z, vx, vy, vz) < CONFIG.JarakKendaraan then
-              local isi = BENSIN.ambil(v) or 100.0
-              if isi < CONFIG.PenuhDi then
-                teks("D-pad KANAN: Isi BBM", 0.5, 0.90, 0.40, 255, 255, 255, true)
-                if AKSI and AKSI.tekan() then
-                  if JOB.uang() > 0 then CreateThread(function() isiBensin(pompa, v) end)
-                  else lapor("Tidak cukup uang") end
-                end
-              end
+          teks("D-pad KANAN: SPBU", 0.5, 0.90, 0.40, 255, 255, 255, true)
+          if AKSI and AKSI.tekan() then
+            local v = N.GET_PLAYERS_LAST_VEHICLE()
+            local dekat = false
+            if ada(v) and (tonumber(N.GET_VEHICLE_CLASS(v)) or 0) ~= 13 then
+              local vx, vy, vz = N.GET_ENTITY_COORDS(v, true)
+              dekat = jarak3(x, y, z, vx, vy, vz) < CONFIG.JarakKendaraan
             end
+            local ok, err = pcall(menuSpbu, pompa, dekat and v or nil)
+            if not ok then menu = false; log("bensin: galat menu: " .. tostring(err)) end
           end
         end
       end
