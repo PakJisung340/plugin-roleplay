@@ -1619,6 +1619,12 @@ local PINTU_KUSTOM = {
 local AREA_PINTU_AUTO = {            -- { x, y, z, radius meter }
   { -33.7, -1102.0, 25.4, 80.0 },    -- car dealer (sama dengan vehicleshop.lua: ShopEntering)
   { 1109.14, -2007.87, 30.0, 60.0 },   -- peleburan penambang (pekerjaan.lua)
+  -- rumah sakit (koordinat sama dengan kematian.lua)
+  { 341.0, -1397.3, 32.5, 80.0 },      -- Central Los Santos
+  { 298.6, -584.5, 43.26, 80.0 },      -- Pillbox Hill
+  { -449.67, -340.83, 34.5, 80.0 },    -- Mount Zonah
+  { 1839.6, 3672.9, 34.3, 60.0 },      -- Sandy Shores
+  { -247.8, 6331.2, 32.4, 60.0 },      -- Paleto Bay
 }
 local function truthy_ya(v) return v == true or (type(v) == "number" and v ~= 0) end
 local pintuTercatat = {}
@@ -1668,6 +1674,15 @@ local function unlockShops()
     N.SET_STATE_OF_CLOSEST_DOOR_OF_TYPE(type(m) == "number" and m or native.joaat(m), x, y, z, false, 0.0, false)
   end
   bukaPintuDihadap(ped, x, y, z)
+  -- rumah sakit Pillbox Hill: interior bawaan GTA (IPL story mode, tanpa ON_ENTER_MP). Dimuat saat dekat.
+  if (x - 307.17) ^ 2 + (y + 590.81) ^ 2 < 200.0 ^ 2 and (truthy_ya(N.IS_IPL_ACTIVE("rc12b_default"))
+      or not truthy_ya(N.IS_IPL_ACTIVE("rc12b_hospitalinterior"))) then
+    N.REMOVE_IPL("rc12b_default")         -- tampak luar berpintu tertutup
+    N.REQUEST_IPL("rc12b_hospitalinterior")
+    local id = N.GET_INTERIOR_AT_COORDS(307.17, -590.81, 43.28)
+    if id and id ~= 0 then N.REFRESH_INTERIOR(id) end
+    log("[rumahsakit] IPL Pillbox dimuat, interior = " .. tostring(id))
+  end
   -- toko perhiasan Vangelico: interiornya IPL, dimuat saat dekat (dicek ulang karena peta bisa berganti di tengah sesi)
   if (x + 630.07) ^ 2 + (y + 236.33) ^ 2 < 200.0 ^ 2 and not truthy_ya(N.IS_IPL_ACTIVE("post_hiest_unload")) then
     N.REMOVE_IPL("jewel2fake")            -- tampak depan tiruan (toko tertutup / rusak)
