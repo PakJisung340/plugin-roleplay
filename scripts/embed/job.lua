@@ -186,6 +186,7 @@ local WARUNG_BARANG = {
   -- hanyaKosong = id job: barang cuma muncul kalau TIDAK ADA pemain job itu yang duty (2 = Mechanic, 3 = Medis)
   { kode = "perban",       nama = "Perban",        harga = 250,   lapar = 0, haus = 0, hanyaKosong = 3 },
   { kode = "kitperbaikan", nama = "Kit Perbaikan", harga = 15000, lapar = 0, haus = 0, hanyaKosong = 2 },
+  { kode = "tiketoplas",   nama = "Tiket Oplas",   harga = 5000,  lapar = 0, haus = 0, hanyaKosong = 3 },
 }
 
 ---------------------------------------------------------------- alat bantu
@@ -208,7 +209,7 @@ function AKSI.tekan()
   if ya(N.IS_PAUSE_MENU_ACTIVE()) then return false end
   for _, m in ipairs({ { RADIO or {}, "terbuka" }, { INVENTORY, "terbuka" }, { JISUNG_ADMIN, "terbuka" }, { OBROLAN, "sibuk" },
                        { BANK, "terbuka" }, { VEHICLESHOP, "terbuka" }, { GARASI, "terbuka" }, { SEWA or {}, "terbuka" }, { JOB, "menuTerbuka" }, { MOTEL or {}, "terbuka" }, { RUMAH or {}, "terbuka" }, { MODIF or {}, "terbuka" },
-                       { LUCKY_MENU, "terbuka" }, { RAMPOK or {}, "terbuka" }, { TOKO_SENJATA, "terbuka" }, { TATO, "terbuka" }, { SIM, "terbuka" }, { BARBERSHOP, "terbuka" } }) do
+                       { LUCKY_MENU, "terbuka" }, { RAMPOK or {}, "terbuka" }, { TOKO_SENJATA, "terbuka" }, { OPLAS or {}, "terbuka" }, { TATO, "terbuka" }, { SIM, "terbuka" }, { BARBERSHOP, "terbuka" } }) do
     local t = m[1]
     if t and t[m[2]] and t[m[2]]() then return false end
   end
@@ -1221,7 +1222,7 @@ function menuMarkas()
   end
   if j.id == 3 then
     -- stok obat dokter: perban dan medikit masuk inventory (maks 10 per jenis)
-    for _, o in ipairs({ { "perban", "Ambil Perban" }, { "medikit", "Ambil Medikit" } }) do
+    for _, o in ipairs({ { "perban", "Ambil Perban" }, { "medikit", "Ambil Medikit" }, { "tiketoplas", "Ambil Tiket Oplas" } }) do
       item[#item + 1] = { o[2], function()
         if not state.duty then lapor("nyalakan duty dulu"); return end
         if not INVENTORY then return end
@@ -1593,7 +1594,7 @@ end
 -- promosi dan pecat dipegang relay.py (paket "s"); di sini hanya menu dan penerimaan balasan.
 local K = { kas = {}, hal = 0 }
 local NOMINAL = { 1000, 5000, 10000, 50000, 100000, 500000 }
-local BATAS_OBAT = { perban = 20, medikit = 5 }        -- limit item esx_ambulancejob.sql
+local BATAS_OBAT = { perban = 20, medikit = 5, tiketoplas = 5 }        -- limit item esx_ambulancejob.sql
 
 function K.data() return TITIK and TITIK[state.job] end
 function K.boss() local d = K.data(); return d ~= nil and state.grade == #d.grade - 1 end
@@ -1683,7 +1684,7 @@ end
 
 function K.menuFarmasi()
   local item = {}
-  for _, o in ipairs({ { "perban", "Ambil Perban" }, { "medikit", "Ambil Medikit" } }) do
+  for _, o in ipairs({ { "perban", "Ambil Perban" }, { "medikit", "Ambil Medikit" }, { "tiketoplas", "Ambil Tiket Oplas" } }) do
     item[#item + 1] = { o[2], function()
       if not state.duty then lapor("nyalakan duty dulu"); return end
       if not INVENTORY then return end
