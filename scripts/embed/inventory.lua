@@ -120,6 +120,11 @@ for _, b in ipairs({ { "kembangapi1", "Kembang Api Kecil", 0.3 }, { "kembangapi2
   if IKON_ITEM then IKON_ITEM[b[1]] = IKON_ITEM[b[1]] or IKON_ITEM.WEAPON_FIREWORK end
 end
 
+-- Drigen Bensin: dibeli di SPBU (bensin.lua), KOTAK = tuang ke kendaraan terdekat. Berat juga ada di BERAT_ITEM relay.py.
+DAFTAR[#DAFTAR + 1] = { kode = "drigen", nama = "Drigen Bensin", berat = 3.0, lapar = 0, haus = 0, minum = false, drigen = true,
+                        ket = "Isi bensin kendaraan (KOTAK)" }
+if IKON_SPRITE and IKON_SPRITE.EKSTRA then IKON_SPRITE.EKSTRA.item.drigen = true end
+
 -- Ponsel: bukan bahan kerja. KOTAK di inventory membuka ponsel (phone.lua); D-pad atas juga membuka ponsel.
 for _, d in ipairs(DAFTAR) do
   if d.kode == "pancing" then d.bahan, d.pancing, d.ket = false, true, "Pancing (KOTAK buka / simpan)" end
@@ -1059,6 +1064,19 @@ local function pakaiMakanan(it)
     if KEMBANGAPI and KEMBANGAPI.pakai(it.kode, it.nama) then terbuka = false end
     return
   end
+  if it.drigen then
+    if sekarat() or not BENSIN then return end
+    local v, galat = BENSIN.cekDrigen()
+    if not v then notif(galat); return end
+    if not INVENTORY.kurang(it.kode, 1) then return end
+    sibuk, terbuka = true, false
+    CreateThread(function()
+      local ok, selesai = pcall(BENSIN.tuang, v)
+      if not (ok and selesai) then INVENTORY.tambah(it.kode, 1) end
+      sibuk = false
+    end)
+    return
+  end
   if it.obat then return pakaiObat(it) end
   if it.oplas then
     if OPLAS and OPLAS.buka() then terbuka = false end
@@ -1404,6 +1422,7 @@ local function bisaBuka()
   if CARRY and CARRY.menuTerbuka and CARRY.menuTerbuka() then return false end
   if JISUNG_ADMIN and JISUNG_ADMIN.terbuka and JISUNG_ADMIN.terbuka() then return false end
   if BANK and BANK.terbuka and BANK.terbuka() then return false end
+  if BENSIN and BENSIN.terbuka() then return false end
   if OPLAS and OPLAS.terbuka() then return false end
   if NARKOBA and NARKOBA.terbuka() then return false end
   if LUCKY_MENU and LUCKY_MENU.terbuka and LUCKY_MENU.terbuka() then return false end
