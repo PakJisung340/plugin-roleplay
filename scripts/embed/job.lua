@@ -764,6 +764,8 @@ function JOB.pesan(isi, dari)
     if DUNIA and DUNIA.terimaDerek then DUNIA.terimaDerek(t, dari) end
   elseif cmd == "fixkend" then
     if DUNIA and DUNIA.terimaPerbaikan then DUNIA.terimaPerbaikan(t) end
+  elseif cmd == "koma_paksa" then                       -- hanya dari relay (ID nol): keluar server saat sekarat
+    if dari == string.rep("0", 16) and KEMATIAN and KEMATIAN.komaPaksa then KEMATIAN.komaPaksa(tonumber(t[2]), tonumber(t[3])) end
   elseif cmd == "revive" then
     if KEMATIAN and KEMATIAN.tolong and KEMATIAN.tolong() then lapor("medis menolongmu") end
   elseif cmd == "heal" then
