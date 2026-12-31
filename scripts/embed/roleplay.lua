@@ -845,6 +845,7 @@ local function receive(now, maxPkt)
         if not okH then log("roleplay: PHONE.terima error: " .. tostring(eH)) end
       end
     end
+    if jenis == MAGIC .. "i" and MDT then pcall(MDT.terima, d:sub(8)) end   -- mdt.lua: halaman tablet polisi
     if jenis == MAGIC .. "K" and BLACKJACK then BLACKJACK.terima(d:sub(8)) end
     if jenis == MAGIC .. "C" and ROLEPLAY.perintah then ROLEPLAY.perintah(d:sub(8)) end
     if jenis == MAGIC .. "T" and OBROLAN and OBROLAN.terima then OBROLAN.terima(d:sub(8)) end   -- bisik / iklan dari pemain lain
@@ -2450,6 +2451,7 @@ function ROLEPLAY.kirimMotel(payload) if aktif and idPemain then native.udp_send
 function ROLEPLAY.kirimRumah(payload) if aktif and idPemain then native.udp_send(MAGIC .. "p" .. idPemain .. " " .. payload) end end
 function ROLEPLAY.kirimAdmin(payload) if aktif and idPemain then native.udp_send(MAGIC .. "a" .. idPemain .. " " .. payload) end end
 function ROLEPLAY.kirimRadio(payload) if aktif and idPemain then native.udp_send(MAGIC .. "r" .. idPemain .. " " .. payload) end end
+function ROLEPLAY.kirimMDT(payload) if aktif and idPemain then native.udp_send(MAGIC .. "i" .. idPemain .. " " .. payload) end end
 function ROLEPLAY.kirimSociety(payload) if aktif and idPemain then native.udp_send(MAGIC .. "s" .. idPemain .. " " .. payload) end end
 -- perintah ponsel ke relay (phone.lua): "n", "m <nomor>|<teks>", "c <nomor>", ... (lihat phone_server.py)
 function ROLEPLAY.kirimPonsel(payload) if aktif and idPemain then native.udp_send(MAGIC .. "H" .. idPemain .. " " .. payload) end end
