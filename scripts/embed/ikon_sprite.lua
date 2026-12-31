@@ -86,9 +86,10 @@ IKON_SPRITE.NAMA = {
   wol = "wool",
 }
 
--- Ikan yang texture-nya belum ada di ikon_item.otd: digambar dengan kotak warna (ikon_item.lua).
+-- Ikan dan petasan yang texture-nya belum ada di ikon_item.otd: digambar dengan kotak warna (ikon_item.lua).
 -- Setelah DDS-nya dimasukkan ke DLC, kosongkan tabel ini. (lele memakai texture "catfish" yang sudah ada.)
 IKON_SPRITE.KOTAK = {
+  kembangapi1 = true, kembangapi2 = true, kembangapi3 = true,   -- petasan
   mujair = true,
   nila = true,
   kembung = true,
