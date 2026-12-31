@@ -7,7 +7,7 @@
 --     (Aslinya pemain di-kick dari server. PS4 tidak bisa mengkick dirinya sendiri: kick hanya dari admin lewat relay.py,
 --      jadi di sini kuis diulang sampai lulus. Kuis tidak bisa dilewati: semua kontrol game mati selama kuis.)
 --   * Lulus: STARTER PACK -> motor BF400 (langsung muncul di samping titik kuis, plat acak, tercatat sebagai milik pemain,
---     TIDAK masuk Garasi), uang tunai $50.000, Nasi Padang x10, Es Teh x10.
+--     TIDAK masuk Garasi), uang tunai $25.000, Nasi Padang x10, Es Teh x10.
 --
 -- Kuis TIDAK muncul otomatis saat masuk server. Kuis dibuka di titik kuis (marker kuning + ikon peta) di bandara LSIA dekat
 -- tempat spawn pertama (gaya marker/blip sama seperti esx_dmvschool): dekati marker lalu tekan D-pad KANAN.
@@ -25,7 +25,7 @@ local JUMLAH_SOAL = 10        -- nbQuestionToAnswer
 local LULUS_MIN   = 8         -- nbAnswerNeeded
 local HANYA_KARAKTER_BARU = false   -- true = pemain lama (yang sudah punya data job tersimpan) tidak diberi kuis / starter pack
 
-local STARTER_UANG  = 50000
+local STARTER_UANG  = 25000
 local STARTER_MOTOR = "bf400"                     -- harus ada di daftar KENDARAAN vehicleshop.lua
 
 -- titik kuis (dekat spawn pertama di bandara, depan terminal LSIA: BANDARA di roleplay.lua = -1037.7, -2737.8, 20.17)
