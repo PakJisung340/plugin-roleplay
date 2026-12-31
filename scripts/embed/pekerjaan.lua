@@ -899,28 +899,44 @@ local function jalankanZona(d, zn)
 end
 
 -- Peleburan (penambang): interior bawaan "v_foundry". Di awal interiornya tidak aktif, jadi harus dibuka (CAP + DISABLE
--- = false) lalu IPL-nya diminta. Dimuat untuk semua pemain yang mendekat, supaya tidak ada yang jatuh di dalamnya.
+-- = false) lalu IPL-nya diminta. Dimuat tiap PS4 sendiri (tidak disinkronkan), jadi harus dicek ulang: dipasang lagi kalau
+-- peta berganti (ON_ENTER_MP dari casino / cayo / motel / rumah), interiornya belum siap, dan sekali lagi saat sudah dekat.
 local LEBUR = { x = 1087.195, y = -1988.445, z = 28.649 }
-local leburId = nil
+local leburId, leburPeta, leburDekat, leburCoba, leburAt = nil, nil, false, 0, 0
+
+local function bukaLebur(id)
+  pcall(function() N.CAP_INTERIOR(id, false) end)   -- tidak tersedia di 1.59
+  N.DISABLE_INTERIOR(id, false)
+  N.REQUEST_IPL("v_foundry")
+  local t = GetGameTimer()
+  while not ya(N.IS_IPL_ACTIVE("v_foundry")) and GetGameTimer() - t < 5000 do Wait(0) end
+  N.PIN_INTERIOR_IN_MEMORY(id)
+  N.REFRESH_INTERIOR(id)
+  log("pekerjaan: interior v_foundry = " .. tostring(id) .. " ipl=" .. tostring(ya(N.IS_IPL_ACTIVE("v_foundry")))
+      .. " siap=" .. tostring(ya(N.IS_INTERIOR_READY(id))))
+end
+
 CreateThread(function()
   while true do
     if aktif() then
       local ok, err = pcall(function()
         local x, y = N.GET_ENTITY_COORDS(me(), true)
-        if (x - LEBUR.x) ^ 2 + (y - LEBUR.y) ^ 2 > 200.0 ^ 2 then leburId = nil; return end
+        local j2 = (x - LEBUR.x) ^ 2 + (y - LEBUR.y) ^ 2
+        if j2 > 200.0 ^ 2 then leburId, leburDekat = nil, false; return end
         local id = N.GET_INTERIOR_AT_COORDS(LEBUR.x, LEBUR.y, LEBUR.z) or 0
-        if id == leburId then return end
-        leburId = id
-        if id ~= 0 then
-          pcall(function() N.CAP_INTERIOR(id, false) end)   -- tidak tersedia di 1.59
-          N.DISABLE_INTERIOR(id, false)
+        if id == 0 then N.REQUEST_IPL("v_foundry"); leburId = nil; return end   -- belum ter-stream: coba lagi
+        local now, dekat = GetGameTimer(), j2 < 60.0 ^ 2
+        local baru = id ~= leburId or leburPeta ~= PETA_VERSI
+        if baru then leburCoba = 0 end
+        local belumSiap = ya(N.IS_INTERIOR_DISABLED(id)) or not ya(N.IS_INTERIOR_READY(id))
+        -- dibatasi 5x dengan jeda, supaya interior tidak disegarkan terus-menerus
+        local ulang = belumSiap and leburCoba < 5 and now - leburAt >= 9000
+        if baru or ulang or (dekat and not leburDekat) then
+          leburId, leburPeta, leburAt = id, PETA_VERSI, now
+          if ulang then leburCoba = leburCoba + 1 end
+          bukaLebur(id)
         end
-        N.REQUEST_IPL("v_foundry")
-        if id ~= 0 then
-          N.PIN_INTERIOR_IN_MEMORY(id)
-          N.REFRESH_INTERIOR(id)
-        end
-        log("pekerjaan: interior v_foundry = " .. tostring(id))
+        leburDekat = dekat
       end)
       if not ok then log("pekerjaan: v_foundry gagal: " .. tostring(err)) end
     end
