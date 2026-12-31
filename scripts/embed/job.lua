@@ -1402,6 +1402,7 @@ end
 
 function menuMedis()
   local item = {}
+  if MDT then item[#item + 1] = { "Tablet Medis", function() MDT.buka() end } end
   if pasienDekat() then item[#item + 1] = { "Tolong pasien (revive)", function() aksiMedis() end } end
   item[#item + 1] = { "Obati luka ringan", function() aksiObati(1) end }
   item[#item + 1] = { "Obati luka berat", function() aksiObati(2) end }
