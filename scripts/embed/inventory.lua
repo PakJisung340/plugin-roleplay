@@ -229,6 +229,11 @@ for kode, o in pairs(OBAT) do
   if it then it.bahan, it.obat, it.ket = false, o, o.ket end
 end
 
+do   -- Tiket Oplas (oplas.lua)
+  local it = ITEM.tiketoplas
+  if it then it.bahan, it.oplas, it.ket = false, true, "Pakai di meja operasi plastik Pillbox" end
+end
+
 local HASH_SENJATA = {}
 for i, d in ipairs(SENJATA) do HASH_SENJATA[i] = native.joaat(d[1]) end
 local HASH_TANPA = native.joaat("WEAPON_UNARMED")
@@ -1040,6 +1045,10 @@ local function pakaiMakanan(it)
     return
   end
   if it.obat then return pakaiObat(it) end
+  if it.oplas then
+    if OPLAS and OPLAS.buka() then terbuka = false end
+    return
+  end
   if it.amunisi then return pakaiPeluru(it) end
   if it.rompi then return pakaiRompi(it) end
   if it.kit then return pakaiKit(it) end
@@ -1371,6 +1380,7 @@ local function bisaBuka()
   if CARRY and CARRY.menuTerbuka and CARRY.menuTerbuka() then return false end
   if JISUNG_ADMIN and JISUNG_ADMIN.terbuka and JISUNG_ADMIN.terbuka() then return false end
   if BANK and BANK.terbuka and BANK.terbuka() then return false end
+  if OPLAS and OPLAS.terbuka() then return false end
   if LUCKY_MENU and LUCKY_MENU.terbuka and LUCKY_MENU.terbuka() then return false end
   return true
 end
