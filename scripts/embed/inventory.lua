@@ -243,6 +243,8 @@ local toko = nil                -- mode toko: { judul, barang, beli, fokus = "ka
 local bgs = nil                 -- mode bagasi: { key, platTeks, fokus = "kiri" | "kanan", sel, jml, baris, daftar, isi = nil | {kode=jumlah}, mulai, pollAt }
 local bgsTunda = {}             -- perintah bagasi yang menunggu balasan relay: seq -> { op, key, kode, n, kirimAt, coba, pesan }
 local bgsSeq = 0
+local gld = nil                 -- mode geledah: { id, label, seq, sel, baris, daftar = nil | {...}, bagian, kirimAt, coba }
+local gldSeq = 0
 local TOKO_MAKS = 20            -- paling banyak dibeli sekali tekan
 
 local function ya(v) return v == true or (type(v) == "number" and v ~= 0) end
@@ -651,6 +653,35 @@ local function gambarPanelBagasi(kanan, pw, sw, gx)
   end
 end
 
+-- panel kanan mode geledah: isi inventory warga (hanya lihat)
+local function gambarPanelGeledah(kanan, pw, sw, gx)
+  local g = gld
+  local d = g.daftar
+  if not d or #d == 0 then
+    local pesan = d and "TIDAK MEMBAWA APA PUN" or (g.coba >= 4 and "WARGA TIDAK MERESPONS" or "MENGGELEDAH...")
+    teks(pesan, kanan + pw / 2, GRID_Y + 0.12, 0.42, 190, nil, nil, "t")
+    return
+  end
+  local n = #d
+  local totalBaris = math.max(BARIS_TAMPIL, math.ceil(n / KOL))
+  local barisSel = math.floor((g.sel - 1) / KOL)
+  if barisSel < g.baris then g.baris = barisSel end
+  if barisSel > g.baris + BARIS_TAMPIL - 1 then g.baris = barisSel - BARIS_TAMPIL + 1 end
+  g.baris = math.max(0, math.min(g.baris, totalBaris - BARIS_TAMPIL))
+  for br = 0, BARIS_TAMPIL - 1 do
+    for k = 0, KOL - 1 do
+      local idx = (g.baris + br) * KOL + k + 1
+      gambarSlot(kanan + k * (sw + gx), GRID_Y + br * (SH + GAP_Y), sw, d[idx], idx == g.sel)
+    end
+  end
+  if totalBaris > BARIS_TAMPIL then
+    local th = BARIS_TAMPIL * (SH + GAP_Y) - GAP_Y
+    local x = kanan + pw - 0.004 / ASPECT
+    rect(x, GRID_Y, 0.003 / ASPECT, th, 255, 255, 255, 25)
+    rect(x, GRID_Y + th * g.baris / totalBaris, 0.003 / ASPECT, th * BARIS_TAMPIL / totalBaris, 70, 104, 135, 255)
+  end
+end
+
 local function gambar(daftar)
   local a = tonumber(N.GET_SCREEN_ASPECT_RATIO())
   if a and a > 1.0 and a < 4.0 then ASPECT = a end
@@ -686,9 +717,10 @@ local function gambar(daftar)
     for k = 0, KOL - 1 do if daftar[(barisAwal + br) * KOL + k + 1] then nIsi = nIsi + 1 end end
   end
   if toko then nIsi = nIsi + math.min(#toko.barang, KOL * BARIS_TAMPIL)
-  elseif bgs and bgs.daftar then nIsi = nIsi + math.min(#bgs.daftar, KOL * BARIS_TAMPIL) end
-  local nSlot = KOL * BARIS_TAMPIL * ((toko or bgs) and 2 or 1)
-  local adaRincian = (not toko) and (not bgs) and daftar[sel] ~= nil
+  elseif bgs and bgs.daftar then nIsi = nIsi + math.min(#bgs.daftar, KOL * BARIS_TAMPIL)
+  elseif gld and gld.daftar then nIsi = nIsi + math.min(#gld.daftar, KOL * BARIS_TAMPIL) end
+  local nSlot = KOL * BARIS_TAMPIL * ((toko or bgs or gld) and 2 or 1)
+  local adaRincian = (not toko) and (not bgs) and (not gld) and daftar[sel] ~= nil
   local sisaKotak = RECTB.anggaran((adaRincian and 55 or 35) + 6 * nIsi + math.max(0, nSlot - nIsi))
   local jatahRincian = 0
   if adaRincian then
@@ -704,7 +736,7 @@ local function gambar(daftar)
     for k = 0, KOL - 1 do
       local idx = (barisAwal + br) * KOL + k + 1
       gambarSlot(kiri + k * (sw + gx), GRID_Y + br * (SH + GAP_Y), sw, daftar[idx],
-                 idx == sel and ((toko == nil and bgs == nil) or (toko ~= nil and toko.fokus == "kiri") or (bgs ~= nil and bgs.fokus == "kiri")))
+                 idx == sel and ((toko == nil and bgs == nil and gld == nil) or (toko ~= nil and toko.fokus == "kiri") or (bgs ~= nil and bgs.fokus == "kiri")))
     end
   end
   if totalBaris > BARIS_TAMPIL then                -- penunjuk gulir
@@ -716,7 +748,7 @@ local function gambar(daftar)
 
   ---- panel kanan: rincian item terpilih
   local it = daftar[sel]
-  teks(toko and toko.judul or (bgs and (bgs.key:sub(1, 3) == "0-F" and "BRANKAS MAFIA" or bgs.key:sub(1, 3) == "0-M" and "LEMARI MOTEL" or bgs.key:sub(1, 3) == "0-H" and "BERANGKAS RUMAH" or ("BAGASI  " .. bgs.platTeks)) or "RINCIAN"), kanan, LABEL_Y, 0.55, 255)
+  teks(toko and toko.judul or (bgs and (bgs.key:sub(1, 3) == "0-F" and "BRANKAS MAFIA" or bgs.key:sub(1, 3) == "0-M" and "LEMARI MOTEL" or bgs.key:sub(1, 3) == "0-H" and "BERANGKAS RUMAH" or ("BAGASI  " .. bgs.platTeks)) or (gld and "GELEDAH") or "RINCIAN"), kanan, LABEL_Y, 0.55, 255)
   if toko then
     teks("UANGMU  " .. rupiah(uangSaya()), kanan, BAR_Y + 0.004, 0.30, 120, 220, 120)
   elseif bgs then
@@ -725,6 +757,13 @@ local function gambar(daftar)
     rect(kanan, BAR_Y, pw, 0.016, 24, 26, 30, 128)
     rect(kanan, BAR_Y, pw * f, 0.016, f >= 0.9 and 200 or 70, f >= 0.9 and 70 or 104, f >= 0.9 and 70 or 135, 255)
     teks(string.format("BERAT BAGASI: %.1f / %.1f KG", bb, BAGASI_BERAT_MAKS), kanan, BAR_Y + 0.019, 0.26, 235)
+  elseif gld then
+    local b = gld.daftar and gld.daftar[gld.sel]
+    teks(potong(gld.label, 32), kanan, BAR_Y - 0.004, 0.30, 120, 220, 120)
+    if b then
+      local jml = b.jenis == "uang" and rupiah(b.jml) or (b.jenis == "senjata" and (b.jml .. " peluru") or ("x" .. b.jml))
+      teks(string.upper(b.nama) .. "   " .. jml, kanan, BAR_Y + 0.019, 0.28, 235)
+    end
   elseif BANK and BANK.saldo then
     teks("SALDO BANK  " .. rupiah(BANK.saldo()), kanan, BAR_Y + 0.004, 0.30, 130, 170, 255)
   end
@@ -735,6 +774,8 @@ local function gambar(daftar)
     gambarPanelToko(kanan, pw, sw, gx)
   elseif bgs then
     gambarPanelBagasi(kanan, pw, sw, gx)
+  elseif gld then
+    gambarPanelGeledah(kanan, pw, sw, gx)
   elseif it then
     local bw = 0.15 / ASPECT * 1.6
     rect(kanan + 0.012, GRID_Y + 0.014, bw, 0.20, 255, 255, 255, 8)
@@ -783,6 +824,10 @@ local function gambar(daftar)
       kotakTombol(cx, GRID_Y + 0.13, bw2, 0.085, "AKSI", aksi, "KOTAK", false)
       kotakTombol(cx, GRID_Y + 0.235, bw2, 0.085, "BERI", "PEMAIN", "R1", true)
     end
+  elseif gld then
+    kotakTombol(cx, GRID_Y + 0.025, bw2, 0.085, "MODE", "GELEDAH", "", true)
+    kotakTombol(cx, GRID_Y + 0.13, bw2, 0.085, "PILIH", "BARANG", "D-PAD", false)
+    kotakTombol(cx, GRID_Y + 0.235, bw2, 0.085, "TUTUP", "SELESAI", "O", true)
   else
     kotakTombol(cx, GRID_Y + 0.025, bw2, 0.085, "JUMLAH", jml, "L2 / R2", true)
     kotakTombol(cx, GRID_Y + 0.13, bw2, 0.085, "AKSI", aksi, "KOTAK", false)
@@ -801,6 +846,7 @@ local function gambar(daftar)
       and "D-PAD: PILIH     L2 / R2: JUMLAH     KOTAK: AMBIL KE TAS     D-PAD KIRI: INVENTORY     O: TUTUP"
       or "D-PAD: PILIH     L2 / R2: JUMLAH     KOTAK: SIMPAN KE BAGASI     D-PAD KANAN: BAGASI     O: TUTUP"
   end
+  if gld then petunjuk = "D-PAD: LIHAT BARANG WARGA     O: TUTUP" end
   teks(petunjuk, 0.5, GRID_Y + tinggiGrid + 0.03, 0.28, 205, nil, nil, "t")
 end
 
@@ -1335,11 +1381,107 @@ local function pilih(daftar, baru)
   jumlahBeri = minJumlah(daftar[sel])
 end
 
+---------------------------------------------------------------- geledah (polisi melihat inventory warga)
+-- polisi -> warga : "geledah <seq>"
+-- warga -> polisi : "geledah_isi <seq> <bagian> <jumlahBagian> kode.n,kode.n"  (relay membatasi 80 karakter per pesan)
+
+-- dipanggil job.lua di HP/PS4 warga yang digeledah
+local gldDiberitahu = nil
+function INVENTORY.digeledah(seq, dari)
+  seq = math.tointeger(tonumber(seq))
+  if not (seq and dari and aktif()) then return end
+  local barang = {}
+  for _, it in ipairs(isi()) do
+    local kode = it.kode
+    if it.jenis == "senjata" then kode = "wp_" .. kode:lower():gsub("^weapon_", "") end
+    local n = math.floor(it.jml or 0)
+    if it.jenis ~= "uang" or n > 0 then barang[#barang + 1] = kode .. "." .. n end
+  end
+  local bagian, s = {}, ""
+  for _, b in ipairs(barang) do
+    if s ~= "" and #s + #b + 1 > 50 then bagian[#bagian + 1] = s; s = "" end
+    s = s == "" and b or (s .. "," .. b)
+  end
+  bagian[#bagian + 1] = s == "" and "-" or s
+  for i, p in ipairs(bagian) do
+    ROLEPLAY.kirimJob(string.format("geledah_isi %d %d %d %s", seq, i, #bagian, p), dari)
+  end
+  local tanda = dari .. seq
+  if gldDiberitahu ~= tanda then gldDiberitahu = tanda; notif("kamu digeledah polisi") end
+end
+
+local function susunGeledah(bagian)
+  local out = {}
+  for k, n in table.concat(bagian, ","):gmatch("([a-z0-9_]+)%.(%d+)") do
+    n = tonumber(n)
+    local nama = k:match("^wp_(.+)$")
+    local w, d = nama and WP[nama], ITEM[k]
+    if k == "uang" then out[#out + 1] = { kode = k, nama = "Uang Tunai", jenis = "uang", jml = n }
+    elseif w then out[#out + 1] = { kode = w[1], nama = w[2], jenis = "senjata", jml = n }
+    elseif d then out[#out + 1] = { kode = k, nama = d.nama, jenis = "makanan", jml = n } end
+  end
+  return out
+end
+
+-- dipanggil job.lua di sisi polisi
+function INVENTORY.terimaGeledah(t, dari)
+  if not (gld and dari == gld.id and tonumber(t[2]) == gld.seq) then return end
+  local i, total = math.tointeger(tonumber(t[3])), math.tointeger(tonumber(t[4]))
+  if not (i and total and t[5] and i >= 1 and i <= total and total <= 20) then return end
+  gld.bagian[i] = t[5]
+  for k = 1, total do if not gld.bagian[k] then return end end
+  gld.daftar = susunGeledah(gld.bagian)
+  gld.sel = math.max(1, math.min(gld.sel, #gld.daftar))
+end
+
+local function mintaGeledah()
+  gld.kirimAt, gld.coba = GetGameTimer(), gld.coba + 1
+  ROLEPLAY.kirimJob("geledah " .. gld.seq, gld.id)
+end
+
+-- dipanggil job.lua (menu Polisi > Interaksi warga > Geledah warga): warga terdekat dalam JARAK_BERI
+function INVENTORY.bukaGeledah()
+  if terbuka or not aktif() or not bisaBuka() then return false end
+  local dekat = pemainDekat()
+  if not dekat[1] then notif("dekati warga yang akan digeledah"); return false end
+  isiNama(dekat)
+  if terbuka then return false end
+  toko, bgs = nil, nil
+  gldSeq = gldSeq + 1
+  gld = { id = dekat[1].id, label = dekat[1].label, seq = gldSeq, sel = 1, baris = 0, bagian = {}, coba = 0, kirimAt = 0 }
+  terbuka, sel, bukaAt, barisAwal, cacheAt = true, 1, GetGameTimer(), 0, -10000
+  jumlahBeri = minJumlah(daftarItem()[1])
+  mintaGeledah()
+  return true
+end
+
+local function inputGeledah()
+  if tekan(TOMBOL_TUTUP) then terbuka = false; return end
+  local P = ROLEPLAY.semua and ROLEPLAY.semua()[gld.id]
+  local r = P and P.remote
+  local x, y, z = N.GET_ENTITY_COORDS(N.PLAYER_PED_ID(), true)
+  if not r or (x - r.x) ^ 2 + (y - r.y) ^ 2 + (z - r.z) ^ 2 > 36.0 then      -- lebih dari 6 m
+    terbuka = false
+    notif("warga sudah menjauh")
+    return
+  end
+  if not gld.daftar then
+    if gld.coba < 4 and GetGameTimer() - gld.kirimAt > 1500 then mintaGeledah() end
+    return
+  end
+  local n = #gld.daftar
+  if n == 0 then return end
+  if tekan(172) and gld.sel - KOL >= 1 then gld.sel = gld.sel - KOL end
+  if tekan(173) then gld.sel = math.min(n, gld.sel + KOL) end
+  if tekan(174) and gld.sel > 1 then gld.sel = gld.sel - 1 end
+  if tekan(175) and gld.sel < n then gld.sel = gld.sel + 1 end
+end
+
 -- dipanggil job.lua (Warung Umum). barang = { { kode, nama, harga, lapar, haus }, ... }
 -- beli(barang, jumlah) -> true kalau pembelian berhasil (uang dan inventory diurus job.lua)
 function INVENTORY.bukaToko(judul, barang, beli)
   if terbuka or not aktif() or not bisaBuka() or type(barang) ~= "table" or #barang < 1 then return false end
-  bgs = nil
+  bgs, gld = nil, nil
   toko = { judul = judul or "WARUNG", barang = barang, beli = beli, fokus = "kanan", sel = 1, jml = 1 }
   terbuka, sel, bukaAt, barisAwal, cacheAt = true, 1, GetGameTimer(), 0, -10000
   jumlahBeri = minJumlah(daftarItem()[1])
@@ -1481,7 +1623,7 @@ end
 -- Mengembalikan true kalau terbuka. Penutupan pintu bagasi diurus pemanggil (menunggu INVENTORY.terbuka() jadi false).
 function INVENTORY.bukaBagasi(key, teksPlat)
   if terbuka or not aktif() or not bisaBuka() or type(key) ~= "string" then return false end
-  toko = nil
+  toko, gld = nil, nil
   local now = GetGameTimer()
   bgs = { key = key, platTeks = teksPlat or key, fokus = "kiri", sel = 1, jml = 1, baris = 0, daftar = {}, isi = nil, mulai = now, pollAt = now }
   terbuka, sel, bukaAt, barisAwal, cacheAt = true, 1, now, 0, -10000
@@ -1510,7 +1652,7 @@ CreateThread(function()
         log("inventory: dimuat " .. jenis .. " jenis item")
       end
       if not terbuka then
-        toko = nil
+        toko, gld = nil, nil
         if bgs then                                        -- bagasi ditutup: beri tahu relay (berhenti mendorong pembaruan)
           kirimBagasi(string.format("c %s %d", bgs.key, seqBagasi()))
           bgs = nil
@@ -1531,7 +1673,7 @@ CreateThread(function()
         gambar(daftar)
         if sekarat() then terbuka = false
         elseif GetGameTimer() - bukaAt > 250 then          -- abaikan tekanan yang sama dengan yang membuka
-          if toko then inputToko(daftar) elseif bgs then inputBagasi(daftar) else
+          if toko then inputToko(daftar) elseif bgs then inputBagasi(daftar) elseif gld then inputGeledah() else
           local it = daftar[sel]
           local n = #daftar
           if tekan(TOMBOL_TUTUP) then terbuka = false
@@ -1554,7 +1696,7 @@ CreateThread(function()
         end
       end
     else
-      dimuat, terbuka, toko, bgs = false, false, nil, nil
+      dimuat, terbuka, toko, bgs, gld = false, false, nil, nil, nil
       stok = {}
       bgsTunda = {}
     end
@@ -1567,7 +1709,7 @@ end)
 -- dipanggil lucky_menu.lua (roda R3, "inventoryhud"): buka inventory pribadi tanpa L1 + D-pad bawah
 function INVENTORY.buka()
   if terbuka or not aktif() or not bisaBuka() then return false end
-  toko, bgs = nil, nil
+  toko, bgs, gld = nil, nil, nil
   terbuka, sel, bukaAt, barisAwal, cacheAt = true, 1, GetGameTimer(), 0, -10000
   jumlahBeri = minJumlah(daftarItem()[1])
   return true
