@@ -1703,6 +1703,7 @@ CreateThread(function()
         if awal then for kode, n in pairs(awal) do if ITEM[kode] and n > 0 then stok[kode] = n end end end
         local jenis = 0
         for _ in pairs(stok) do jenis = jenis + 1 end
+        INVENTORY.sudahDimuat = true
         log("inventory: dimuat " .. jenis .. " jenis item")
       end
       if not terbuka then
