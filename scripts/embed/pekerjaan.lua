@@ -949,7 +949,7 @@ end)
 local POLISI = { x = 441.0, y = -982.0, z = 30.7 }
 local POLISI_IPL = "hei_dt1_19_interior_0_heist_police_dlc_milo_"
 local BUTUH_MRPD = false        -- false = tes interior bawaan tanpa DLC mrpd
-local polisiId = nil
+local polisiId, polisiPeta = nil, nil
 log("roleplay polisi: script siap v3, BUTUH_MRPD=" .. tostring(BUTUH_MRPD))
 CreateThread(function()
   while true do
@@ -958,8 +958,10 @@ CreateThread(function()
         local x, y = N.GET_ENTITY_COORDS(me(), true)
         if (x - POLISI.x) ^ 2 + (y - POLISI.y) ^ 2 > 200.0 ^ 2 then polisiId = nil; return end
         local id = N.GET_INTERIOR_AT_COORDS(POLISI.x, POLISI.y, POLISI.z) or 0
-        if id == polisiId and ya(N.IS_IPL_ACTIVE(POLISI_IPL)) then return end   -- belum aktif = coba lagi
-        polisiId = id
+        -- sekali per interior / pergantian peta. Jangan diulang hanya karena IPL belum "aktif": REFRESH_INTERIOR yang
+        -- berulang membuat kantor polisi berkedip.
+        if id == polisiId and polisiPeta == PETA_VERSI then return end
+        polisiId, polisiPeta = id, PETA_VERSI
         if id ~= 0 then
           pcall(function() N.CAP_INTERIOR(id, false) end)   -- tidak tersedia di 1.59
           N.DISABLE_INTERIOR(id, false)
