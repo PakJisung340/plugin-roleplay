@@ -1145,6 +1145,17 @@ local function updateSatu(now, P, dekat)
       ex, ey, ez = 0.0, 0.0, 0.0
     end
     N.SET_ENTITY_ROTATION(P.veh, s.rx, s.ry, s.rz, 2, true)
+    -- mobil yang sedang disetir pemain lain tidak boleh beku / direm tangan: roda diam dan mobil meluncur seperti melayang
+    N.FREEZE_ENTITY_POSITION(P.veh, false)
+    N.SET_VEHICLE_HANDBRAKE(P.veh, false)
+    -- diagnosa (hanya saat aku bonceng): dicatat tiap 3 detik
+    if N.IS_PED_IN_ANY_VEHICLE(me, false) and now - (P.diagAt or 0) >= 3000 and N.IS_PED_IN_ANY_VEHICLE(P.ped, false) then
+      P.diagAt = now
+      local mv = N.GET_VEHICLE_PED_IS_IN(me, false)
+      log(string.format("bonceng: samaMobil=%s laju=%.1f kirim=%.1f semuaRoda=%s mesin=%s plat=%s", tostring(mv == P.veh),
+        N.GET_ENTITY_SPEED(mv), laju, tostring(N.IS_VEHICLE_ON_ALL_WHEELS(mv)), tostring(N.GET_IS_VEHICLE_ENGINE_RUNNING(mv)),
+        tostring(DUNIA and DUNIA.platEntitas and DUNIA.platEntitas(mv))))
+    end
     local h = math.rad(s.rz)
     N.SET_VEHICLE_FORWARD_SPEED(P.veh, -r.vx * math.sin(h) + r.vy * math.cos(h))
     N.SET_ENTITY_VELOCITY(P.veh, r.vx + ex * 4.0, r.vy + ey * 4.0, r.vz + ez * 4.0)
