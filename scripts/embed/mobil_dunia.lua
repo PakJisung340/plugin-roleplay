@@ -101,6 +101,62 @@ end
 
 local function kunciTampil(liv, bits, pintu) return string.format("%d:%d:%d", liv or 0, bits or 0, pintu or 0) end
 
+-- PENYOK BODI: bentuk penyok diambil di 8 titik badan mobil, tiap titik tingkat 0..3 (2 bit) -> satu angka 0..65535.
+-- Di layar pemain lain penyoknya digambar ulang dengan SET_VEHICLE_DAMAGE (mirip, tidak persis sama). Setel angka di sini.
+local TITIK_PENYOK = {                       -- posisi relatif mobil: x kanan, y depan, z atas
+  { -0.8,  1.8, 0.1 }, { 0.0,  2.1, 0.1 }, { 0.8,  1.8, 0.1 },     -- depan kiri, depan, depan kanan
+  { -1.0,  0.0, 0.2 }, { 1.0,  0.0, 0.2 },                         -- samping kiri, samping kanan
+  { -0.8, -1.8, 0.2 }, { 0.0, -2.1, 0.2 }, { 0.8, -1.8, 0.2 },     -- belakang kiri, belakang, belakang kanan
+}
+local BATAS_PENYOK = { 0.02, 0.08, 0.18 }    -- dalam penyok (m) untuk tingkat 1, 2, 3
+local DAYA_PENYOK  = { 150.0, 400.0, 900.0 } -- kekuatan gambar ulang untuk tingkat 1, 2, 3
+local RADIUS_PENYOK = 100.0
+
+local function ukurPenyok(e)
+  local kode = 0
+  for i, t in ipairs(TITIK_PENYOK) do
+    local x, y, z = N.GET_VEHICLE_DEFORMATION_AT_POS(e, t[1], t[2], t[3])
+    local dalam = math.sqrt((tonumber(x) or 0.0) ^ 2 + (tonumber(y) or 0.0) ^ 2 + (tonumber(z) or 0.0) ^ 2)
+    local tk = 0
+    for k, batas in ipairs(BATAS_PENYOK) do if dalam >= batas then tk = k end end
+    kode = kode | (tk << ((i - 1) * 2))
+  end
+  return kode
+end
+
+local function gabungPenyok(a, b)            -- per titik ambil yang paling parah
+  local hasil = 0
+  for i = 0, #TITIK_PENYOK - 1 do hasil = hasil | (math.max((a >> (i * 2)) & 3, (b >> (i * 2)) & 3) << (i * 2)) end
+  return hasil
+end
+
+-- hanya diukur ulang kalau ada kerusakan BARU, supaya penyok hasil gambar ulang tidak makin parah tiap dimuat
+local function catatBodi(d, e)
+  local b = tonumber(N.GET_VEHICLE_BODY_HEALTH(e))
+  if not b then return end
+  if b >= 999.5 then
+    d.penyok = 0
+  elseif not d.bodiUkur or b < d.bodiUkur - 0.5 then
+    d.penyok = gabungPenyok(d.penyok or 0, ukurPenyok(e))
+  end
+  d.bodiUkur = b
+  d.bodi = math.max(0, math.min(1000, math.floor(b + 0.5)))
+end
+
+-- pasang kerusakan ke mobil. lama = angka penyok yang sudah tergambar (titik yang tidak bertambah parah dilewati)
+local function pasangKondisi(v, t, lama)
+  local kode = t.penyok or 0
+  for i, p in ipairs(TITIK_PENYOK) do
+    local tk = (kode >> ((i - 1) * 2)) & 3
+    if tk > (((lama or 0) >> ((i - 1) * 2)) & 3) then
+      N.SET_VEHICLE_DAMAGE(v, p[1], p[2], p[3], DAYA_PENYOK[tk], RADIUS_PENYOK, true)
+    end
+  end
+  -- nilai kesehatan dipasang SESUDAH penyok, karena SET_VEHICLE_DAMAGE ikut menguranginya
+  N.SET_VEHICLE_ENGINE_HEALTH(v, (t.hp or 1000) + 0.0)
+  N.SET_VEHICLE_BODY_HEALTH(v, (t.bodi or 1000) + 0.0)
+end
+
 local function simpanPose(d)
   local e = d.e
   local x, y, z = N.GET_ENTITY_COORDS(e, true)
@@ -109,6 +165,7 @@ local function simpanPose(d)
   d.model = hash32(N.GET_ENTITY_MODEL(e))
   d.w1, d.w2 = warna(e)
   d.hp = hpMesin(e)
+  catatBodi(d, e)
   d.liv, d.bits, d.pintu = tampilan(e)
   d.bbm = BENSIN and BENSIN.dapat and BENSIN.dapat(e) or d.bbm      -- isi bensin (bensin.lua), nil = belum diketahui
 end
@@ -126,9 +183,10 @@ end
 local function kirim(plat, state, d)
   if not (ROLEPLAY and ROLEPLAY.kirimMobil) then return end
   if not (d.x and d.y and d.z and d.model) then return end
-  ROLEPLAY.kirimMobil(string.format("%d %d %d %.1f %.1f %.1f %.1f %d %d %d %d %d %d %d %d",
+  ROLEPLAY.kirimMobil(string.format("%d %d %d %.1f %.1f %.1f %.1f %d %d %d %d %d %d %d %d %d %d",
     state, plat, d.model, d.x, d.y, d.z, d.h or 0.0, d.w1 or 0, d.w2 or 0, d.hp or 1000,
-    d.dinas and 1 or 0, d.liv or 0, d.bits or 0, d.pintu or 0, d.bbm or 255))     -- bbm 255 = belum diketahui
+    d.dinas and 1 or 0, d.liv or 0, d.bits or 0, d.pintu or 0, d.bbm or 255,      -- bbm 255 = belum diketahui
+    d.bodi or 1000, d.penyok or 0))
 end
 
 local function laporMobil(plat, state, d)
@@ -326,7 +384,7 @@ local function buatEntitas(plat, t)
   N.SET_VEHICLE_NUMBER_PLATE_TEXT(v, teks)
   VEHICLESHOP.catatPlat(v, teks)
   N.SET_VEHICLE_COLOURS(v, t.w1 or 0, t.w2 or 0)
-  if (t.hp or 1000) < 1000 then N.SET_VEHICLE_ENGINE_HEALTH(v, (t.hp or 1000) + 0.0) end
+  if (t.hp or 1000) < 1000 or (t.bodi or 1000) < 1000 or (t.penyok or 0) > 0 then pasangKondisi(v, t) end
   if t.bbm and BENSIN and BENSIN.set then BENSIN.set(v, t.bbm) end        -- isi bensin sama dengan yang dilaporkan relay
   terapkanTampil(v, t)
   tandai(v, plat)
@@ -463,8 +521,8 @@ function DUNIA.terimaPerbaikan(t)
   N.SET_VEHICLE_UNDRIVEABLE(target_v, false)
   N.SET_VEHICLE_DIRT_LEVEL(target_v, 0.0)
   local d = dunia[plat]
-  if d then d.hp = 1000 end
-  if target[plat] then target[plat].hp = 1000 end
+  if d then d.hp, d.bodi, d.penyok, d.bodiUkur = 1000, 1000, 0, 1000 end
+  if target[plat] then target[plat].hp, target[plat].bodi, target[plat].penyok = 1000, 1000, 0 end
 end
 
 ---------------------------------------------------------------- derek (flatbed)
@@ -872,6 +930,11 @@ function DUNIA.snapshot(isi)
   local now = GetGameTimer()
   local idSaya = ROLEPLAY.id()
   local dalam = {}
+  local kondisi = {}                       -- plat -> { bodi, penyok } dari baris "d|" (relay baru)
+  for baris in isi:gmatch("[^\n]+") do
+    local p, b, k = baris:match("^d|(%d+)|(%d+)|(%d+)$")
+    if p then kondisi[math.tointeger(tonumber(p))] = { math.tointeger(tonumber(b)), math.tointeger(tonumber(k)) } end
+  end
   for baris in isi:gmatch("[^\n]+") do
     local daftar = baris:match("^#([%d,]*)$")
     if daftar then
@@ -912,6 +975,7 @@ function DUNIA.snapshot(isi)
                            bits = math.tointeger(tonumber(bt)) or 0, pintu = math.tointeger(tonumber(pt)) or 0 }
           local nb = tonumber(bb)                       -- bbm: 0..100, 255 / kosong = belum diketahui
           if nb and nb >= 0 and nb <= 100 then target[plat].bbm = nb end
+          if kondisi[plat] then target[plat].bodi, target[plat].penyok = kondisi[plat][1], kondisi[plat][2] end
         end
       end
     end
@@ -1045,6 +1109,16 @@ local function tick(now)
           N.SET_ENTITY_HEADING(d.e, t.h)
           N.SET_VEHICLE_ON_GROUND_PROPERLY(d.e, 5.0)
         end
+        -- kerusakan berubah saat parkir (ditabrak / dirusak / diperbaiki): ikuti
+        if t.bodi and (t.bodi ~= (d.bodi or 1000) or t.penyok ~= (d.penyok or 0) or t.hp ~= (d.hp or 1000)) then
+          if t.bodi >= 1000 and t.penyok == 0 and ((d.bodi or 1000) < 1000 or (d.penyok or 0) > 0) then
+            N.SET_VEHICLE_FIXED(d.e)
+            N.SET_VEHICLE_DEFORMATION_FIXED(d.e)
+            d.penyok, d.kt = 0, nil             -- tampilan (pintu, sirine) dipasang lagi di bawah
+          end
+          pasangKondisi(d.e, t, d.penyok)
+          d.hp, d.bodi, d.penyok, d.bodiUkur = t.hp, t.bodi, t.penyok, t.bodi
+        end
         local kt = kunciTampil(t.liv, t.bits, t.pintu)
         if d.kt ~= kt then                      -- pemiliknya menyalakan sirine / membuka pintu dst: ikuti
           d.kt = kt
@@ -1060,7 +1134,7 @@ local function tick(now)
         local v = buatEntitas(plat, t)
         if v then
           dunia[plat] = { e = v, auth = false, model = t.model, x = t.x, y = t.y, z = t.z, h = t.h,
-                          w1 = t.w1, w2 = t.w2, hp = t.hp, lahir = now, lapor = now,
+                          w1 = t.w1, w2 = t.w2, hp = t.hp, bodi = t.bodi, penyok = t.penyok, bodiUkur = t.bodi, lahir = now, lapor = now,
                           dinas = t.dinas, liv = t.liv, bits = t.bits, pintu = t.pintu, bbm = t.bbm, kt = kunciTampil(t.liv, t.bits, t.pintu) }
           hubungkanGarasi(plat, v)
           local k = dinasKu[plat]                -- kendaraan dinasku yang diganti bayangan: script job menunjuk ke entitas baru
