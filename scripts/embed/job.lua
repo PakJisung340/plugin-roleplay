@@ -1710,6 +1710,16 @@ function K.menuFarmasi()
   bukaMenu("FARMASI", item)
 end
 
+-- satu titik Pillbox: duty + ruang ganti (seragam ikut duty), pengambilan barang, boss menu
+function K.menuPusat()
+  local item = {
+    { state.duty and "Ruang ganti: duty OFF (lepas seragam)" or "Ruang ganti: duty ON (pakai seragam)", function() K.toggleDuty() end },
+    { "Ambil barang", function() K.menuFarmasi() end } }
+  if K.boss() then item[#item + 1] = { "Boss menu", function() K.menuBoss() end } end
+  item[#item + 1] = { "Tutup", function() end }
+  bukaMenu("RUMAH SAKIT PILLBOX", item)
+end
+
 -- menu aksi job (ambulance: AmbulanceActions, mechanic: MechanicActions, taxi: TaxiActions, pedagang: PedagangActions)
 function K.menuAksi(st)
   local item = { { state.duty and "Duty: ON  (matikan)" or "Duty: OFF  (nyalakan)", function() K.toggleDuty() end } }
@@ -2052,6 +2062,7 @@ local function titikDekat()
   if dt then
     -- titik asli script FiveM: ruang ganti (duty), armory, kendaraan, helikopter, farmasi, menu aksi, boss, simpan kendaraan
     for _, st in ipairs(dt.stasiun) do
+      for _, p in ipairs(st.pusat or {}) do daftar[#daftar + 1] = { p, "Menu rumah sakit", K.menuPusat, 255, 200, 60 } end
       for _, p in ipairs(st.cloak or {}) do daftar[#daftar + 1] = { p, "Ruang ganti (duty)", K.menuDuty, 255, 200, 60 } end
       for _, p in ipairs(st.armory or {}) do daftar[#daftar + 1] = { p, "Armory", menuArsenal, 255, 120, 60 } end
       for _, p in ipairs(st.aksi or {}) do daftar[#daftar + 1] = { p, "Menu " .. j.nama, function() K.menuAksi(st) end, 255, 200, 60 } end
