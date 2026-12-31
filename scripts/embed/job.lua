@@ -752,6 +752,10 @@ function JOB.pesan(isi, dari)
     if KEMATIAN and KEMATIAN.tolong and KEMATIAN.tolong() then lapor("medis menolongmu") end
   elseif cmd == "heal" then
     obati(t[2] == "2" and 2 or 1)
+  elseif cmd == "geledah" then                          -- polisi menggeledah kita: kirim isi inventory
+    if dari and INVENTORY and INVENTORY.digeledah then INVENTORY.digeledah(t[2], dari) end
+  elseif cmd == "geledah_isi" then                      -- balasan isi inventory warga yang digeledah
+    if dari and INVENTORY and INVENTORY.terimaGeledah then INVENTORY.terimaGeledah(t, dari) end
   elseif cmd == "inv" then                              -- teman memberi item (inventory.lua)
     if INVENTORY then INVENTORY.terima(t[2], t[3], dari) end
   elseif cmd == "bank_tf" then                          -- teman mentransfer uang bank (bank.lua)
@@ -1277,6 +1281,10 @@ end
 function menuWarga()
   local item = {}
   item[#item + 1] = { "Cek kartu ID", function() kePemainDekat("cekid", 6.0) end }
+  item[#item + 1] = { "Geledah warga", function()
+    if not bekerja(1) then lapor("geledah hanya untuk polisi yang sedang duty"); return end
+    if INVENTORY and INVENTORY.bukaGeledah then INVENTORY.bukaGeledah() end
+  end }
   item[#item + 1] = { "Borgol", function() if kePemainDekat("borgol 1", 6.0) then lapor("borgol dipasang") end end }
   item[#item + 1] = { "Lepas borgol", function() kePemainDekat("borgol 0", 6.0) end }
   item[#item + 1] = { "Seret", function() if SERET then SERET.mulai() end end }
