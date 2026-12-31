@@ -5,7 +5,7 @@
 
 local N = Native
 
-local TITIK_OP   = { x = 319.87, y = -569.32, z = 43.50 }
+local TITIK_OP   = { x = 327.01, y = -581.78, z = 43.32 }
 local JARAK_AKSI = 1.8
 local KUNCI_OPLAS = { "face", "face2", "mix", "skin", "eye", "hair_1", "hair_2", "hair_c1", "hair_c2",
                       "brow", "beard", "age", "lipstick" }
