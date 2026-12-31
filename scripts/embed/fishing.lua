@@ -10,15 +10,14 @@ local TUNGGU_MS   = 12000      -- lama menunggu ikan menggigit
 local TARIK_MS    = 20000      -- batas waktu menekan X setelah menggigit
 local PERIODE_MS  = 4400       -- satu putaran bar naik + turun
 local BATAS       = 0.90       -- tekan X saat bar >= 90% (hijau)
-local SKENARIO    = "WORLD_HUMAN_STAND_FISHING"
+-- animasi saja (bukan skenario): joran di tangan dipasang senjata.lua, jadi pemain lain juga melihatnya
+local DICT_MANCING = "amb@world_human_stand_fishing@idle_a"
+local ANIM_MANCING = "idle_c"
 
 local PASAR = { x = -1845.09, y = -1197.11, z = 19.186, r = 2.0, nama = "Fish Market" }
 
 local sibuk, jualAt = false, 0
-local dibuka, joran, menuAt = false, nil, 0     -- pancingan sedang dibuka (dipegang), propnya, kapan menu terakhir terbuka
-local MODEL_JORAN = native.joaat("prop_fishing_rod_01")
-local TULANG_TANGAN = 60309                     -- tangan kiri, sama dengan posisi joran di skenario mancing
-local idJoran = native.alloc(4)
+local dibuka, menuAt = false, 0                 -- pancingan sedang dibuka (dipegang), kapan menu terakhir terbuka
 local blips = {}
 local bufAir = native.alloc(4)
 FISHING = {}
@@ -94,10 +93,17 @@ local function adaAir()
   return false
 end
 
+-- putar animasi memancing; dipanggil tiap frame supaya diulang kalau terhapus tugas lain
+local function animMancing(ped)
+  if ya(N.IS_ENTITY_PLAYING_ANIM(ped, DICT_MANCING, ANIM_MANCING, 3)) then return end
+  if not ya(N.HAS_ANIM_DICT_LOADED(DICT_MANCING)) then N.REQUEST_ANIM_DICT(DICT_MANCING); return end
+  N.TASK_PLAY_ANIM(ped, DICT_MANCING, ANIM_MANCING, 8.0, -8.0, -1, 1, 0.0, false, false, false)
+end
+
 local function mancing()
   local ped = me()
-  N.TASK_START_SCENARIO_IN_PLACE(ped, SKENARIO, 0, true)
-  if KERJA_SINKRON then KERJA_SINKRON.mulai({ skenario = SKENARIO }) end   -- pemain lain melihat animasi + joran (gerak.lua)
+  animMancing(ped)
+  if KERJA_SINKRON then KERJA_SINKRON.mulai({ DICT_MANCING, ANIM_MANCING, 1 }) end   -- pemain lain melihat animasinya (gerak.lua)
   notif("umpan dilempar\ntunggu ikan menggigit (O = batal)")
   Wait(500)                      -- jeda supaya tombol dari inventory tidak ikut terbaca
 
@@ -105,6 +111,7 @@ local function mancing()
   while GetGameTimer() - t < TUNGGU_MS do
     if not bolehLanjut() then batal = true; break end
     tahanTombol()
+    animMancing(ped)
     teks("Menunggu ikan...   O: batal", 0.5, 0.9, 0.42)
     if tekan(202) then batal = true; INVENTORY.tambah("umpan", 1); break end   -- batal sebelum digigit: umpan kembali
     Wait(0)
@@ -116,6 +123,7 @@ local function mancing()
     while GetGameTimer() - t < TARIK_MS do
       if not bolehLanjut() then hasil = "batal"; break end
       tahanTombol()
+      animMancing(ped)
       local f = ((GetGameTimer() - t) % PERIODE_MS) / PERIODE_MS * 2
       if f > 1 then f = 2 - f end
       local hijau = f >= BATAS
@@ -135,23 +143,13 @@ local function mancing()
     end
   end
 
-  N.CLEAR_PED_TASKS_IMMEDIATELY(ped)   -- skenario: joran ikut hilang
+  N.STOP_ANIM_TASK(ped, DICT_MANCING, ANIM_MANCING, 1.0)
   if KERJA_SINKRON then KERJA_SINKRON.selesai() end
   sibuk = false
 end
 
-local function hapusJoran()
-  if joran and ya(N.DOES_ENTITY_EXIST(joran)) then
-    N.SET_ENTITY_AS_MISSION_ENTITY(joran, true, true)
-    native.poke(idJoran, "i32", joran)
-    N.DELETE_OBJECT(idJoran)
-  end
-  joran = nil
-end
-
 local function tutup(pesan)
   dibuka = false
-  hapusJoran()
   if pesan then notif(pesan) end
 end
 
@@ -160,23 +158,10 @@ local function bisaPegang(ped)
   return not sekarat() and ya(N.IS_PED_ON_FOOT(ped)) and not ya(N.IS_PED_SWIMMING(ped)) and not ya(N.IS_PED_RAGDOLL(ped))
 end
 
-local function pasangJoran(ped)
-  if joran and ya(N.DOES_ENTITY_EXIST(joran)) and ya(N.IS_ENTITY_ATTACHED_TO_ENTITY(joran, ped)) then return end
-  hapusJoran()
-  if not ya(N.HAS_MODEL_LOADED(MODEL_JORAN)) then N.REQUEST_MODEL(MODEL_JORAN); return end
-  local o = N.CREATE_OBJECT(MODEL_JORAN, 1.0, 1.0, 1.0, false, false, false)
-  if not o or o == 0 then return end
-  N.ATTACH_ENTITY_TO_ENTITY(o, ped, N.GET_PED_BONE_INDEX(ped, TULANG_TANGAN), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-    true, true, false, false, 2, true)
-  N.SET_MODEL_AS_NO_LONGER_NEEDED(MODEL_JORAN)
-  joran = o
-end
-
 -- tiap frame selama pancingan dibuka tapi belum dilempar
 local function pegangPancing()
   local ped = me()
   if not bisaPegang(ped) or ya(N.IS_PED_ARMED(ped, 7)) or INVENTORY.jumlah("pancing") < 1 then return tutup("pancingan disimpan") end
-  pasangJoran(ped)
   if INVENTORY.terbuka() or (JOB.menuTerbuka and JOB.menuTerbuka()) then menuAt = GetGameTimer(); return end
   if jarak(PASAR) >= PASAR.r then
     if INVENTORY.jumlah("umpan") > 0 then teks("Buka inventory, pakai Umpan untuk melempar   O: simpan pancingan", 0.5, 0.9, 0.42)
@@ -214,7 +199,6 @@ function FISHING.pasangUmpan()
   if not adaAir() then notif("tidak ada air di depanmu\nhadapkan badan ke air"); return false end
   if not INVENTORY.kurang("umpan", 1) then return false end
   sibuk = true
-  hapusJoran()                  -- skenario mancing membawa jorannya sendiri
   CreateThread(mancing)
   return true
 end
