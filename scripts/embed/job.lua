@@ -164,6 +164,7 @@ local BARANG = {   -- yang diambil Pedagang di gudang (gratis) lalu dijual ke te
   { kode = "esteh",      nama = "Es Teh",      harga = 35,   lapar = 0,  haus = 30 },
   { kode = "boba",       nama = "Boba",        harga = 60,   lapar = 5,  haus = 30 },
   { kode = "air",        nama = "Air mineral", harga = 40,   lapar = 0,  haus = 40 },
+  { kode = "susu",       nama = "Susu",        harga = 45,   lapar = 10, haus = 25 },   -- penawar mabuk
   { kode = "radio",      nama = "Radio",       harga = 1200, lapar = 0,  haus = 0 },
   { kode = "ponsel",     nama = "HP",          harga = 2500, lapar = 0,  haus = 0 },
 }
@@ -176,6 +177,7 @@ local WARUNG_BARANG = {
   { kode = "esteh",      nama = "Es Teh",      harga = 50,   lapar = 0,  haus = 30 },
   { kode = "boba",       nama = "Boba",        harga = 80,   lapar = 5,  haus = 30 },
   { kode = "air",        nama = "Air mineral", harga = 50,   lapar = 0,  haus = 40 },
+  { kode = "susu",       nama = "Susu",        harga = 60,   lapar = 10, haus = 25 },   -- penawar mabuk
   { kode = "radio",      nama = "Radio",       harga = 1500,  lapar = 0,  haus = 0 },
   { kode = "ponsel",     nama = "HP",          harga = 3000, lapar = 0,  haus = 0 },
   { kode = "pancing",    nama = "Pancing",     harga = 500,   lapar = 0,  haus = 0 },
