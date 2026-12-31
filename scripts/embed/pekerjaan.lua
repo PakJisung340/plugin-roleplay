@@ -94,33 +94,34 @@ local SERAGAM = {
     m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 0, torso_2 = 0, arms = 0, pants_1 = 1, pants_2 = 0, shoes_1 = 1, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0 },
     f = { tshirt_1 = 14, tshirt_2 = 0, torso_1 = 0, torso_2 = 0, arms = 0, pants_1 = 0, pants_2 = 0, shoes_1 = 3, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0 },
   },
+  -- job 6-12 (non-whitelist) sengaja tanpa bags_1: tas yang sedang dipakai pemain tidak diganti seragam
   [6] = {  -- lumberjack (memakai seragam miner)
-    m = { tshirt_1 = 59, tshirt_2 = 1, torso_1 = 71, torso_2 = 0, arms = 2, pants_1 = 75, pants_2 = 7, shoes_1 = 51, shoes_2 = 1, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = 0, glasses_1 = 15 },
-    f = { tshirt_1 = 9, tshirt_2 = 0, torso_1 = 49, torso_2 = 0, arms = 72, pants_1 = 45, pants_2 = 0, shoes_1 = 24, shoes_2 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = 5 },  -- cadangan: seragam slaughterer
+    m = { tshirt_1 = 59, tshirt_2 = 1, torso_1 = 71, torso_2 = 0, arms = 2, pants_1 = 75, pants_2 = 7, shoes_1 = 51, shoes_2 = 1, mask_1 = 0, chain_1 = 0, helmet_1 = 0, glasses_1 = 15 },
+    f = { tshirt_1 = 9, tshirt_2 = 0, torso_1 = 49, torso_2 = 0, arms = 72, pants_1 = 45, pants_2 = 0, shoes_1 = 24, shoes_2 = 0, mask_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = 5 },  -- cadangan: seragam slaughterer
   },
   [7] = {  -- fisherman (memakai seragam slaughterer)
-    m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 56, torso_2 = 0, arms = 67, pants_1 = 36, pants_2 = 0, shoes_1 = 12, shoes_2 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = -1 },
-    f = { tshirt_1 = 9, tshirt_2 = 0, torso_1 = 49, torso_2 = 0, arms = 72, pants_1 = 45, pants_2 = 0, shoes_1 = 24, shoes_2 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = 5 },
+    m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 56, torso_2 = 0, arms = 67, pants_1 = 36, pants_2 = 0, shoes_1 = 12, shoes_2 = 0, mask_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = -1 },
+    f = { tshirt_1 = 9, tshirt_2 = 0, torso_1 = 49, torso_2 = 0, arms = 72, pants_1 = 45, pants_2 = 0, shoes_1 = 24, shoes_2 = 0, mask_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = 5 },
   },
   [8] = {  -- miner
-    m = { tshirt_1 = 59, tshirt_2 = 1, torso_1 = 71, torso_2 = 0, arms = 2, pants_1 = 75, pants_2 = 7, shoes_1 = 51, shoes_2 = 1, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = 0, glasses_1 = 15 },
-    f = { tshirt_1 = 9, tshirt_2 = 0, torso_1 = 49, torso_2 = 0, arms = 72, pants_1 = 45, pants_2 = 0, shoes_1 = 24, shoes_2 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = 5 },  -- cadangan: seragam slaughterer
+    m = { tshirt_1 = 59, tshirt_2 = 1, torso_1 = 71, torso_2 = 0, arms = 2, pants_1 = 75, pants_2 = 7, shoes_1 = 51, shoes_2 = 1, mask_1 = 0, chain_1 = 0, helmet_1 = 0, glasses_1 = 15 },
+    f = { tshirt_1 = 9, tshirt_2 = 0, torso_1 = 49, torso_2 = 0, arms = 72, pants_1 = 45, pants_2 = 0, shoes_1 = 24, shoes_2 = 0, mask_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = 5 },  -- cadangan: seragam slaughterer
   },
   [9] = {  -- fueler (memakai seragam miner)
-    m = { tshirt_1 = 59, tshirt_2 = 1, torso_1 = 71, torso_2 = 0, arms = 2, pants_1 = 75, pants_2 = 7, shoes_1 = 51, shoes_2 = 1, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = 0, glasses_1 = 15 },
-    f = { tshirt_1 = 9, tshirt_2 = 0, torso_1 = 49, torso_2 = 0, arms = 72, pants_1 = 45, pants_2 = 0, shoes_1 = 24, shoes_2 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = 5 },  -- cadangan: seragam slaughterer
+    m = { tshirt_1 = 59, tshirt_2 = 1, torso_1 = 71, torso_2 = 0, arms = 2, pants_1 = 75, pants_2 = 7, shoes_1 = 51, shoes_2 = 1, mask_1 = 0, chain_1 = 0, helmet_1 = 0, glasses_1 = 15 },
+    f = { tshirt_1 = 9, tshirt_2 = 0, torso_1 = 49, torso_2 = 0, arms = 72, pants_1 = 45, pants_2 = 0, shoes_1 = 24, shoes_2 = 0, mask_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = 5 },  -- cadangan: seragam slaughterer
   },
   [10] = {  -- reporter (memakai seragam tailor)
-    m = { tshirt_1 = 0, tshirt_2 = 0, torso_1 = 24, torso_2 = 0, arms = 1, pants_1 = 48, pants_2 = 0, shoes_1 = 36, shoes_2 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = -1 },
-    f = { tshirt_1 = 23, tshirt_2 = 4, torso_1 = 52, torso_2 = 0, arms = 5, pants_1 = 36, pants_2 = 0, shoes_1 = 42, shoes_2 = 1, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = 5 },
+    m = { tshirt_1 = 0, tshirt_2 = 0, torso_1 = 24, torso_2 = 0, arms = 1, pants_1 = 48, pants_2 = 0, shoes_1 = 36, shoes_2 = 0, mask_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = -1 },
+    f = { tshirt_1 = 23, tshirt_2 = 4, torso_1 = 52, torso_2 = 0, arms = 5, pants_1 = 36, pants_2 = 0, shoes_1 = 42, shoes_2 = 1, mask_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = 5 },
   },
   [11] = {  -- slaughterer
-    m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 56, torso_2 = 0, arms = 67, pants_1 = 36, pants_2 = 0, shoes_1 = 12, shoes_2 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = -1 },
-    f = { tshirt_1 = 9, tshirt_2 = 0, torso_1 = 49, torso_2 = 0, arms = 72, pants_1 = 45, pants_2 = 0, shoes_1 = 24, shoes_2 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = 5 },
+    m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 56, torso_2 = 0, arms = 67, pants_1 = 36, pants_2 = 0, shoes_1 = 12, shoes_2 = 0, mask_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = -1 },
+    f = { tshirt_1 = 9, tshirt_2 = 0, torso_1 = 49, torso_2 = 0, arms = 72, pants_1 = 45, pants_2 = 0, shoes_1 = 24, shoes_2 = 0, mask_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = 5 },
   },
   [12] = {  -- tailor
-    m = { tshirt_1 = 0, tshirt_2 = 0, torso_1 = 24, torso_2 = 0, arms = 1, pants_1 = 48, pants_2 = 0, shoes_1 = 36, shoes_2 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = -1 },
-    f = { tshirt_1 = 23, tshirt_2 = 4, torso_1 = 52, torso_2 = 0, arms = 5, pants_1 = 36, pants_2 = 0, shoes_1 = 42, shoes_2 = 1, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = 5 },
+    m = { tshirt_1 = 0, tshirt_2 = 0, torso_1 = 24, torso_2 = 0, arms = 1, pants_1 = 48, pants_2 = 0, shoes_1 = 36, shoes_2 = 0, mask_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = -1 },
+    f = { tshirt_1 = 23, tshirt_2 = 4, torso_1 = 52, torso_2 = 0, arms = 5, pants_1 = 36, pants_2 = 0, shoes_1 = 42, shoes_2 = 1, mask_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = 5 },
   },
 }
 
