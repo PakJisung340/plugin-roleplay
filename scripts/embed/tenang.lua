@@ -1,5 +1,5 @@
 -- tenang.lua: selama mode Roleplay aktif, bintang polisi bawaan GTA dimatikan (menembak tidak membuat wanted level,
--- polisi NPC tidak mengejar, dispatch mati) dan radio kendaraan dimatikan. Keluar roleplay: semua dikembalikan.
+-- polisi NPC tidak mengejar, dispatch mati), radio kendaraan dan tombol sembunyi (R1) dimatikan. Keluar roleplay: semua dikembalikan.
 -- Penegakan hukum di server dilakukan pemain lewat job Polisi (job.lua), bukan polisi NPC.
 
 local N = Native
@@ -100,6 +100,7 @@ CreateThread(function()
       matikanParasut(pid)
       N.DISABLE_PLAYER_VEHICLE_REWARDS(pid)                 -- tanpa ini naik mobil polisi dapat shotgun gratis (per frame)
       matikanItemLantai(pid)
+      N.DISABLE_CONTROL_ACTION(0, 44, true)                 -- 44 = sembunyi / berlindung (R1) bawaan GTA; tombol R1 lain tetap jalan
       local now = GetGameTimer()
       if now - lambat >= 1000 then
         lambat = now
