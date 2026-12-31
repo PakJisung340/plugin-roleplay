@@ -1,11 +1,25 @@
--- fishing.lua: port esx_fishing untuk PS4. Mancing di perairan mana saja, hasil ikan Pompano hanya untuk dijual di Fish Market.
+-- fishing.lua: port esx_fishing untuk PS4. Mancing di perairan mana saja, hasil ikan Indonesia (acak) untuk dijual di Fish Market.
 -- Pancing + Umpan dibeli di Warung Umum (job.lua). Mulai: pakai Pancing (buka pancingan), lalu pakai Umpan
 -- (pasang umpan = lempar). Tanpa umpan tidak bisa mancing. Satu lemparan = 1 umpan.
 
 local N = Native
 
-local IKAN        = "pompano"
-local HARGA       = 500        -- per ekor (sama dengan script asli)
+-- { kode inventory, nama, harga jual, peluang dari 100 }
+local IKAN = {
+  { "mujair", "Mujair", 250, 14 },
+  { "nila", "Nila", 300, 13 },
+  { "lele", "Ikan Lele", 300, 12 },
+  { "kembung", "Kembung", 350, 10 },
+  { "bandeng", "Bandeng", 400, 9 },
+  { "ikanmas", "Ikan Mas", 450, 9 },
+  { "patin", "Patin", 500, 8 },
+  { "tongkol", "Tongkol", 600, 7 },
+  { "pompano", "Bawal Bintang", 700, 6 },
+  { "gurame", "Gurame", 900, 5 },
+  { "tenggiri", "Tenggiri", 1200, 3 },
+  { "kakapmerah", "Kakap Merah", 1500, 3 },
+  { "kerapu", "Kerapu", 2500, 1 },
+}
 local TUNGGU_MS   = 12000      -- lama menunggu ikan menggigit
 local TARIK_MS    = 20000      -- batas waktu menekan X setelah menggigit
 local PERIODE_MS  = 4400       -- satu putaran bar naik + turun
@@ -100,6 +114,22 @@ local function animMancing(ped)
   N.TASK_PLAY_ANIM(ped, DICT_MANCING, ANIM_MANCING, 8.0, -8.0, -1, 1, 0.0, false, false, false)
 end
 
+local function ikanAcak()
+  local r, total = math.random(100), 0
+  for _, i in ipairs(IKAN) do
+    total = total + i[4]
+    if r <= total then return i end
+  end
+  return IKAN[1]
+end
+
+-- ikan pertama di inventory (urutan tabel IKAN), itu yang dijual berikutnya
+local function ikanDipunya()
+  for _, i in ipairs(IKAN) do
+    if INVENTORY.jumlah(i[1]) > 0 then return i end
+  end
+end
+
 local function mancing()
   local ped = me()
   animMancing(ped)
@@ -136,7 +166,8 @@ local function mancing()
       Wait(0)
     end
     if hasil == "dapat" then
-      if INVENTORY.tambah(IKAN, 1) then notif("kamu dapat 1 ikan Pompano")
+      local i = ikanAcak()
+      if INVENTORY.tambah(i[1], 1) then notif("kamu dapat 1 " .. i[2])
       else notif("inventory penuh\nikan dilepas") end
     elseif hasil == "lepas" then
       notif("ikannya lepas!")
@@ -206,9 +237,10 @@ end
 local function jual()
   if GetGameTimer() < jualAt then return end
   jualAt = GetGameTimer() + 500
-  if not INVENTORY.kurang(IKAN, 1) then notif("kamu tidak punya Pompano"); return end
-  JOB.tambahUang(HARGA)
-  notif("Pompano terjual $" .. HARGA)
+  local i = ikanDipunya()
+  if not (i and INVENTORY.kurang(i[1], 1)) then notif("kamu tidak punya ikan"); return end
+  JOB.tambahUang(i[3])
+  notif(i[2] .. " terjual $" .. i[3])
 end
 
 CreateThread(function()
@@ -225,7 +257,8 @@ CreateThread(function()
         local d = jarak(PASAR)
         if d < 20.0 then marker(PASAR, 3.0) end
         if d < PASAR.r then
-          teks("[D-pad Kanan] jual 1 Pompano ($" .. HARGA .. ")", 0.5, 0.9, 0.42)
+          local i = ikanDipunya()
+          teks(i and ("[D-pad Kanan] jual 1 " .. i[2] .. " ($" .. i[3] .. ")") or "Kamu tidak punya ikan untuk dijual", 0.5, 0.9, 0.42)
           if AKSI and AKSI.tekan() then jual() end
         end
       end
