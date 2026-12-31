@@ -67,7 +67,7 @@ local JOBS = {
     armada = { { "flatbed", "Truk derek (flatbed)" }, { "towtruck", "Mobil derek" }, { "slamvan3", "SlamVan" } } },
   { id = 3, nama = "Medis",    blip = "Rumah Sakit Pillbox", gaji = 2500, sprite = 61,  warna = 1,  base = { x = 299.3,  y = -582.3,  z = 43.26 },
     spawn = { x = 294.4, y = -585.6, z = 43.2, h = 338.6 },   -- kendaraan medis muncul di depan Pillbox Hill Medical Center
-    armada = { { "ambulance", "Ambulans" }, { "baller", "Mobil medis" }, { "klx151", "Motor medis (addon)" } } },
+    armada = { { "ambulance", "Ambulans" } } },
   { id = 4, nama = "Taxi",     blip = "Pangkalan Taxi",      gaji = 1500, sprite = 198, warna = 5,  base = { x = 909.5,  y = -177.0,  z = 74.2 },
     armada = { { "taxi", "Taxi" } } },
   { id = 5, nama = "Pedagang", blip = "Warung Pedagang", gaji = 1000, sprite = 93,  warna = 17, base = { x = 195.2,  y = -934.0,  z = 30.7 },
