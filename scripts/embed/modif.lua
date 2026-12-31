@@ -16,7 +16,8 @@ local menu = nil                    -- menu yang sedang terbuka
 local punyaNos = {}                 -- entitas -> true kalau kendaraan punya NOS (flag has nitrous)
 
 -- NOS: tahan LINGKARAN saat menyetir
-local NOS = { TOMBOL = 80, HABIS = 3.0, ISI = 15.0, TENAGA = 2.0, DORONG = 1.8 }
+local NOS = { TOMBOL = 80, HABIS = 3.0, ISI = 15.0, TENAGA = 2.0, DORONG = 1.8,
+              AKSEL = 12.0, MAKS = 75.0 }   -- AKSEL: tambahan kecepatan (m/detik per detik); MAKS: batas (75 = 270 km/jam)
 local tangki = {}                   -- entitas -> isi tabung 0.0..1.0
 local nyala, siap, lalu = nil, false, 0
 local terkirimNos, kirimNosAt = false, 0
@@ -218,8 +219,23 @@ local function jalankan()
 end
 
 ---------------------------------------------------------------- NOS
+-- dorongan nyata: pengali torsi saja hampir tidak terasa, apalagi saat mobil sudah kencang
+local function dorongNos(v, dt)
+  if not ya(N.IS_VEHICLE_ON_ALL_WHEELS(v)) or not ya(N.GET_IS_VEHICLE_ENGINE_RUNNING(v)) then return end
+  if (tonumber(N.GET_VEHICLE_ENGINE_HEALTH(v)) or 1000.0) < 200.0 then return end      -- mesin rusak parah: tanpa boost
+  local _, maju = N.GET_ENTITY_SPEED_VECTOR(v, true)
+  maju = tonumber(maju) or 0.0
+  if maju > 0.5 and maju < NOS.MAKS then N.SET_VEHICLE_FORWARD_SPEED(v, math.min(NOS.MAKS, maju + NOS.AKSEL * dt)) end
+end
+
+-- dipakai kerusakan.lua: tanpa ini pengali torsi NOS tertimpa setiap frame
+function MODIF.tenagaNos(v) return (nyala == v) and NOS.DORONG or 1.0 end
+
 local function matikanNos()
-  if nyala and ada(nyala) then N.SET_OVERRIDE_NITROUS_LEVEL(nyala, false, 0.0, 0.0, 0.0, false) end
+  if nyala then
+    N.ANIMPOSTFX_STOP("RaceTurbo")
+    if ada(nyala) then N.SET_OVERRIDE_NITROUS_LEVEL(nyala, false, 0.0, 0.0, 0.0, false) end
+  end
   nyala = nil
 end
 
@@ -252,7 +268,9 @@ local function jalankanNos(now)
   local tahan = siap and ya(N.IS_DISABLED_CONTROL_PRESSED(0, NOS.TOMBOL))
   if tahan and isi > 0.0 then
     isi = math.max(0.0, isi - dt / NOS.HABIS)
+    if nyala ~= v then N.ANIMPOSTFX_PLAY("RaceTurbo", 0, false) end     -- efek layar, sekali tiap dinyalakan
     nyala = v
+    dorongNos(v, dt)
     N.SET_OVERRIDE_NITROUS_LEVEL(v, true, isi, NOS.TENAGA, 1.0, false)
     N.SET_VEHICLE_CHEAT_POWER_INCREASE(v, NOS.DORONG)
   else
