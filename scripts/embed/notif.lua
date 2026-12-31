@@ -9,6 +9,7 @@
 --
 -- Skrip lain:
 --   NOTIF.kirim(teks, tipe, ms)   tipe: "success" | "error" | "warning" | "info" | "alert" (kosong = ditebak), ms = lama tampil (bawaan 5000)
+--   NOTIF.kirim(teks, tipe, ms, "gta")  tema "gta" dari pNotify (latar gelap, garis warna di atas)
 --   NOTIF.bersih()                hapus semua notifikasi
 --   PROGRES.gambar(label, f)      gambar satu frame bar progres, f = 0..1 (dipanggil tiap frame oleh skrip yang menunggu)
 --   PROGRES.mulai(ms, label)      bar berjalan sendiri selama ms (sama seperti startUI(time, text) di resource asli)
@@ -42,6 +43,12 @@ local WARNA = {
   warning = { 0xcf, 0x56, 0x00, 255, 255, 255 },
   info    = { 0x1b, 0xa1, 0xe2, 255, 255, 255 },
   alert   = { 255, 255, 255, 0x1d, 0x1d, 0x1d },
+}
+
+-- warna garis atas tema gta (themes.css pNotify)
+local GARIS_GTA = {
+  success = { 0xa0, 0xb5, 0x5c }, error = { 0xca, 0x5a, 0x65 }, warning = { 0xe8, 0x9f, 0x3c },
+  info = { 0x74, 0x73, 0xe8 }, alert = { 0xd1, 0xd1, 0xd1 },
 }
 
 ---------------------------------------------------------------- gambar: dasar
@@ -131,20 +138,20 @@ local function bungkus(teks, maxw, f)
   return out
 end
 
-local function buat(teks, tipe, ms)
+local function buat(teks, tipe, ms, tema)
   teks = tostring(teks or "Empty Notification"):gsub("~n~", "\n"):sub(1, 256)
   local jenis = WARNA[tipe or ""] and tipe or tebakJenis(teks)
   teks = teks:gsub("~%a~", "")
   local baris = bungkus(teks, LEBAR - 2 * PADDING)
   return {
-    baris = baris, tipe = jenis, ms = ms or TIMEOUT_MS,
+    baris = baris, tipe = jenis, ms = ms or TIMEOUT_MS, tema = tema,
     h = #baris * TINGGI_BARIS + 2 * PADDING,
     t0 = nil, y = nil,
   }
 end
 
-function NOTIF.kirim(teks, tipe, ms)
-  local n = buat(teks, tipe, ms)
+function NOTIF.kirim(teks, tipe, ms, tema)
+  local n = buat(teks, tipe, ms, tema)
   if #aktif >= MAKS_TAMPIL then antri[#antri + 1] = n
   else n.t0 = GetGameTimer(); aktif[#aktif + 1] = n end
 end
@@ -173,12 +180,21 @@ local function gambarNotif(now)
     local w = WARNA[n.tipe]
     local a = ALPHA * alpha
     R(x - 2, n.y - 2, LEBAR + 4, n.h + 4, 0, 0, 0, 18 * alpha)                    -- box-shadow tipis
-    R(x, n.y, LEBAR, n.h, w[1], w[2], w[3], a)
+    local gta = n.tema == "gta"
+    if gta then
+      local g = GARIS_GTA[n.tipe]
+      w = { 40, 40, 40, 255, 255, 255 }
+      R(x, n.y, LEBAR, n.h, w[1], w[2], w[3], a)
+      R(x, n.y, LEBAR, 2, g[1], g[2], g[3], a)
+    else
+      R(x, n.y, LEBAR, n.h, w[1], w[2], w[3], a)
+    end
     for i, b in ipairs(n.baris) do
       T(b, x + PADDING, n.y + PADDING + TINGGI_BARIS * (i - 0.5), UKURAN_TEKS, w[4], w[5], w[6], 255 * alpha)
     end
     local sisa = math.max(0, 1 - umur / n.ms)                                      -- garis timeout 3 px
-    R(x, n.y + n.h - 3, LEBAR * sisa, 3, 0, 0, 0, 51 * alpha)
+    if gta then R(x, n.y + n.h - 1, LEBAR * sisa, 1, 255, 255, 255, a)
+    else R(x, n.y + n.h - 3, LEBAR * sisa, 3, 0, 0, 0, 51 * alpha) end
     target = target + n.h + JARAK
   end
 end
