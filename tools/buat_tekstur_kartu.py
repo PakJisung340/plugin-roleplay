@@ -3,7 +3,7 @@
 
 Langkah:
   1. python3 tools/buat_tekstur_kartu.py          -> out_kartu/idcard.dds, license.dds, firearm.dds (512x256, DXT5)
-  2. OpenIV: buat kartu_id.ytd (Import DDS, nama tekstur = idcard / license / firearm), lalu ubah ke format PS4
+  2. OpenIV: buat kartu_id.ytd (Import DDS, nama tekstur = idcard / license / firearm / polri), lalu ubah ke format PS4
      dengan konverter ytd2otd milikmu, taruh di folder stream/ yang dimuat game.
   2b. Bungkus kartu_id.otd (dan setup2.xml) menjadi dlc.rpf PS4, taruh di server: <folder relay.py>/unduhan/kartu/dlc.rpf
       PS4 mengunduhnya otomatis saat masuk Roleplay (scripts/embed/unduh_dlc.lua), lalu memasangnya ke /data/GoldHEN/Roleplay/dlc/kartu/.
@@ -35,5 +35,9 @@ def main():
         im.save(os.path.join(OUT, n + ".png"))
         tulis_dds(im, os.path.join(OUT, n + ".dds"))
         print("ok", n, im.size)
+    # logo Polri untuk MDT (mdt.lua): assets/kartu/polri.png, persegi 256x256 berlatar transparan
+    im = Image.open(os.path.join(SRC, "polri.png")).convert("RGBA").resize((256, 256), Image.LANCZOS)
+    tulis_dds(im, os.path.join(OUT, "polri.dds"))
+    print("ok polri", im.size)
 
 main()
