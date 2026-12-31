@@ -155,6 +155,7 @@ local function tiapFrame()
     end
   end
   if cfg.limpMode and lalu.e < cfg.engineSafeGuard + 5 then faktor = cfg.limpModeMultiplier end
+  if MODIF and MODIF.tenagaNos then faktor = faktor * MODIF.tenagaNos(v) end   -- NOS menyala (modif.lua)
   N.SET_VEHICLE_CHEAT_POWER_INCREASE(v, faktor + 0.0)     -- pengali torsi mesin
   if cfg.preventVehicleFlip then
     local roll = angka(N.GET_ENTITY_ROLL(v), 0.0)
