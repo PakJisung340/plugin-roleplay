@@ -2275,7 +2275,8 @@ end
 local function bacaNama(d)
   local n = d and d:match("\nname=([^\n]*)")
   n = bersihkanNama(n)
-  return n ~= "" and n or nil
+  -- nama berisi angka dianggap belum punya nama: pemain diminta mengisi identitas lagi saat masuk
+  return n ~= "" and not n:match("%d") and n or nil
 end
 
 local function bacaStatus(d)
