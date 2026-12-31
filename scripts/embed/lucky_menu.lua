@@ -1384,6 +1384,52 @@ end
 DORONG = { jalan = false }
 local DORONG_LAJU = 1.2     -- m/s
 local DORONG_BELOK = 30.0   -- derajat per detik saat analog kiri mentok
+local BALIK_MS     = 2000   -- kendaraan terguling: lama mendorong sebelum tegak lagi
+
+local function terguling(v)
+  return math.abs(tonumber(N.GET_ENTITY_ROLL(v)) or 0.0) > 60.0
+end
+
+-- dorong kendaraan terguling / terbalik (dari sisi mana saja): sesudah BALIK_MS posisinya tegak lagi
+local function balikkan(v, ped)
+  DORONG.jalan = true
+  CreateThread(function()
+    local ok, err = pcall(function()
+      N.TASK_TURN_PED_TO_FACE_ENTITY(ped, v, 600)
+      Wait(600)
+      local dict = "missfinale_c2ig_11"
+      if muatAnim(dict) then N.TASK_PLAY_ANIM(ped, dict, "pushcar_offcliff_m", 2.0, -8.0, -1, 35, 0.0, false, false, false) end
+      lapor("Membalikkan kendaraan...\nO: batal")
+      local mulai = GetGameTimer()
+      while GetGameTimer() - mulai < BALIK_MS do
+        for _, c in ipairs({ 21, 22, 23, 24, 25, 30, 31, 75 }) do N.DISABLE_CONTROL_ACTION(0, c, true) end
+        local batal = N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 177)
+        local s = N.GET_PED_IN_VEHICLE_SEAT(v, -1)
+        if batal == 1 or batal == true or (s and s ~= 0) or not ada(v) or not aktif() or sekarat() then return end
+        Wait(0)
+      end
+      N.CLEAR_PED_TASKS(ped)
+      local x, y, z = N.GET_ENTITY_COORDS(v, true)
+      local h = N.GET_ENTITY_HEADING(v)
+      N.FREEZE_ENTITY_POSITION(v, false)
+      N.SET_ENTITY_COORDS_NO_OFFSET(v, x, y, z + 1.0, false, false, false)
+      N.SET_ENTITY_ROTATION(v, 0.0, 0.0, h, 2, true)
+      N.SET_VEHICLE_ON_GROUND_PROPERLY(v, 5.0)
+      Wait(500)                                     -- tunggu mobil diam sebelum posisinya disiarkan
+      if not ada(v) then return end
+      local plat = DUNIA and DUNIA.dorong and DUNIA.dorong(v)
+      if plat and ROLEPLAY.kirimJob then            -- "maju 0": pemain lain memindahkan salinannya ke posisi tegak
+        local vx, vy, vz = N.GET_ENTITY_COORDS(v, true)
+        local pesan = string.format("dorong_mobil %d %.2f %.2f %.2f %.1f 0.00 0.00 0", plat, vx, vy, vz, N.GET_ENTITY_HEADING(v))
+        ROLEPLAY.kirimJob(pesan, "*"); ROLEPLAY.kirimJob(pesan, "*")   -- dua kali: UDP bisa hilang
+      end
+      if DUNIA and DUNIA.dorongSelesai then DUNIA.dorongSelesai(plat) end
+    end)
+    if not ok then log("lucky_menu: balikkan: " .. tostring(err)) end
+    N.CLEAR_PED_TASKS(N.PLAYER_PED_ID())
+    DORONG.jalan = false
+  end)
+end
 
 function DORONG.mulai(v)
   if DORONG.jalan then return end
@@ -1394,6 +1440,7 @@ function DORONG.mulai(v)
   if supir and supir ~= 0 then lapor("Kendaraan sedang ada sopirnya") return end
   local st = N.GET_VEHICLE_DOOR_LOCK_STATUS(v)
   if st == 2 or st == 4 then lapor("Kendaraan terkunci") return end
+  if terguling(v) then balikkan(v, ped) return end
   local x, y, z = N.GET_ENTITY_COORDS(ped, true)
   local ox, oy, oz = N.GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS(v, x, y, z)
   if math.abs(oy) < 1.2 then lapor("Berdiri di belakang atau depan kendaraan") return end
