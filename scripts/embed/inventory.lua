@@ -1381,6 +1381,7 @@ local function bisaBuka()
   if JISUNG_ADMIN and JISUNG_ADMIN.terbuka and JISUNG_ADMIN.terbuka() then return false end
   if BANK and BANK.terbuka and BANK.terbuka() then return false end
   if OPLAS and OPLAS.terbuka() then return false end
+  if NARKOBA and NARKOBA.terbuka() then return false end
   if LUCKY_MENU and LUCKY_MENU.terbuka and LUCKY_MENU.terbuka() then return false end
   return true
 end
