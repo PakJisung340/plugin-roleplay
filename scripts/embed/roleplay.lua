@@ -1190,6 +1190,13 @@ local function updateSatu(now, P, dekat)
   if JATUH and JATUH.tahan and not N.IS_PED_IN_ANY_VEHICLE(P.ped, false) and JATUH.tahan(now, P, tx, ty, tz) then return end
 
   tx, ty, tz = ROLEPLAY.haluskan(now, P, r, tx, ty, tz)
+  if P.tangga then                             -- memanjat tangga (gerak.lua): ikuti posisinya persis, tanpa task jalan
+    P.rasio, P.rasioAt = 0.0, nil
+    if P.rateAktif then P.rateAktif, P.rate = false, nil; N.SET_PED_MOVE_RATE_OVERRIDE(P.ped, 1.0) end
+    N.SET_ENTITY_COORDS_NO_OFFSET(P.ped, tx, ty, tz, false, false, false)
+    N.SET_ENTITY_HEADING(P.ped, r.h)
+    return
+  end
   local x, y, z = N.GET_ENTITY_COORDS(P.ped, true)
   local err = dist(x, y, z, tx, ty, tz)
   local speed = math.sqrt(r.vx^2 + r.vy^2)
