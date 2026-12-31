@@ -8,7 +8,7 @@
 --   * Selama duty, zona kerja job-mu muncul sebagai lingkaran berwarna. Berdiri di dalamnya lalu tekan D-pad KANAN:
 --       zona kerja     : bar progres berjalan, bahan masuk inventory (L1 + D-pad BAWAH). Diulang sampai kamu keluar zona,
 --                        bahannya habis / penuh, atau tekan O.
---       zona antar     : barang di inventory ditukar uang tunai (kendaraan kerja harus sudah diambil dan ada di dekat titik).
+--       zona antar     : barang di inventory ditukar uang tunai (tanpa kendaraan, cukup berdiri di marker).
 --       ambil kendaraan: bayar JAMINAN, kendaraan kerja muncul di titik spawn. Satu kendaraan dalam satu waktu.
 --       kembalikan     : bawa kendaraan kerja ke lingkaran merah, jaminan kembali sebanding kondisi mesin.
 --   * Duty OFF atau ganti job: kendaraan kerja otomatis disimpan, jaminan dikembalikan sebanding kondisi mesin.
@@ -33,7 +33,6 @@ end
 
 ---------------------------------------------------------------- pengaturan
 local JARAK_GAMBAR = 120.0       -- zona digambar dalam jarak ini
-local JARAK_ANTAR  = 25.0        -- kendaraan kerja harus sedekat ini dari titik antar (di luar radius zona)
 local CEK_BLIP_MS  = 3000        -- blip dipasang ulang kalau hilang
 -- Animasi kerja tiap job (kunci = id job). default = dipakai semua langkah job itu; ["label zona"] = animasi khusus langkah tertentu.
 -- { skenario = "NAMA" } = skenario bawaan game (props ikut muncul otomatis); { "dict", "anim", flag } = klip animasi biasa (49 = berulang, badan atas).
@@ -795,10 +794,6 @@ end
 
 local function antar(d, zn)
   if not INVENTORY then lapor("inventory belum aktif"); return end
-  if not (kend and ada(kend.v)) then lapor("ambil kendaraan kerja dulu"); return end
-  if kend.spawner ~= zn.spawner then lapor("bukan titik pengantaran\nuntuk kendaraanmu"); return end
-  local vx, vy, vz = N.GET_ENTITY_COORDS(kend.v, true)
-  if jarak(vx, vy, vz, zn.x, zn.y, zn.z) > zn.r + JARAK_ANTAR then lapor("bawa kendaraan kerja\nke titik ini"); return end
   if INVENTORY.jumlah(zn.butuh) < (zn.hapus or 1) then lapor("kamu tidak punya\n" .. nama(zn.butuh)); return end
   sibuk = true
   local jumlah, uang = 0, 0
