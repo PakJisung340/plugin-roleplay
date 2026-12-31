@@ -931,7 +931,7 @@ end)
 -- Kantor polisi Mission Row: pola sama dengan v_foundry (hanya saat dekat, tanpa ON_ENTER_MP).
 local POLISI = { x = 441.0, y = -982.0, z = 30.7 }
 local POLISI_IPL = "hei_dt1_19_interior_0_heist_police_dlc_milo_"
-local BUTUH_MRPD = true         -- false = tes interior bawaan tanpa DLC mrpd
+local BUTUH_MRPD = false        -- false = tes interior bawaan tanpa DLC mrpd
 local polisiId = nil
 log("roleplay polisi: script siap v3, BUTUH_MRPD=" .. tostring(BUTUH_MRPD))
 CreateThread(function()
