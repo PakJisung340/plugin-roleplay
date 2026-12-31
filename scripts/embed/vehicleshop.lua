@@ -219,6 +219,10 @@ local function sekarat() return KEMATIAN ~= nil and KEMATIAN.sekarat end
 local function tekan(c) return ya(N.IS_DISABLED_CONTROL_JUST_PRESSED(0, c)) end
 local function tahan(c) return ya(N.IS_DISABLED_CONTROL_PRESSED(0, c)) end
 local function lapor(s) native.notify(s) end
+-- notifikasi jual antar pemain: pNotify tema gta (notif.lua)
+local function laporJual(s, tipe)
+  if NOTIF and NOTIF.kirim then NOTIF.kirim(s, tipe, 6000, "gta") else native.notify(s) end
+end
 local function ada(e) return e ~= nil and e ~= 0 and ya(N.DOES_ENTITY_EXIST(e)) end
 local function jarak3(ax, ay, az, bx, by, bz) return math.sqrt((ax - bx) ^ 2 + (ay - by) ^ 2 + (az - bz) ^ 2) end
 local buf = native.alloc(4)
@@ -890,7 +894,7 @@ function VEHICLESHOP.terimaJual(t, dari)
   if platDipakai(angka) then balas("jual_tolak " .. angka .. " plat"); return end
   if #milik >= KEND_MAKS then
     balas("jual_tolak " .. angka .. " penuh")
-    lapor(string.format(L.garasi_penuh, KEND_MAKS))
+    laporJual(string.format(L.garasi_penuh, KEND_MAKS), "error")
     return
   end
   milik[#milik + 1] = { model = model, plat = angka, warna = math.tointeger(tonumber(t[4])) or 0,
@@ -900,7 +904,7 @@ function VEHICLESHOP.terimaJual(t, dari)
   simpanMilik()
   if DUNIA and DUNIA.milikUbah then DUNIA.milikUbah(angka, true) end
   balas("jual_ok " .. angka)
-  lapor(string.format(L.vehicle_belongs, VEHICLESHOP.angkaKePlat(angka)))
+  laporJual(string.format(L.vehicle_belongs, VEHICLESHOP.angkaKePlat(angka)), "success")
 end
 
 -- dipanggil job.lua: balasan dari penerima
@@ -910,7 +914,7 @@ function VEHICLESHOP.balasanJual(cmd, t, dari)
   if not (m and m.id == dari) then return end
   menunggu[angka] = nil
   if cmd == "jual_tolak" then
-    lapor("gagal: " .. (t[3] == "penuh" and ("garasi " .. m.nama .. " penuh") or (m.nama .. " sudah punya plat yang sama")))
+    laporJual("gagal: " .. (t[3] == "penuh" and ("garasi " .. m.nama .. " penuh") or (m.nama .. " sudah punya plat yang sama")), "error")
     return
   end
   local idx = cariMilik(angka, m.k.model)
@@ -919,7 +923,7 @@ function VEHICLESHOP.balasanJual(cmd, t, dari)
   diterima[angka] = nil
   simpanMilik()
   if DUNIA and DUNIA.milikUbah then DUNIA.milikUbah(angka, false) end
-  lapor("kendaraan " .. VEHICLESHOP.angkaKePlat(angka) .. " sekarang milik " .. m.nama)
+  laporJual("kendaraan " .. VEHICLESHOP.angkaKePlat(angka) .. " sekarang milik " .. m.nama, "success")
 end
 
 ---------------------------------------------------------------- loop utama
