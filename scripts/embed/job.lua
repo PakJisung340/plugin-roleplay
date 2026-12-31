@@ -2319,3 +2319,63 @@ CreateThread(function()
     end
   end
 end)
+
+---------------------------------------------------------------- kendaraan dinas job whitelist: hanya sesama job whitelist yang boleh menyetir
+-- Berlaku untuk kendaraan DINAS (plat >= 900000000) yang modelnya ada di daftar kendaraan job 1-5. Mobil pribadi dengan model
+-- yang sama tidak kena. Duduk sebagai penumpang tetap boleh. Duty ON / OFF tidak diperiksa, hanya job-nya.
+-- (semua isinya di dalam fungsi: job.lua sudah dekat batas 200 local Lua)
+CreateThread(function()
+  local SEMUA_WHITELIST = true       -- true = job whitelist mana pun boleh (mis. polisi boleh menyetir ambulans); false = hanya job pemiliknya
+  local daftar, lapLagi = nil, 0
+
+  local function susun()             -- model (hash) -> { [id job] = true }
+    local t = {}
+    local function catat(model, id)
+      local h = native.joaat(model) & 0xFFFFFFFF
+      t[h] = t[h] or {}; t[h][id] = true
+    end
+    for id = 1, 5 do
+      local j, d = JOBS[id], TITIK and TITIK[id]
+      for _, k in ipairs(j.armada or {}) do catat(k[1], id) end
+      if j.heli then catat(j.heli.model, id) end
+      if d then
+        for _, k in ipairs(d.kendSemua or {}) do catat(k[1], id) end
+        for _, grup in ipairs({ d.kend or {}, d.heliKend or {} }) do
+          for _, l in pairs(grup) do
+            for _, k in ipairs(l) do catat(k[1], id) end
+          end
+        end
+      end
+    end
+    return t
+  end
+
+  local function periksa()
+    local ped = me()
+    if not ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) then return 200 end
+    local v = N.GET_VEHICLE_PED_IS_IN(ped, false)
+    if N.GET_PED_IN_VEHICLE_SEAT(v, -1) ~= ped then return 0 end
+    local plat = DUNIA and DUNIA.platEntitas and DUNIA.platEntitas(v)
+    if not plat or plat < 900000000 then return 100 end
+    daftar = daftar or susun()
+    local boleh = daftar[(math.tointeger(N.GET_ENTITY_MODEL(v)) or 0) & 0xFFFFFFFF]
+    if not boleh or boleh[state.job] or (SEMUA_WHITELIST and state.job >= 1 and state.job <= 5) then return 100 end
+    N.TASK_LEAVE_VEHICLE(ped, v, 16)      -- 16 = langsung keluar, tanpa animasi buka pintu
+    if GetGameTimer() >= lapLagi then
+      lapLagi = GetGameTimer() + 3000
+      lapor("kendaraan dinas: khusus job whitelist")
+    end
+    return 0
+  end
+
+  local sudahLapor = false
+  while true do
+    local jeda = 500
+    if aktif() then
+      local ok, hasil = pcall(periksa)
+      if ok then jeda = hasil
+      elseif not sudahLapor then sudahLapor = true; log("job: cek kendaraan dinas gagal: " .. tostring(hasil)) end
+    end
+    Wait(jeda)
+  end
+end)
