@@ -33,7 +33,7 @@ IKON_SPRITE.NAMA = {
   gipskaki = "legbrace", gipsleher = "neckbrace", gorillapak = "gorilla_pack", grandcru = "grand_cru",
   gulatebu = "sucrecanne", guntingbaja = "heavycutters", gurita = "polvo", hiu = "shark",
   ikan = "fish", ikankecil = "lfish", ikanputih = "whitefish", jahe = "ginger",
-  jamrolex = "rolex", jamurajaib = "magic_mushroom", jamurkantong = "magic_mushroom_pooch", jeriken = "jerrycan",
+  jamrolex = "rolex", jamurajaib = "magic_mushroom", jamurkantong = "magic_mushroom_pooch", jeriken = "jerrycan", drigen = "jerrycan",
   jeruk = "orange", jus = "juice", kabelpendek = "shortcable", kacamatahitam = "sunglasses",
   kacang = "bolcacahuetes", kain = "fabric", kainkayu = "wood_rag", kainlap = "rag",
   kaleng = "can", kalengsusu = "milk_can", kalungemas = "goldchain", kamerapengawas = "jamcam",
