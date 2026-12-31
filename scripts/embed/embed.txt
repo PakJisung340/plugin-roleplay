@@ -57,6 +57,7 @@ toko_senjata.lua
 toko_baju.lua
 barbershop.lua
 oplas.lua
+narkoba.lua
 tato_data.lua
 tato.lua
 ikon_menu.lua
