@@ -25,7 +25,10 @@ MDT = {}
 
 local function ya(v) return v == true or (type(v) == "number" and v ~= 0) end
 local function tekan(c) return ya(N.IS_DISABLED_CONTROL_JUST_PRESSED(0, c)) or ya(N.IS_CONTROL_JUST_PRESSED(0, c)) end
-local function boleh() return ROLEPLAY ~= nil and ROLEPLAY.aktif() and JOB ~= nil and JOB.job() == 1 and JOB.duty() end
+-- job 1 = MDT polisi (mdt_server.py), job 3 = tablet medis (medis_server.py)
+local function boleh()
+  return ROLEPLAY ~= nil and ROLEPLAY.aktif() and JOB ~= nil and (JOB.job() == 1 or JOB.job() == 3) and JOB.duty()
+end
 
 function MDT.terbuka() return buka end
 
@@ -40,7 +43,7 @@ local function minta(cmd)
 end
 
 function MDT.buka()
-  if not boleh() then native.notify("MDT hanya untuk Polisi yang sedang duty"); return end
+  if not boleh() then native.notify("Tablet hanya untuk Polisi / Medis yang sedang duty"); return end
   buka, hal, tunggu, menu = true, nil, nil, 1
   kx, ky, lalu = 875, 450, GetGameTimer()
   seq = math.max(seq, math.floor(GetGameTimer()) % 1000000000)
@@ -172,7 +175,7 @@ local function gambar(k)
     return
   end
   for _, q in ipairs(hal.kotak) do N.DRAW_RECT(q[1], q[2], q[3], q[4], q[5], q[6], q[7], 255) end
-  gambarLogo()
+  if JOB.job() == 1 then gambarLogo() end                -- medis: palang merah digambar server
   if k then                                             -- sorotan hover
     N.DRAW_RECT(X0 + (k.x + k.w / 2) * SX, Y0 + (k.y + k.h / 2) * SY, k.w * SX, k.h * SY, 255, 255, 255, 40)
   end
