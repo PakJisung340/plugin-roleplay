@@ -211,7 +211,7 @@ function AKSI.tekan()
   if ya(N.IS_PAUSE_MENU_ACTIVE()) then return false end
   for _, m in ipairs({ { RADIO or {}, "terbuka" }, { INVENTORY, "terbuka" }, { JISUNG_ADMIN, "terbuka" }, { OBROLAN, "sibuk" },
                        { BANK, "terbuka" }, { VEHICLESHOP, "terbuka" }, { GARASI, "terbuka" }, { SEWA or {}, "terbuka" }, { JOB, "menuTerbuka" }, { MOTEL or {}, "terbuka" }, { RUMAH or {}, "terbuka" }, { MODIF or {}, "terbuka" },
-                       { LUCKY_MENU, "terbuka" }, { RAMPOK or {}, "terbuka" }, { TOKO_SENJATA, "terbuka" }, { OPLAS or {}, "terbuka" }, { NARKOBA or {}, "terbuka" }, { TATO, "terbuka" }, { SIM, "terbuka" }, { BARBERSHOP, "terbuka" } }) do
+                       { LUCKY_MENU, "terbuka" }, { RAMPOK or {}, "terbuka" }, { TOKO_SENJATA, "terbuka" }, { OPLAS or {}, "terbuka" }, { NARKOBA or {}, "terbuka" }, { TATO, "terbuka" }, { SIM, "terbuka" }, { BARBERSHOP, "terbuka" }, { BENSIN or {}, "terbuka" } }) do
     local t = m[1]
     if t and t[m[2]] and t[m[2]]() then return false end
   end
@@ -706,7 +706,7 @@ function JOB.pesan(isi, dari)
       local d = VEHICLESHOP.dataModel and VEHICLESHOP.dataModel(math.tointeger(tonumber(model)))
       NOTIF.kirim("TRANSAKSI KENDARAAN\n" .. ((d and d.name) or "Kendaraan") .. " (" ..
                   VEHICLESHOP.angkaKePlat(math.tointeger(tonumber(plat))) .. ")\nPemilik: " .. penjual ..
-                  "\nTerjual ke: " .. pembeli, "info", 8000)
+                  "\nTerjual ke: " .. pembeli, "info", 8000, "gta")
     end
   elseif cmd == "kunci_mobil" then                      -- lucky_menu.lua: bunyi kunci mobil pemain lain
     if KUNCI_SUARA then KUNCI_SUARA.teman(tonumber(t[2]), tonumber(t[3])) end
