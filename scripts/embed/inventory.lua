@@ -229,6 +229,21 @@ for kode, o in pairs(OBAT) do
   if it then it.bahan, it.obat, it.ket = false, o, o.ket end
 end
 
+-- Narkoba: bisa dipakai, menambah kadar mabuk (status.lua). Angka = tambahan bar mabuk (0..100) per 1 item.
+do
+  for kode, kadar in pairs({
+    weed = 30, marijuana = 30, rumput = 30, daunkoka = 25, coke = 40, opium = 40, meth = 45, methbiru = 50,
+    sabu = 45, lsd = 50, mdma = 45, metamdma = 50, jamurajaib = 40, ketamin = 50,
+    ganjakantong = 60, rumputpak = 60, gorillapak = 60, kokainkantong = 70, kokainbata = 100, opiumkantong = 70,
+    methkantong = 75, sabupak = 75, lsdkantong = 80, jamurkantong = 70,
+  }) do
+    local it = ITEM[kode]
+    if it then it.bahan, it.mabuk, it.ket = false, kadar, "Narkoba (KOTAK pakai, bikin mabuk)" end
+  end
+  local susu = ITEM.susu
+  if susu then susu.penawar, susu.ket = true, "Minuman, menetralkan mabuk" end
+end
+
 do   -- Tiket Oplas (oplas.lua)
   local it = ITEM.tiketoplas
   if it then it.bahan, it.oplas, it.ket = false, true, "Pakai di meja operasi plastik Pillbox" end
@@ -1053,7 +1068,8 @@ local function pakaiMakanan(it)
   if it.rompi then return pakaiRompi(it) end
   if it.kit then return pakaiKit(it) end
   if it.bahan then notif(it.nama .. " adalah bahan kerja\ntidak bisa dipakai"); return end
-  if STATUS then
+  if it.mabuk and sekarat() then notif("tidak bisa memakai " .. it.nama .. "\nsaat sekarat"); return end
+  if STATUS and not it.mabuk and not (it.penawar and STATUS.mabuk > 0) then
     local penuh = (it.lapar <= 0 or STATUS.lapar >= 95) and (it.haus <= 0 or STATUS.haus >= 95)
     if penuh then notif(it.minum and "kamu belum haus" or "kamu masih kenyang"); return end
   end
@@ -1071,7 +1087,15 @@ local function pakaiMakanan(it)
     if STATUS and aktif() and not sekarat() then
       if it.lapar > 0 then STATUS.tambah("lapar", it.lapar) end
       if it.haus > 0 then STATUS.tambah("haus", it.haus) end
-      notif("kamu memakai " .. it.nama)
+      if it.mabuk then
+        STATUS.tambahMabuk(it.mabuk)
+        notif("kamu memakai " .. it.nama .. "\nkamu mulai mabuk (minum susu untuk menetralkan)")
+      elseif it.penawar and STATUS.mabuk > 0 then
+        STATUS.netralkan()
+        notif("kamu minum " .. it.nama .. "\nefek mabuk hilang")
+      else
+        notif("kamu memakai " .. it.nama)
+      end
     else
       INVENTORY.tambah(it.kode, 1)     -- batal (mati / keluar sesi): item dikembalikan
     end
