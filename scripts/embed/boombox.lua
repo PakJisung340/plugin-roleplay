@@ -25,7 +25,9 @@ local menu = nil               -- { sel = n, pilihan = {...} } selama menu kecil
 local mengetik = false
 local dekatKu = nil            -- boombox milikku yang ditaruh dan ada di dekatku
 local denyutAt, dulu = 0, false
+local statusCatat
 local bufHapus = native.alloc(4)
+log("boombox jejak: script dimuat")
 
 BOOMBOX = {}
 function BOOMBOX.terbuka() return menu ~= nil or mengetik end
@@ -36,6 +38,7 @@ local function hapusObjek(b)
   local o = b.objek
   b.objek = nil
   if ada(o) then
+    log("boombox jejak: hapus objek")
     N.SET_ENTITY_AS_MISSION_ENTITY(o, true, true)
     native.poke(bufHapus, "i32", o)
     N.DELETE_OBJECT(bufHapus)
@@ -53,6 +56,7 @@ function BOOMBOX.terima(isi)
     sisa:match("^([01]) ([01]) ([012]) (%d+) (%d+) (%S+) (%S+) (%S+) (%S+) ?(.*)$")
   x, y, z, h = tonumber(x), tonumber(y), tonumber(z), tonumber(h)
   if not (milik and x and y and z and h) then return end
+  if not daftar[no] then log("boombox jejak: data pertama dari server diterima") end
   local b = daftar[no] or {}
   daftar[no] = b
   b.milik, b.taruh, b.status = milik == "1", taruh == "1", tonumber(st)
@@ -64,14 +68,17 @@ end
 ---------------------------------------------------------------- objek boombox yang ditaruh
 local function buatObjek(b)
   local mdl = native.joaat(MODEL)
+  log("boombox jejak: minta model")
   N.REQUEST_MODEL(mdl)
   if not ya(N.HAS_MODEL_LOADED(mdl)) then return end        -- dicoba lagi putaran berikutnya
+  log("boombox jejak: buat objek")
   local o = N.CREATE_OBJECT(mdl, b.x, b.y, b.z, false, false, false)
   if not ada(o) then return end
   N.SET_ENTITY_HEADING(o, b.h)
   pcall(N.PLACE_OBJECT_ON_GROUND_PROPERLY, o)
   N.FREEZE_ENTITY_POSITION(o, true)
   b.objek, b.ox, b.oy, b.oz = o, b.x, b.y, b.z
+  log("boombox jejak: objek selesai")
 end
 
 CreateThread(function()
@@ -92,10 +99,25 @@ CreateThread(function()
 end)
 
 ---------------------------------------------------------------- aksi
+-- ambil ID video (11 karakter) dari bentuk link apa pun, lalu susun ulang jadi link baku
+local function rapikan(link)
+  local kecil = link:lower()                               -- huruf besar otomatis di "Https" / "Youtu.be" tidak masalah
+  if not kecil:find("youtu", 1, true) then return nil end
+  for _, pola in ipairs({ "youtu%.be/", "[?&]v=", "/shorts/", "/live/", "/embed/" }) do
+    local _, akhir = kecil:find(pola)
+    if akhir then
+      local id = link:sub(akhir + 1):match("^[%w_%-]+")     -- ID diambil dari teks asli (huruf besar/kecil berarti)
+      if id and #id == 11 then return "https://www.youtube.com/watch?v=" .. id end
+    end
+  end
+  return nil
+end
+
 local function mintaLink()
   mengetik = true
   CreateThread(function()
     local ok, err = pcall(function()
+      log("boombox jejak: buka keyboard")
       N.DISPLAY_ONSCREEN_KEYBOARD(0, "FMMC_KEY_TIP8", "", "", "", "", "", MAKS_LINK)
       local status = 0
       while status == 0 do
@@ -103,11 +125,16 @@ local function mintaLink()
         Wait(0)
         status = N.UPDATE_ONSCREEN_KEYBOARD()
       end
+      log("boombox jejak: keyboard ditutup")
       if status ~= 1 then return end
       local link = tostring(N.GET_ONSCREEN_KEYBOARD_RESULT() or ""):gsub("%s", ""):sub(1, MAKS_LINK)
       if link == "" then return end
-      if not link:lower():find("youtu", 1, true) then native.notify("masukkan link YouTube") return end
+      log("boombox jejak: terbaca [" .. link .. "]")
+      local baku = rapikan(link)
+      if not baku then native.notify("link tidak lengkap / bukan YouTube:\n" .. link:gsub("~", "-")) return end
+      link = baku
       kirim("u " .. link)
+      log("boombox jejak: link terkirim")
       native.notify("memuat lagu, tunggu sebentar...")
     end)
     if not ok then log("boombox: keyboard: " .. tostring(err)) end
@@ -116,6 +143,7 @@ local function mintaLink()
 end
 
 local function taruh()
+  log("boombox jejak: taruh")
   local ped = N.PLAYER_PED_ID()
   local x, y, z = N.GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(ped, 0.0, 0.8, -0.95)
   local paket = string.format("t %.2f %.2f %.2f %.1f", x, y, z, N.GET_ENTITY_HEADING(ped))
@@ -127,6 +155,7 @@ local function taruh()
 end
 
 local function ambil()
+  log("boombox jejak: ambil")
   dekatKu = nil
   CreateThread(function()
     for _ = 1, 3 do kirim("a"); Wait(120) end
@@ -139,6 +168,7 @@ local function milikku()
 end
 
 local function bukaMenu()
+  log("boombox jejak: buka menu")
   local p = { { "Putar lagu (link YouTube)", mintaLink } }
   local b = milikku()
   if b and b.status > 0 then p[#p + 1] = { "Matikan lagu", function() kirim("s") end } end
@@ -225,6 +255,10 @@ local function frame()
     if b.milik and b.taruh and d <= JARAK_PAKAI then dekat = b end
   end
   dekatKu = (not bawa) and dekat or nil
+  if lagu and lagu.status ~= statusCatat then            -- hanya saat status berubah, bukan tiap frame
+    statusCatat = lagu.status
+    log("boombox jejak: status lagu " .. tostring(statusCatat) .. (statusCatat == 2 and " (audio mulai)" or " (memuat)"))
+  end
   if lagu then gambarLagu(lagu) end
 
   if menu then
