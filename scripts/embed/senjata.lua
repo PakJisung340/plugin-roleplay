@@ -60,8 +60,9 @@ local SENJATA = {
   { "WEAPON_SPECIALCARBINE", "w_ar_specialcarbine", 0.08, -0.2, -0.15, 90.0, 180.0, 0.0 },
   { "WEAPON_PUMPSHOTGUN", "w_sg_pumpshotgun", -0.25, -0.11, -0.21, 90.0, -170.0, 0.0 },
   { "WEAPON_MUSKET", "w_ar_musket", 0.2, -0.2, 0.15, 90.0, 180.0, 0.0 },
-  -- bukan senjata: Pancing dari inventory, tampil di punggung. HARUS tetap paling akhir (posisinya = bit di paket "senjata").
-  { "ITEM_PANCING", "prop_fishing_rod_01", -0.20, -0.17, 0.10, 0.0, -40.0, 0.0 },
+  -- bukan senjata: Pancing dari inventory. Urutan = bit di paket "senjata": entri baru HANYA boleh ditambah di paling akhir.
+  { "ITEM_PANCING", "prop_fishing_rod_01", -0.20, -0.17, 0.10, 0.0, 140.0, 0.0 },        -- di punggung, ujung ke atas
+  { "ITEM_PANCING_TANGAN", "prop_fishing_rod_01", 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 60309 }, -- dipegang (tangan kiri)
 }
 
 ---------------------------------------------------------------- alat bantu
@@ -109,7 +110,7 @@ local function pasang(s, ped, i)
   if not muatModel(hashModel[i]) then s.gagal[i] = GetGameTimer() + 30000; return end   -- model tidak ada: jangan dicoba tiap siklus
   local o = N.CREATE_OBJECT(hashModel[i], 1.0, 1.0, 1.0, false, false, false)
   if not ada(o) then return end
-  N.ATTACH_ENTITY_TO_ENTITY(o, ped, N.GET_PED_BONE_INDEX(ped, TULANG), d[3], d[4], d[5], d[6], d[7], d[8],
+  N.ATTACH_ENTITY_TO_ENTITY(o, ped, N.GET_PED_BONE_INDEX(ped, d[9] or TULANG), d[3], d[4], d[5], d[6], d[7], d[8],
     true, true, false, false, 2, true)
   N.SET_MODEL_AS_NO_LONGER_NEEDED(hashModel[i])
   s.obj[i] = o
@@ -134,6 +135,10 @@ local function punyaPancing(ped)
   return not ya(N.IS_PED_IN_ANY_VEHICLE(ped, false))
 end
 
+local function pegangPancing(ped)
+  return FISHING ~= nil and FISHING.sedang() and not ya(N.IS_PED_IN_ANY_VEHICLE(ped, false))
+end
+
 local maskSaya = 0
 
 CreateThread(function()
@@ -146,6 +151,7 @@ CreateThread(function()
       for i, h in ipairs(hashSenjata) do
         local tampil
         if SENJATA[i][1] == "ITEM_PANCING" then tampil = punyaPancing(ped)
+        elseif SENJATA[i][1] == "ITEM_PANCING_TANGAN" then tampil = pegangPancing(ped)
         else tampil = ya(N.HAS_PED_GOT_WEAPON(ped, h, false)) and not samaHash(pegang, h) end
         if tampil then
           mau[i] = true
