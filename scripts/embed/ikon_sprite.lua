@@ -86,6 +86,23 @@ IKON_SPRITE.NAMA = {
   wol = "wool",
 }
 
+-- Ikan yang texture-nya belum ada di ikon_item.otd: digambar dengan kotak warna (ikon_item.lua).
+-- Setelah DDS-nya dimasukkan ke DLC, kosongkan tabel ini. (lele memakai texture "catfish" yang sudah ada.)
+IKON_SPRITE.KOTAK = {
+  mujair = true,
+  nila = true,
+  kembung = true,
+  bandeng = true,
+  ikanmas = true,
+  patin = true,
+  tongkol = true,
+  pompano = true,
+  gurame = true,
+  tenggiri = true,
+  kakapmerah = true,
+  kerapu = true,
+}
+
 -- ar = lebar : tinggi texture (item 256x128 = 2, menu 128x128 = 1; harus sama dengan tools/buat_tekstur_ikon.py)
 local JENIS = {
   item = { dict = "ikon_item", ar = 2.0, tabel = function() return IKON_ITEM end },
@@ -130,6 +147,7 @@ end
 function IKON_SPRITE.gambar(jenis, nama, cx, cy, kw, kh, aspect)
   local j = JENIS[jenis]
   if not j or not nama then return false end
+  if jenis == "item" and IKON_SPRITE.KOTAK[nama] then return false end
   local tabel = j.tabel()
   local tex = (jenis == "item") and IKON_SPRITE.NAMA[nama] or nil           -- nama texture asli di .otd (lihat IKON_SPRITE.NAMA)
   if not (tex or (tabel and tabel[nama]) or IKON_SPRITE.EKSTRA[jenis][nama]) then return false end
