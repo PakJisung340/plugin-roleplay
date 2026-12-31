@@ -847,6 +847,11 @@ end
 
 -- Mobil dengan plat ini masih ada di dunia? (di mana pun, termasuk dicuri / diparkir jauh). Dipakai garasi.lua
 -- untuk membedakan "di luar" dan "hilang" (-> Asuransi).
+-- kendaraan baru dibeli / dijual antar pemain: perbarui daftar milik di dunia tanpa menunggu snapshot relay
+function DUNIA.milikUbah(plat, punyaku)
+  if ownDunia then ownDunia[plat] = punyaku or nil end
+end
+
 function DUNIA.adaDiDunia(plat)
   local d = dunia[plat]
   if d and ada(d.e) then return true end
