@@ -36,6 +36,7 @@ KODE += [f[:-4] for f in sorted(os.listdir(SRC_ITEM)) if f.startswith("WEAPON_")
 _BARU = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kode_item_baru.txt")
 if os.path.exists(_BARU):
     KODE += [k for k in open(_BARU).read().split() if k not in KODE]
+KODE += [k for k in ["mujair", "nila", "lele", "kembung", "bandeng", "ikanmas", "patin", "tongkol", "pompano", "gurame", "tenggiri", "kakapmerah", "kerapu"] if k not in KODE]   # ikan
 IKON_MENU = ["hp", "inventory", "pakaian", "animation", "document", "billing", "idcard", "mobil",
              "home", "changeseat", "engine", "doors", "trunk", "hood",
              "kembali", "kanan-depan", "kanan-belakang", "kiri-belakang", "kiri-depan",
