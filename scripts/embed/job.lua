@@ -700,6 +700,14 @@ function JOB.pesan(isi, dari)
     if VEHICLESHOP and VEHICLESHOP.terimaJual then VEHICLESHOP.terimaJual(t, dari) end
   elseif cmd == "jual_ok" or cmd == "jual_tolak" then
     if VEHICLESHOP and VEHICLESHOP.balasanJual then VEHICLESHOP.balasanJual(cmd, t, dari) end
+  elseif cmd == "jual_umum" then                         -- relay.py: pengumuman transaksi kendaraan (kanan atas)
+    local model, plat, penjual, pembeli = isi:match("^jual_umum (%d+) (%d+) ([^|]*)|(.*)$")
+    if model and VEHICLESHOP and NOTIF then
+      local d = VEHICLESHOP.dataModel and VEHICLESHOP.dataModel(math.tointeger(tonumber(model)))
+      NOTIF.kirim("TRANSAKSI KENDARAAN\n" .. ((d and d.name) or "Kendaraan") .. " (" ..
+                  VEHICLESHOP.angkaKePlat(math.tointeger(tonumber(plat))) .. ")\nPemilik: " .. penjual ..
+                  "\nTerjual ke: " .. pembeli, "info", 8000)
+    end
   elseif cmd == "kunci_mobil" then                      -- lucky_menu.lua: bunyi kunci mobil pemain lain
     if KUNCI_SUARA then KUNCI_SUARA.teman(tonumber(t[2]), tonumber(t[3])) end
   elseif cmd == "dorong_mobil" then                     -- lucky_menu.lua: mobil parkir didorong pemain lain
