@@ -66,17 +66,18 @@ local function bersihkan(s, maks)
   return s:sub(1, maks or MAKS_PESAN)
 end
 
-local function bungkus(str)
+local function bungkus(str, lebar)
+  lebar = lebar or KARAKTER_BARIS
   local baris, cur = {}, ""
   for kata0 in str:gmatch("%S+") do
     local kata = kata0
-    while #kata > KARAKTER_BARIS do                 -- kata terlalu panjang: potong
+    while #kata > lebar do                          -- kata terlalu panjang: potong
       if cur ~= "" then baris[#baris + 1] = cur; cur = "" end
-      baris[#baris + 1] = kata:sub(1, KARAKTER_BARIS)
-      kata = kata:sub(KARAKTER_BARIS + 1)
+      baris[#baris + 1] = kata:sub(1, lebar)
+      kata = kata:sub(lebar + 1)
     end
     if cur == "" then cur = kata
-    elseif #cur + 1 + #kata <= KARAKTER_BARIS then cur = cur .. " " .. kata
+    elseif #cur + 1 + #kata <= lebar then cur = cur .. " " .. kata
     else baris[#baris + 1] = cur; cur = kata end
   end
   if cur ~= "" then baris[#baris + 1] = cur end
@@ -126,10 +127,26 @@ function OBROLAN.iklan(nama, nomor, pesan)
   while #iklan > MAKS_IKLAN do table.remove(iklan, 1) end
 end
 
--- paket dari relay: "<b|i>|<nama>|<pesan>"
+---------------------------------------------------------------- tulisan bisikan di badan pemain
+local BADAN_MS     = 7000    -- lama tulisan menempel di badan
+local BADAN_Z      = 0.35    -- tinggi dari titik tengah badan (dada); 1.0 = di atas kepala
+local BADAN_JARAK  = 5.0     -- meter; tulisan di badan hanya terlihat dari dekat
+local BADAN_LEBAR  = 28      -- karakter per baris
+local badan = {}             -- id pengirim ("aku" = diri sendiri) -> { baris = {...}, at = }
+
+local function tempelBadan(id, pesan)
+  pesan = bersihkan(pesan)
+  if not id or pesan == "" then return end
+  badan[id] = { baris = bungkus(pesan, BADAN_LEBAR), at = GetGameTimer() }    -- bisikan baru mengganti yang lama
+end
+
+-- paket dari relay: "<b|i>|<nama>|<pesan>", bisik ditambah "\127<id pengirim>"
 function OBROLAN.terima(raw)
-  local jenis, nama, pesan = tostring(raw or ""):match("^([bi])|([^|]*)|(.*)$")
+  raw = tostring(raw or "")
+  local isiRaw, dari = raw:match("^(.*)\127(%x+)$")
+  local jenis, nama, pesan = (isiRaw or raw):match("^([bi])|([^|]*)|(.*)$")
   if not jenis then return end
+  if jenis == "b" then tempelBadan(dari, pesan) end
   local id, isi = tostring(pesan):match("^" .. TAG_BERITA .. "(%d) (.*)$")
   if jenis == "i" and id and WARNA_JOB[tonumber(id)] then OBROLAN.tambah("n", nama, isi, tonumber(id))
   else OBROLAN.tambah(jenis, nama, pesan) end
@@ -212,6 +229,7 @@ local function ketik(jenis)
       else
         ROLEPLAY.kirimChat(jenis, pesan)
         OBROLAN.tambah(jenis, nama, pesan)                                -- pengirim juga melihat pesannya
+        if jenis == "b" then tempelBadan("aku", pesan) end
       end
     end
   end
@@ -269,6 +287,40 @@ local function tulis(str, x, y, skala, tengah)
   N.BEGIN_TEXT_COMMAND_DISPLAY_TEXT("STRING")
   N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(str)
   N.END_TEXT_COMMAND_DISPLAY_TEXT(x, y)
+end
+
+local function gambarBadan()
+  if not next(badan) then return end
+  local now = GetGameTimer()
+  local aku = N.PLAYER_PED_ID()
+  local mx, my, mz = N.GET_ENTITY_COORDS(aku, true)
+  local semua = ROLEPLAY.semua and ROLEPLAY.semua() or {}
+  for id, m in pairs(badan) do
+    local sisa = BADAN_MS - (now - m.at)
+    if sisa <= 0 then
+      badan[id] = nil
+    else
+      local ped = aku
+      if id ~= "aku" then ped = semua[id] and semua[id].ped end
+      if ped and ya(N.DOES_ENTITY_EXIST(ped)) then
+        local x, y, z = N.GET_ENTITY_COORDS(ped, true)
+        if (x - mx) ^ 2 + (y - my) ^ 2 + (z - mz) ^ 2 <= BADAN_JARAK ^ 2 then
+          local f = math.min(1.0, sisa / 1000)              -- 1 detik terakhir memudar
+          local n = #m.baris
+          local tinggi = n * TINGGI_BARIS + PAD
+          N.SET_DRAW_ORIGIN(x, y, z + BADAN_Z, 0)
+          for k, b in ipairs(m.baris) do
+            N.SET_TEXT_FONT(4); N.SET_TEXT_SCALE(SKALA, SKALA); N.SET_TEXT_COLOUR(255, 255, 255, math.floor(255 * f))
+            N.SET_TEXT_CENTRE(true); N.SET_TEXT_OUTLINE()
+            N.BEGIN_TEXT_COMMAND_DISPLAY_TEXT("STRING")
+            N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(b)
+            N.END_TEXT_COMMAND_DISPLAY_TEXT(0.0, -tinggi / 2 + (k - 1) * TINGGI_BARIS)
+          end
+          N.CLEAR_DRAW_ORIGIN()
+        end
+      end
+    end
+  end
 end
 
 -- daftar pesan pemain; mengembalikan entri yang dipilih atau nil
@@ -412,9 +464,9 @@ CreateThread(function()
           elseif jenis then ketik(jenis) end
         end
       end
-      if not ya(N.IS_PAUSE_MENU_ACTIVE()) then gambar() end
-    elseif #daftar > 0 or #iklan > 0 then
-      daftar, iklan = {}, {}
+      if not ya(N.IS_PAUSE_MENU_ACTIVE()) then gambar(); gambarBadan() end
+    elseif #daftar > 0 or #iklan > 0 or next(badan) then
+      daftar, iklan, badan = {}, {}, {}
     end
     Wait(0)
   end
