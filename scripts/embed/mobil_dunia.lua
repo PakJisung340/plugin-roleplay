@@ -738,6 +738,7 @@ function DUNIA.didorong(dari, plat, x, y, z, h, ay, oz, maju)
     if d and ada(d.e) and kosong(d.e) and plat ~= DUNIA.kudorong then
       N.SET_ENTITY_COORDS_NO_OFFSET(d.e, x, y, z, false, false, false)
       N.SET_ENTITY_HEADING(d.e, h)
+      if math.abs(tonumber(N.GET_ENTITY_ROLL(d.e)) or 0.0) > 60.0 then N.SET_ENTITY_ROTATION(d.e, 0.0, 0.0, h, 2, true) end
       N.SET_VEHICLE_FORWARD_SPEED(d.e, 0.0)
       N.SET_VEHICLE_ON_GROUND_PROPERLY(d.e, 5.0)
       d.x, d.y, d.z, d.h, d.dorongT = x, y, z, h, nil
