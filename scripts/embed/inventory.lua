@@ -58,8 +58,26 @@ local DAFTAR = {
   { kode = "burger", nama = "Burger",      berat = 0.8, lapar = 60, haus = 0,  minum = false, ket = "Sangat mengenyangkan" },
   { kode = "air",    nama = "Air mineral", berat = 0.5, lapar = 0,  haus = 40, minum = true,  ket = "Menghilangkan haus" },
   { kode = "soda",   nama = "Soda",        berat = 0.5, lapar = 5,  haus = 30, minum = true,  ket = "Segar, sedikit mengenyangkan" },
-  { kode = "pompano", nama = "Pompano",    berat = 0.5, lapar = 0,  haus = 0,  minum = false, bahan = true, ket = "Jual di Fish Market" },
 }
+
+-- Ikan hasil memancing (fishing.lua). Lele sudah ada di item_tambahan.lua. Berat juga ada di BERAT_ITEM relay.py.
+for _, b in ipairs({
+  { "mujair", "Mujair", 0.3 },
+  { "nila", "Nila", 0.4 },
+  { "kembung", "Kembung", 0.2 },
+  { "bandeng", "Bandeng", 0.4 },
+  { "ikanmas", "Ikan Mas", 0.5 },
+  { "patin", "Patin", 0.8 },
+  { "tongkol", "Tongkol", 0.7 },
+  { "pompano", "Bawal Bintang", 0.5 },
+  { "gurame", "Gurame", 0.8 },
+  { "tenggiri", "Tenggiri", 1.0 },
+  { "kakapmerah", "Kakap Merah", 1.0 },
+  { "kerapu", "Kerapu", 1.2 },
+}) do
+  DAFTAR[#DAFTAR + 1] = { kode = b[1], nama = b[2], berat = b[3], lapar = 0, haus = 0, minum = false, bahan = true,
+                          ket = "Jual di Fish Market" }
+end
 
 -- Bahan kerja dari pekerjaan.lua (port esx_jobs): disimpan di inventory seperti makanan, tapi tidak bisa dimakan / dipakai.
 -- Kode harus huruf kecil / angka saja (dipakai sebagai baris "inv_<kode>" di database PC).
@@ -106,6 +124,7 @@ end
 for _, d in ipairs(DAFTAR) do
   if d.kode == "pancing" then d.bahan, d.pancing, d.ket = false, true, "Pancing (KOTAK buka / simpan)" end
   if d.kode == "umpan" then d.bahan, d.umpanPancing, d.ket = false, true, "Umpan (buka pancingan, lalu KOTAK)" end
+  if d.kode == "lele" then d.ket = "Jual di Fish Market" end
   if d.kode == "dietrich" then d.nama, d.ket = "Lockpick", "Alat bobol untuk merampok" end
   if d.kode == "radio" then d.bahan, d.radio, d.ket = false, true, "Radio (KOTAK buka)" end
   if d.kode == "ponsel" then d.bahan, d.ponsel, d.ket = false, true, "Ponsel (KOTAK buka, atau D-pad atas)" end
