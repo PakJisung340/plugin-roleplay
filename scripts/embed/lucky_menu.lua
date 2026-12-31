@@ -631,6 +631,9 @@ local function identitas(nama, id)
   local h = hashTeks(nama .. "|" .. id)
   local tahun, bulan, hari = 1970 + h % 33, 1 + (h // 33) % 12, 1 + (h // 400) % 28
   local tinggi = (perempuan and 152 or 164) + (h // 11200) % 26
+  local l = ROLEPLAY.lahir                       -- data formulir identitas.lua (karakter lama: tetap angka buatan di atas)
+  if l then hari, bulan, tahun = l % 100, l // 100 % 100, l // 10000 end
+  tinggi = ROLEPLAY.tinggi or tinggi
   return {
     lahir = string.format("%02d/%02d/%04d", hari, bulan, tahun),
     kelamin = perempuan and "Perempuan" or "Laki-laki",
