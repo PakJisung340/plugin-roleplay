@@ -53,6 +53,16 @@ local function warna(hex)
   return (v >> 16) & 255, (v >> 8) & 255, v & 255
 end
 
+-- logo Polri: tekstur "polri" di dictionary kartu_id (tools/buat_tekstur_kartu.py), posisi di atas sidebar
+local DICT = "kartu_id"
+local function gambarLogo()
+  if ya(N.HAS_STREAMED_TEXTURE_DICT_LOADED(DICT)) then
+    N.DRAW_SPRITE(DICT, "polri", X0 + 120 * SX, Y0 + 86 * SY, 150 * SX, 150 * SY, 0.0, 255, 255, 255, 255)
+  else                                                   -- DLC kartu belum termuat
+    N.REQUEST_STREAMED_TEXTURE_DICT(DICT, false)
+  end
+end
+
 local function susun(isi)
   local h = { kotak = {}, teks = {}, klik = {}, balik = "-" }
   local notif, titik = nil, nil
@@ -162,6 +172,7 @@ local function gambar(k)
     return
   end
   for _, q in ipairs(hal.kotak) do N.DRAW_RECT(q[1], q[2], q[3], q[4], q[5], q[6], q[7], 255) end
+  gambarLogo()
   if k then                                             -- sorotan hover
     N.DRAW_RECT(X0 + (k.x + k.w / 2) * SX, Y0 + (k.y + k.h / 2) * SY, k.w * SX, k.h * SY, 255, 255, 255, 40)
   end
