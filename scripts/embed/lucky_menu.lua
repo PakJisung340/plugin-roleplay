@@ -286,6 +286,11 @@ if DPEMOTE then
   end
 end
 
+-- boombox (boombox.lua). Ditambahkan di sini karena emote_dp.lua hasil generator.
+EMOTE.boombox = { "move_weapon@jerrycan@generic", "idle", 51, -1, loop = true, nama = "Boombox",
+                  props = { { "prop_boombox_01", 57005, 0.27, 0.0, 0.0, 0.0, 263.0, 58.0 } } }
+table.insert(DP_LIST.prop, 1, { nama = "Boombox", kode = "boombox" })
+
 local gagalDict = {}       -- dict animasi yang tidak ada di game ini: jangan diminta lagi (tiap permintaan menunggu sampai 2 detik)
 local function animTersedia(dict)
   if gagalDict[dict] then return false end
@@ -1649,6 +1654,8 @@ function LUCKY_MENU.def(nama) return EMOTE[nama] end                            
 function LUCKY_MENU.mulai(ped, def) return mulaiDef(ped, def) end                -- putar emote di ped lain (dipakai gerak.lua)
 function LUCKY_MENU.ulangi(ped, def) return ulangiDef(ped, def) end              -- putar ulang animasi berulang yang terhapus
 function LUCKY_MENU.hapusProp(ped) hapusProp(ped) end                            -- lepas prop emote dari ped
+function LUCKY_MENU.mainkan(nama) mainkanEmote(nama) end                        -- dipakai boombox.lua
+function LUCKY_MENU.hentikan() hentikanEmote() end
 
 local URUT_LEPAS = { "topi", "kacamata", "earphone", "topeng", "baju", "celana", "sepatu" }   -- urutan bit di paket "G"
 function LUCKY_MENU.lepasMask()                       -- bitmask perlengkapan yang sedang kulepas
@@ -1865,7 +1872,7 @@ local function bisaBuka()
   if sekarat() or kartuAktif then return false end
   if BENSIN and BENSIN.terbuka() then return false end
   if ya(N.IS_PAUSE_MENU_ACTIVE()) then return false end
-  for _, m in ipairs({ { RADIO or {}, "terbuka" }, { INVENTORY, "terbuka" }, { JISUNG_ADMIN, "terbuka" }, { OBROLAN, "sibuk" }, { BANK, "terbuka" },
+  for _, m in ipairs({ { RADIO or {}, "terbuka" }, { INVENTORY, "terbuka" }, { JISUNG_ADMIN, "terbuka" }, { OBROLAN, "sibuk" }, { BANK, "terbuka" }, { BOOMBOX or {}, "terbuka" },
                        { VEHICLESHOP, "terbuka" }, { GARASI, "terbuka" }, { BARBERSHOP, "terbuka" }, { JOB, "menuTerbuka" } }) do
     local t = m[1]
     if t and t[m[2]] and t[m[2]]() then return false end
