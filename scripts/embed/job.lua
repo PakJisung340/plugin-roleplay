@@ -208,6 +208,7 @@ function AKSI.tekan()
   if not ya(N.IS_DISABLED_CONTROL_JUST_PRESSED(0, AKSI.kode)) then return false end
   if ya(N.IS_DISABLED_CONTROL_PRESSED(0, 205)) then return false end       -- L1 + kanan = menunjuk (gerak.lua)
   if KEMATIAN and KEMATIAN.sekarat then return false end                    -- sekarat: kanan = sinyal medis
+  if BOOMBOX and BOOMBOX.pakaiKanan() then return false end                 -- kanan = menu boombox
   if ya(N.IS_PAUSE_MENU_ACTIVE()) then return false end
   for _, m in ipairs({ { RADIO or {}, "terbuka" }, { INVENTORY, "terbuka" }, { JISUNG_ADMIN, "terbuka" }, { OBROLAN, "sibuk" },
                        { BANK, "terbuka" }, { VEHICLESHOP, "terbuka" }, { GARASI, "terbuka" }, { SEWA or {}, "terbuka" }, { JOB, "menuTerbuka" }, { MOTEL or {}, "terbuka" }, { RUMAH or {}, "terbuka" }, { MODIF or {}, "terbuka" },
