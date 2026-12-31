@@ -28,6 +28,7 @@ ALIAS = {"uang": "cash", "roti": "bread", "air": "water"}
 KODE = ["uang", "roti", "burger", "air", "soda"]
 KODE += [f[:-4] for f in sorted(os.listdir(SRC)) if f.startswith("WEAPON_") and f.endswith(".png")]
 KODE += ["mujair", "nila", "lele", "kembung", "bandeng", "ikanmas", "patin", "tongkol", "pompano", "gurame", "tenggiri", "kakapmerah", "kerapu"]   # ikan (tools/gambar_ikan.py)
+KODE += ["kembangapi1", "kembangapi2", "kembangapi3"]   # petasan (tools/gambar_petasan.py)
 
 def main():
     o = ["-- GENERATED oleh tools/embed_items.py dari assets/items/*.png - jangan diedit tangan.",
