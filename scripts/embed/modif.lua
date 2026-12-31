@@ -60,14 +60,18 @@ local function warna(v)
   return native.peek(bufA, "i32") or 0, native.peek(bufB, "i32") or 0
 end
 
+-- NOS hanya untuk mobil (motor, sepeda, perahu, heli, pesawat tidak bisa)
+local function mobil(v) return ya(N.IS_THIS_MODEL_A_CAR(N.GET_ENTITY_MODEL(v))) end
+
 local function pasang(v, t)
   N.SET_VEHICLE_MOD_KIT(v, 0)
   if t[100] then N.SET_VEHICLE_WHEEL_TYPE(v, t[100]) end     -- tipe velg harus sebelum velg
   for k = 0, 16 do if t[k] then N.SET_VEHICLE_MOD(v, k, t[k], false) end end
   if t[23] then N.SET_VEHICLE_MOD(v, 23, t[23], false) end
   if t[17] then
-    N.TOGGLE_VEHICLE_MOD(v, 17, t[17] == 1)
-    punyaNos[v] = t[17] == 1 or nil
+    local nos = t[17] == 1 and mobil(v)             -- data NOS lama di motor diabaikan
+    N.TOGGLE_VEHICLE_MOD(v, 17, nos)
+    punyaNos[v] = nos or nil
   end
   if t[18] then N.TOGGLE_VEHICLE_MOD(v, 18, t[18] == 1) end
   if t[22] then N.TOGGLE_VEHICLE_MOD(v, 22, t[22] == 1) end
@@ -82,7 +86,7 @@ local function baca(v)
   local t = {}
   for k = 0, 16 do t[k] = i32(N.GET_VEHICLE_MOD(v, k)) end
   t[23] = i32(N.GET_VEHICLE_MOD(v, 23))
-  t[17] = (punyaNos[v] or ya(N.IS_TOGGLE_MOD_ON(v, 17))) and 1 or 0
+  t[17] = (mobil(v) and (punyaNos[v] or ya(N.IS_TOGGLE_MOD_ON(v, 17)))) and 1 or 0
   t[18] = ya(N.IS_TOGGLE_MOD_ON(v, 18)) and 1 or 0
   t[22] = ya(N.IS_TOGGLE_MOD_ON(v, 22)) and 1 or 0
   t[100] = math.max(0, i32(N.GET_VEHICLE_WHEEL_TYPE(v)))
@@ -105,7 +109,7 @@ local function susunBaris(v, t)
     local n = i32(N.GET_NUM_VEHICLE_MODS(v, k))
     if n > 0 then tambah(k, NAMA[k], -1, n - 1) end
   end
-  tambah(17, "Nitrous (NOS)", 0, 1)
+  if mobil(v) then tambah(17, "Nitrous (NOS)", 0, 1) end
   tambah(18, "Turbo", 0, 1)
   tambah(22, "Lampu xenon", 0, 1)
   tambah(100, "Tipe velg", 0, 7)
