@@ -805,7 +805,7 @@ function JOB.pesan(isi, dari)
     local nama = #t >= 3 and table.concat(t, " ", 3) or "Warga"
     lapor("KARTU ID\nnama: " .. nama .. "\npekerjaan: " .. (JOBS[id] and JOBS[id].nama or "pengangguran"))
   elseif cmd == "denda" then
-    local n = angka(t[2], 5000)
+    local n = angka(t[2], 50000)
     if n and n > 0 then
       local k = JOB.kurangUang(n)
       lapor("kamu didenda " .. rupiah(k))
@@ -1309,6 +1309,7 @@ end
 
 function menuPolisi()
   local item = {}
+  if MDT then item[#item + 1] = { "Tablet MDT", function() MDT.buka() end } end
   item[#item + 1] = { "Interaksi warga", function() menuWarga() end }
   item[#item + 1] = { "Interaksi kendaraan", function() menuKendaraanPolisi() end }
   item[#item + 1] = { "Penjara", function() JOB.menuPenjara() end }
@@ -2161,6 +2162,8 @@ CreateThread(function()
         menu = nil
       elseif MODIF and MODIF.terbuka() then
         menu = nil                                       -- menu modif (modif.lua) sedang memakai D-pad
+      elseif MDT and MDT.terbuka() then
+        menu = nil                                       -- tablet MDT (mdt.lua) sedang memakai tombol
       elseif menu then
         jalankanMenu()
       elseif tawaran then
