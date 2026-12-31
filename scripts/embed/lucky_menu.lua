@@ -1863,6 +1863,7 @@ end
 ---------------------------------------------------------------- pemicu: R3
 local function bisaBuka()
   if sekarat() or kartuAktif then return false end
+  if BENSIN and BENSIN.terbuka() then return false end
   if ya(N.IS_PAUSE_MENU_ACTIVE()) then return false end
   for _, m in ipairs({ { RADIO or {}, "terbuka" }, { INVENTORY, "terbuka" }, { JISUNG_ADMIN, "terbuka" }, { OBROLAN, "sibuk" }, { BANK, "terbuka" },
                        { VEHICLESHOP, "terbuka" }, { GARASI, "terbuka" }, { BARBERSHOP, "terbuka" }, { JOB, "menuTerbuka" } }) do
