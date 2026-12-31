@@ -1918,6 +1918,7 @@ local function encodeSkin(male, v)
     end
   end
   if namaPemain and namaPemain ~= "" then out[#out+1] = "name=" .. namaPemain end   -- dibaca decodeSkin: diabaikan, aman
+  if ROLEPLAY.lahir and ROLEPLAY.tinggi then out[#out+1] = "lahir=" .. ROLEPLAY.lahir; out[#out+1] = "tinggi=" .. ROLEPLAY.tinggi end   -- identitas.lua
   if statusNow then out[#out+1] = "lapar=" .. statusNow.lapar; out[#out+1] = "haus=" .. statusNow.haus end
   if jobNow then out[#out+1] = "job=" .. jobNow.job; out[#out+1] = "uang=" .. jobNow.uang; out[#out+1] = "grade=" .. (jobNow.grade or 0) end
   if jobNow and (jobNow.asal or 0) > 0 then out[#out+1] = "asal=" .. jobNow.asal; out[#out+1] = "asalgrade=" .. (jobNow.asalGrade or 0) end
@@ -2473,6 +2474,8 @@ local function loadSkin(id)
       if not data then return false end
     end
     namaPemain = bacaNama(data)
+    ROLEPLAY.lahir = math.tointeger(tonumber(data:match("\nlahir=(%d+)")))
+    ROLEPLAY.tinggi = math.tointeger(tonumber(data:match("\ntinggi=(%d+)")))
     statusAwal = bacaStatus(data)
     jobAwal = bacaJob(data)
     invAwal = bacaInv(data)
@@ -2502,31 +2505,10 @@ local function loadSkin(id)
   ROLEPLAY._tatoAwal, ROLEPLAY._tatoNow = nil, nil
   ROLEPLAY.simNow = nil
   ROLEPLAY.penjaraNow = nil
+  ROLEPLAY.lahir, ROLEPLAY.tinggi = nil, nil
   izinAwal, izinNow = nil, nil           -- pemain baru: belum punya kartu ijin senjata
   ROLEPLAY.kuisNow = false               -- pemain baru: belum lulus kuesioner
   return true
-end
-
--- input nama lewat keyboard layar; wajib diisi (min. 3 karakter)
-local function inputNama()
-  for _ = 1, 3 do
-    N.DISPLAY_ONSCREEN_KEYBOARD(0, "FMMC_KEY_TIP8", "", "", "", "", "", 16)
-    local status = 0
-    while status == 0 do
-      N.DISABLE_ALL_CONTROL_ACTIONS(0)
-      N.HIDE_HUD_AND_RADAR_THIS_FRAME()
-      Wait(0)
-      status = N.UPDATE_ONSCREEN_KEYBOARD()
-    end
-    if status == 1 then
-      local n = bersihkanNama(N.GET_ONSCREEN_KEYBOARD_RESULT())
-      if #n >= 3 then return n end
-      native.notify("roleplay: nama minimal 3 karakter\n(huruf/angka)")
-    else
-      native.notify("roleplay: isi nama dulu untuk lanjut")
-    end
-  end
-  return "Warga" .. (idPemain or "0000"):sub(1, 4)        -- keyboard gagal/dibatalkan terus
 end
 
 local function benar(v) return v == true or (type(v) == "number" and v ~= 0) end
@@ -3066,7 +3048,7 @@ function ROLEPLAY.utama()
     layarSelesai()                           -- sudah terhubung: layar terbuka untuk pilih gender
     model = chooseGender(); male, skin = model == MODEL_PRIA, defaults()
     spawnRoleplay(model, nil)                -- pemain baru selalu di bandara (tanpa layar pilih spawn)
-    namaPemain = inputNama()                 -- nama dulu, baru atur skin
+    namaPemain, ROLEPLAY.lahir, ROLEPLAY.tinggi = IDENTITAS.daftar(male)   -- identitas dulu, baru atur skin
     skinMenu(skin); saveSkin(id, male, skin)
   else
     model = male and MODEL_PRIA or MODEL_WANITA
@@ -3077,7 +3059,7 @@ function ROLEPLAY.utama()
     applySkin(skinEfektif() or skin)
     layarSelesai()
     if not namaPemain then                   -- karakter lama yang belum punya nama
-      namaPemain = inputNama()
+      namaPemain, ROLEPLAY.lahir, ROLEPLAY.tinggi = IDENTITAS.daftar(male)
       saveSkin(id, male, skin)
     end
   end
