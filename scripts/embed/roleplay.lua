@@ -747,6 +747,7 @@ local function receive(now, maxPkt)
     if jenis == MAGIC .. "w" and SINKRON_DUNIA and SINKRON_DUNIA.terima then SINKRON_DUNIA.terima(d:sub(8)) end   -- jam + cuaca dari server (sinkron_dunia.lua)
     if jenis == MAGIC .. "j" and SINKRON_DUNIA and SINKRON_DUNIA.terimaJam then SINKRON_DUNIA.terimaJam(d:sub(8)) end   -- jam nyata WIB
     if jenis == MAGIC .. "r" and RADIO then RADIO.terima(d:sub(8)) end   -- radio.lua
+    if jenis == MAGIC .. "z" and BOOMBOX then BOOMBOX.terima(d:sub(8)) end   -- boombox.lua
     if jenis == MAGIC .. "Q" then
       dikick = true
       if d:sub(8) == "putus" then ROLEPLAY.putus = true end       -- relay memutus karena paket tidak sampai
@@ -2461,6 +2462,7 @@ function ROLEPLAY.kirimMotel(payload) if aktif and idPemain then native.udp_send
 function ROLEPLAY.kirimRumah(payload) if aktif and idPemain then native.udp_send(MAGIC .. "p" .. idPemain .. " " .. payload) end end
 function ROLEPLAY.kirimAdmin(payload) if aktif and idPemain then native.udp_send(MAGIC .. "a" .. idPemain .. " " .. payload) end end
 function ROLEPLAY.kirimRadio(payload) if aktif and idPemain then native.udp_send(MAGIC .. "r" .. idPemain .. " " .. payload) end end
+function ROLEPLAY.kirimBoombox(payload) if aktif and idPemain then native.udp_send(MAGIC .. "z" .. idPemain .. " " .. payload) end end
 function ROLEPLAY.kirimMDT(payload) if aktif and idPemain then native.udp_send(MAGIC .. "i" .. idPemain .. " " .. payload) end end
 function ROLEPLAY.kirimSociety(payload) if aktif and idPemain then native.udp_send(MAGIC .. "s" .. idPemain .. " " .. payload) end end
 -- perintah ponsel ke relay (phone.lua): "n", "m <nomor>|<teks>", "c <nomor>", ... (lihat phone_server.py)
