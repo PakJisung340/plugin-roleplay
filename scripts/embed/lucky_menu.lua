@@ -1537,6 +1537,8 @@ MENU.kendaraan = {
   judul = "KENDARAAN",
   ring = { { r = 0.30, tile = 0.15, item = {
     { ikon = "home",       nama = "Rumah",        sub = "utama" },
+    { ikon = "key",        nama = "Kunci / buka", aksi = kunci },
+    { ikon = "mobil",      nama = "Jual",         aksi = function() if VEHICLESHOP and VEHICLESHOP.jualPemain then VEHICLESHOP.jualPemain() end end },
     { ikon = "changeseat", nama = "Pindah kursi", aksi = geserKursi },
     { ikon = "engine",     nama = "Mesin",        aksi = mesin },
     { ikon = "doors",      nama = "Pintu",        sub = "pintu" },
@@ -1561,6 +1563,7 @@ MENU.mobil = {
   ring = { { r = 0.25, tile = 0.15, item = {
     { ikon = "kembali", nama = "Kembali",       kembali = true },
     { ikon = "key",     nama = "Kunci / buka",  aksi = kunci },
+    { ikon = "mobil",   nama = "Jual",          aksi = function() if VEHICLESHOP and VEHICLESHOP.jualPemain then VEHICLESHOP.jualPemain() end end },
     { ikon = "trunke",  nama = "Bagasi",        aksi = bagasi },
     { ikon = "mobil",   nama = "Dorong",        aksi = function() DORONG.mulai(kendaraanDekat()) end },
   } } },
