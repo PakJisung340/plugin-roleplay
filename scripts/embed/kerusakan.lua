@@ -8,6 +8,11 @@ local cfg = {
   degradingHealthSpeedFactor = 0.0, cascadingFailureSpeedFactor = 2.0,
   degradingFailureThreshold = 800.0, cascadingFailureThreshold = 250.0, engineSafeGuard = 100.0,
   torqueMultiplier = true, limpMode = false, limpModeMultiplier = 0.15,
+  -- tabrakan keras = mesin langsung mati (mogok) sampai diperbaiki
+  tabrakKeras = true,
+  tabrakLaju = 13.0,          -- laju yang hilang mendadak (m/s), 13 = kira-kira 47 km/jam. Kecilkan = lebih gampang rusak
+  tabrakRusakMin = 5.0,       -- harus ada kerusakan mesin+bodi sebanyak ini (ngerem biasa tidak dihitung)
+  tabrakJendela = 400,        -- rentang waktu pemeriksaan (ms)
   preventVehicleFlip = true, sundayDriver = true, sundayDriverAcceleratorCurve = 7.5,
 }
 local KELAS = { [8] = 0.25, [9] = 0.7, [10] = 0.25, [14] = 0.5, [18] = 0.75, [19] = 0.75 }   -- kelas lain 1.0
@@ -31,9 +36,36 @@ local function kendaraanSetir()
   return v, c
 end
 
+local riwayat = {}                      -- { waktu, laju, mesin, bodi } beberapa saat terakhir
+
+local function tabrakanKeras(laju, e, b)
+  local kini = N.GET_GAME_TIMER()
+  while riwayat[1] and kini - riwayat[1].w > cfg.tabrakJendela do table.remove(riwayat, 1) end
+  for _, h in ipairs(riwayat) do
+    if h.laju - laju >= cfg.tabrakLaju and (h.e - e) + (h.b - b) >= cfg.tabrakRusakMin then return true end
+  end
+  return false
+end
+
+local function matikanMesin(v)
+  N.SET_VEHICLE_ENGINE_HEALTH(v, cfg.engineSafeGuard + 0.0)
+  N.SET_VEHICLE_ENGINE_ON(v, false, true, true)
+  N.SET_VEHICLE_UNDRIVEABLE(v, true)
+  riwayat = {}
+end
+
 local function hitung()
   local v, c = kendaraanSetir()
-  if not v then kend = nil return end
+  if not v then
+    -- pengemudi terlempar (motor / kaca depan) tepat saat menabrak: periksa sekali lagi kendaraan yang baru ditinggalkan
+    if cfg.tabrakKeras and kend and ya(N.DOES_ENTITY_EXIST(kend)) then
+      local e = angka(N.GET_VEHICLE_ENGINE_HEALTH(kend), 1000.0)
+      local b = angka(N.GET_VEHICLE_BODY_HEALTH(kend), 1000.0)
+      if tabrakanKeras(angka(N.GET_ENTITY_SPEED(kend), 0.0), e, b) then matikanMesin(kend) end
+    end
+    kend, riwayat = nil, {}
+    return
+  end
   local e = angka(N.GET_VEHICLE_ENGINE_HEALTH(v), 1000.0)
   local b = angka(N.GET_VEHICLE_BODY_HEALTH(v), 1000.0)
   local t = angka(N.GET_VEHICLE_PETROL_TANK_HEALTH(v), 1000.0)
@@ -41,10 +73,14 @@ local function hitung()
   if v ~= kend then                     -- baru naik: kerusakan lama tidak dikalikan lagi
     kend, kelas = v, c
     lalu.e, lalu.b, lalu.t = e, b, t
+    riwayat = {}
     return
   end
   local en, bn, tn = e, b, t
   local diperbaiki = e > lalu.e + 0.5 or b > lalu.b + 0.5    -- diperbaiki mekanik / admin / garasi: ikuti nilai barunya
+  if diperbaiki then riwayat = {} end
+  local laju = angka(N.GET_ENTITY_SPEED(v), 0.0)
+  local keras = cfg.tabrakKeras and not diperbaiki and tabrakanKeras(laju, e, b)
   if not diperbaiki and (e < 1000.0 or b < 1000.0 or t < 1000.0) then
     local k = KELAS[c] or 1.0
     -- senggolan kecil (polisi tidur, trotoar) tidak dikalikan: hanya kerusakan bawaan game yang berlaku
@@ -72,6 +108,12 @@ local function hitung()
   if bn ~= b then N.SET_VEHICLE_BODY_HEALTH(v, bn + 0.0) end
   if tn ~= t then N.SET_VEHICLE_PETROL_TANK_HEALTH(v, tn + 0.0) end
   lalu.e, lalu.b, lalu.t = en, bn, tn
+  if keras then
+    matikanMesin(v)
+    lalu.e = cfg.engineSafeGuard + 0.0
+  else
+    riwayat[#riwayat + 1] = { w = N.GET_GAME_TIMER(), laju = laju, e = en, b = bn }
+  end
 end
 
 local function kurva(x, awal)           -- x 127..254 -> awal..1.0 (fscale versi ringkas)
