@@ -33,7 +33,7 @@ local DOKTER_PERIKSA_MS = 3000    -- cek ulang daftar medis on duty tiap sekian 
 -- Pemain dibawa ke rumah sakit yang paling dekat dengan tempat dia koma. Ubah koordinat di sini.
 local RUMAH_SAKIT = {
   { nama = "Central Los Santos Medical", x =  341.0,  y = -1397.3, z = 32.5,  h = 48.5 },
-  { nama = "Pillbox Hill Medical",       x =  298.6,  y =  -584.5, z = 43.26, h = 70.0 },
+  { nama = "Pillbox Hill Medical",       x =  318.50, y =  -573.75, z = 43.32, h = 70.0 },
   { nama = "Mount Zonah Medical",        x = -449.67, y =  -340.83, z = 34.5, h = 82.0 },
   { nama = "Sandy Shores Medical",       x = 1839.6,  y =  3672.9, z = 34.3,  h = 210.0 },
   { nama = "Paleto Bay Medical",         x = -247.8,  y =  6331.2, z = 32.4,  h = 220.0 },
