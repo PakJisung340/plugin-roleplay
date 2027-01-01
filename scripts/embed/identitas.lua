@@ -1,18 +1,78 @@
--- identitas.lua: formulir pendaftaran identitas (port esx_identity ESX-Org, GPL v3) dalam bahasa Indonesia, kontrol stik.
---   D-pad atas/bawah pilih, kiri/kanan ubah angka (tahan = cepat), X isi nama / daftar. Jenis kelamin digeser kiri/kanan. Wajib diisi, tidak bisa ditutup.
+-- identitas.lua: formulir pendaftaran identitas (port esx_identity ESX-Org, GPL v3) tampilan sama dengan aslinya, kontrol stik.
+--   D-pad atas/bawah pilih, X ketik isian / Create, kiri/kanan pilih Male/Female. Wajib diisi, tidak bisa ditutup.
 -- Dipanggil roleplay.lua: IDENTITAS.daftar(male, ganti) -> nama, lahir (angka YYYYMMDD), tinggi (cm), male
 --   ganti(male) = pasang model karakter baru; tanpa ganti (karakter lama) jenis kelamin terkunci
 local N = Native
 local function ya(v) return v == true or (type(v) == "number" and v ~= 0) end
 
-local function teks(s, x, y, skala, tengah)
-  N.SET_TEXT_FONT(4)
+-- ukuran mengikuti style.css esx_identity (satuan px pada layar 1280 x 720)
+local REF_W, REF_H = 1280, 720
+local DW = 320                               -- .dialog: width 300 + padding 10
+local DX, DY = (REF_W - DW) / 2, 8           -- di tengah, menempel atas
+local DH = 301
+
+local function kotak(x, y, w, h, r, g, b, a)
+  N.DRAW_RECT((x + w / 2) / REF_W, (y + h / 2) / REF_H, w / REF_W, h / REF_H, r, g, b, a or 255)
+end
+
+-- (x, cy) = posisi px; cy = tengah baris teks
+local function teks(s, x, cy, px, warna, tengah)
+  local skala = px * 21 / REF_H
+  N.SET_TEXT_FONT(0)
   N.SET_TEXT_SCALE(skala, skala)
-  N.SET_TEXT_COLOUR(255, 255, 255, 255)
+  N.SET_TEXT_COLOUR(warna, warna, warna, 255)
   N.SET_TEXT_CENTRE(tengah == true)
   N.BEGIN_TEXT_COMMAND_DISPLAY_TEXT("STRING")
   N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(s)
-  N.END_TEXT_COMMAND_DISPLAY_TEXT(x, y)
+  N.END_TEXT_COMMAND_DISPLAY_TEXT(x / REF_W, cy / REF_H - skala * 0.105 / 2)
+end
+
+local function bingkai(x, y, w, h, t, r, g, b)
+  kotak(x, y, w, t, r, g, b); kotak(x, y + h - t, w, t, r, g, b)
+  kotak(x, y, t, h, r, g, b); kotak(x + w - t, y, t, h, r, g, b)
+end
+
+local function bulat(cx, cy, d, r, g, b)
+  local n = 7
+  for i = 0, n - 1 do
+    local dy = (i + 0.5) / n * 2 - 1
+    local w = d * math.sqrt(1 - dy * dy)
+    kotak(cx - w / 2, cy - d / 2 + i * d / n, w, d / n, r, g, b)
+  end
+end
+
+local function radio(cx, cy, dipilih, fokus)
+  if fokus then bulat(cx, cy, 19, 80, 107, 230) end
+  bulat(cx, cy, 13, 118, 118, 118)
+  bulat(cx, cy, 10, 255, 255, 255)
+  if dipilih then bulat(cx, cy, 7, 0, 117, 255) end
+end
+
+-- isian: { placeholder, nilai }; sel: 1-4 isian, 5 jenis kelamin, 6 tombol Create
+local function gambar(isian, male, sel)
+  for i = 5, 1, -1 do                         -- box-shadow 0 0 50px #000
+    local s = i * 8
+    kotak(DX - s, DY - s, DW + s * 2, DH + s * 2, 0, 0, 0, 22)
+  end
+  kotak(DX, DY, DW, DH, 241, 241, 241, 230)
+  kotak(DX + 10, DY + 15, 299, 57, 80, 107, 230)              -- h1
+  teks("Register", DX + 159.5, DY + 43.5, 32, 255, true)
+  for i, f in ipairs(isian) do
+    local y = DY + 93 + (i - 1) * 35
+    kotak(DX + 10, y, 310, 33, 255, 255, 255)
+    if sel == i then bingkai(DX + 10, y, 310, 33, 2, 0, 0, 0)
+    else bingkai(DX + 10, y, 310, 33, 1, 118, 118, 118) end
+    local kosong = f[2] == ""
+    teks(kosong and f[1] or f[2], DX + 165, y + 16.5, 13.5, kosong and 117 or 0, true)
+  end
+  local ry = DY + 242
+  radio(DX + 95, ry, male, sel == 5 and male)
+  teks("Male", DX + 106, ry, 16, 0)
+  radio(DX + 168, ry, not male, sel == 5 and not male)
+  teks("Female", DX + 179, ry, 16, 0)
+  if sel == 6 then kotak(DX + 8, DY + 254, 304, 39, 0, 0, 0) end
+  kotak(DX + 10, DY + 256, 300, 35, 80, 107, 230)             -- button
+  teks("Create", DX + 160, DY + 273.5, 13.5, 255, true)
 end
 
 -- hanya huruf, diawali huruf besar. nil = tidak sah
@@ -22,8 +82,8 @@ local function rapikan(s)
   return s:sub(1, 1):upper() .. s:sub(2):lower()
 end
 
-local function ketik(awal)
-  N.DISPLAY_ONSCREEN_KEYBOARD(0, "FMMC_KEY_TIP8", "", awal or "", "", "", "", 13)
+local function ketik(awal, maks)
+  N.DISPLAY_ONSCREEN_KEYBOARD(0, "FMMC_KEY_TIP8", "", awal or "", "", "", "", maks or 13)
   local status = 0
   while status == 0 do
     N.DISABLE_ALL_CONTROL_ACTIONS(0)
@@ -41,82 +101,59 @@ end
 
 IDENTITAS = {}
 
+-- "YYYY-MM-DD" -> angka YYYYMMDD; nil = tidak sah
+local function bacaLahir(s)
+  local t, b, h = tostring(s):match("^(%d%d%d%d)%-(%d%d?)%-(%d%d?)$")
+  t, b, h = tonumber(t), tonumber(b), tonumber(h)
+  if not t or t < 1940 or t > 2008 or b < 1 or b > 12 or h < 1 or h > hariMaks(b, t) then return nil end
+  return t * 10000 + b * 100 + h
+end
+
 function IDENTITAS.daftar(male, ganti)
-  local depan, belakang = "", ""
-  local hari, bulan, tahun, tinggi = 1, 1, 2000, 170
-  local sel, pesan, ulang = 1, "", 0
+  local isian = {
+    { "First name", "" },
+    { "Last name", "" },
+    { "Date of Birth (YYYY-MM-DD)", "" },
+    { "Height (140-200 cm)", "" },
+  }
+  local sel = 1
   local mulai = GetGameTimer()
-  local function putar(v, d, lo, hi)
-    v = v + d
-    if v > hi then return lo elseif v < lo then return hi end
-    return v
-  end
+  local function salah(t) native.notify("~r~" .. t) end
   while true do
     N.DISABLE_ALL_CONTROL_ACTIONS(0)
     N.HIDE_HUD_AND_RADAR_THIS_FRAME()
-    local now = GetGameTimer()
-    local baris = {
-      { "Nama depan", depan ~= "" and depan or "-" },
-      { "Nama belakang", belakang ~= "" and belakang or "-" },
-      { "Tanggal lahir", string.format("%02d", hari) },
-      { "Bulan lahir", string.format("%02d", bulan) },
-      { "Tahun lahir", tostring(tahun) },
-      { "Tinggi badan", tinggi .. " cm" },
-      { "Jenis kelamin", male and "Laki-laki" or "Perempuan" },
-      { "DAFTAR", "" },
-    }
-    N.DRAW_RECT(0.5, 0.48, 0.36, 0.56, 10, 10, 10, 215)
-    N.DRAW_RECT(0.5, 0.23, 0.36, 0.06, 80, 107, 230, 255)
-    teks("PENDAFTARAN IDENTITAS", 0.5, 0.21, 0.55, true)
-    for i, b in ipairs(baris) do
-      local y = 0.275 + (i - 1) * 0.047
-      if i == sel then N.DRAW_RECT(0.5, y + 0.019, 0.34, 0.043, 80, 107, 230, 190) end
-      if i == 8 then
-        teks(b[1], 0.5, y, 0.42, true)
-      else
-        teks(b[1], 0.34, y, 0.38)
-        teks(b[2], 0.54, y, 0.38)
-      end
-    end
-    teks(pesan, 0.5, 0.645, 0.32, true)
-    teks("D-pad: pilih / ubah    X: isi nama / daftar", 0.5, 0.718, 0.30, true)
+    gambar(isian, male, sel)
 
-    if not ROLEPLAY.tanpaHeadset and now - mulai > 500 then
+    if not ROLEPLAY.tanpaHeadset and GetGameTimer() - mulai > 500 then
       local function tekan(c) return ya(N.IS_DISABLED_CONTROL_JUST_PRESSED(0, c)) end
-      if tekan(172) then sel = (sel - 2) % 8 + 1 end
-      if tekan(173) then sel = sel % 8 + 1 end
-      if sel == 7 and ganti and (tekan(174) or tekan(175)) then
-        male = not male
-        ganti(male)
-      end
-      local d = 0
-      if ya(N.IS_DISABLED_CONTROL_PRESSED(0, 174)) then d = -1 end
-      if ya(N.IS_DISABLED_CONTROL_PRESSED(0, 175)) then d = 1 end
-      if d == 0 then ulang = 0
-      elseif ulang == 0 or now > ulang then
-        ulang = now + (ulang == 0 and 350 or 90)
-        if sel == 3 then hari = putar(hari, d, 1, hariMaks(bulan, tahun))
-        elseif sel == 4 then bulan = putar(bulan, d, 1, 12)
-        elseif sel == 5 then tahun = putar(tahun, d, 1940, 2008)
-        elseif sel == 6 then tinggi = putar(tinggi, d, 140, 200) end
-        hari = math.min(hari, hariMaks(bulan, tahun))
+      if tekan(172) then sel = (sel - 2) % 6 + 1 end
+      if tekan(173) then sel = sel % 6 + 1 end
+      if sel == 5 and ganti then
+        local mau = male
+        if tekan(174) then mau = true elseif tekan(175) then mau = false end
+        if mau ~= male then male = mau; ganti(male) end
       end
       if tekan(201) then
-        if sel <= 2 then
-          local s = ketik(sel == 1 and depan or belakang)
+        if sel <= 4 then
+          local s = ketik(isian[sel][2], sel <= 2 and 13 or (sel == 3 and 10 or 3))
           if s then
-            local n = rapikan(s)
-            if not n then pesan = "Nama: 2-13 huruf, tanpa angka atau spasi"
+            s = s:match("^%s*(.-)%s*$")
+            if sel <= 2 and s ~= "" then
+              local n = rapikan(s)
+              if n then isian[sel][2] = n else salah("Nama: 2-13 huruf, tanpa angka atau spasi") end
             else
-              pesan = ""
-              if sel == 1 then depan = n else belakang = n end
+              isian[sel][2] = s
             end
           end
           mulai = GetGameTimer()          -- X penutup keyboard jangan terbaca lagi
-        elseif sel == 8 then
-          if depan == "" or belakang == "" then pesan = "Isi nama depan dan nama belakang dulu"
-          elseif #depan + #belakang + 1 > 16 then pesan = "Nama lengkap maksimal 16 karakter"
-          else return depan .. " " .. belakang, tahun * 10000 + bulan * 100 + hari, tinggi, male end
+        elseif sel == 6 then
+          local depan, belakang = isian[1][2], isian[2][2]
+          local lahir, tinggi = bacaLahir(isian[3][2]), tonumber(isian[4][2])
+          if depan == "" or belakang == "" then salah("Isi nama depan dan nama belakang dulu")
+          elseif #depan + #belakang + 1 > 16 then salah("Nama lengkap maksimal 16 karakter")
+          elseif not lahir then salah("Tanggal lahir tidak sah (YYYY-MM-DD, tahun 1940-2008)")
+          elseif not tinggi or tinggi % 1 ~= 0 or tinggi < 140 or tinggi > 200 then salah("Tinggi badan harus 140-200 cm")
+          else return depan .. " " .. belakang, lahir, math.floor(tinggi), male end
         end
       end
     end
