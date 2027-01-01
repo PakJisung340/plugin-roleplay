@@ -63,6 +63,8 @@ local function epoch()
   return nil
 end
 
+SINKRON_DUNIA.epoch = epoch    -- dipakai pajak.lua
+
 ---------------------------------------------------------------- jam dunia nyata (WIB) untuk layar HP dan HUD
 -- Hanya tampilan: siang / malam di dunia game tetap memakai jam game di atas.
 local ZONA = 7 * 3600          -- WIB = UTC+7
