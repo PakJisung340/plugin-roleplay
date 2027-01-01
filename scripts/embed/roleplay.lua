@@ -2173,6 +2173,12 @@ function ROLEPLAY.pasangSeragam(t)
 end
 function ROLEPLAY.lepasSeragam() ROLEPLAY.pasangSeragam(nil) end
 function ROLEPLAY.berseragam() return seragam ~= nil end
+function ROLEPLAY.pakaianDipakai()                          -- tampilan sekarang, termasuk seragam (ruang ganti dinas)
+  local v, t = skinEfektif(), {}
+  if not v then return nil end
+  for k, x in pairs(v) do t[k] = x end
+  return t
+end
 
 ---------------------------------------------------------------- database pemain di PC
 -- kirim lalu tunggu balasan; diulang karena UDP bisa hilang
