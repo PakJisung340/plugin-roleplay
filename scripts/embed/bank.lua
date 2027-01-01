@@ -939,6 +939,7 @@ CreateThread(function()
         saldo = (ROLEPLAY.bankAwal and ROLEPLAY.bankAwal()) or 0
         transfer = nil
         log("bank: dimuat saldo=" .. saldo)
+        BANK.dimuat = true                    -- dibaca pajak.lua
       end
       if not blipBankLengkap() and GetGameTimer() >= blipCek then
         blipCek = GetGameTimer() + 3000
@@ -963,6 +964,7 @@ CreateThread(function()
       end
     elseif dulu then
       dulu, ui, alert, transfer = false, nil, nil, nil
+      BANK.dimuat = false
       saldo = 0
       for _, b in ipairs(blipBank) do
         if b and ya(N.DOES_BLIP_EXIST(b)) then hapusBlipAman(b) end
