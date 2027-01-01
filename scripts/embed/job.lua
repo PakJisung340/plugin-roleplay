@@ -1163,40 +1163,69 @@ local function senjataBoleh()
   return {}
 end
 
+---------------------------------------------------------------- brankas job: tampil di inventory (mode toko), dibayar uang tunai
+-- { kode, nama, harga, maks dibawa }. Ubah harga di sini.
+JOB.BRANKAS_JOB = {
+  farmasi = { judul = "BRANKAS FARMASI", job = 3,
+    { "perban", "Perban", 100, 20 }, { "medikit", "Medikit", 750, 5 }, { "tiketoplas", "Tiket Oplas", 2000, 5 } },
+  mekanik = { judul = "BRANKAS MEKANIK", job = 2,
+    { "kitperbaikan", "Kit Perbaikan", 6000, 5 } },
+}
+
+-- daftar = { judul, job, { kode, nama, harga, maks, peluru (khusus senjata) }, ... }
+function JOB.bukaBrankasJob(daftar)
+  if not bekerja(daftar.job) then lapor("brankas hanya untuk petugas yang sedang duty"); return end
+  if not (INVENTORY and INVENTORY.bukaToko) then return end
+  local barang = {}
+  for _, d in ipairs(daftar) do
+    barang[#barang + 1] = { kode = d[1], nama = d[2], harga = d[3], maks = d[4], peluru = d[5] }
+  end
+  INVENTORY.bukaToko(daftar.judul, barang, function(b, n)
+    if not bekerja(daftar.job) then lapor("brankas hanya untuk petugas yang sedang duty"); return false end
+    if b.peluru then                                           -- senjata: satu per jenis
+      n = 1
+      local sudah = N.HAS_PED_GOT_WEAPON(me(), native.joaat(b.kode:lower()), false)
+      if sudah == true or (type(sudah) == "number" and sudah ~= 0) then lapor("sudah punya " .. b.nama); return false end
+      if INVENTORY.bisaBawaSenjata and not INVENTORY.bisaBawaSenjata(b.kode:lower()) then lapor("inventory senjata penuh"); return false end
+    else
+      n = math.min(math.max(1, math.floor(tonumber(n) or 1)), b.maks - INVENTORY.jumlah(b.kode))
+      if n < 1 then lapor("maksimal bawa " .. b.maks .. " " .. b.nama); return false end
+    end
+    local total = b.harga * n
+    if state.uang < total then lapor("uang tidak cukup\n" .. b.nama .. "  " .. rupiah(total)); return false end
+    if b.peluru then
+      beriSenjata(b.kode:lower(), b.peluru)
+    elseif not INVENTORY.tambah(b.kode, n) then
+      lapor("inventory penuh"); return false
+    end
+    JOB.kurangUang(total)
+    lapor(b.nama .. " x" .. n .. " diambil\n-" .. rupiah(total))
+    return true
+  end)
+end
+
+local HARGA_ARMORY = {
+  weapon_stungun = 1000, weapon_nightstick = 500, weapon_flashlight = 200, weapon_pistol = 5000,
+  weapon_combatpistol = 7500, weapon_heavypistol = 10000, weapon_pumpshotgun = 20000, weapon_smg = 25000,
+  weapon_carbinerifle = 35000, weapon_advancedrifle = 45000,
+}
+
 function menuArsenal()
-  local item = {}
   local boleh = senjataBoleh()
-  item[#item + 1] = { "Paket standar (stun, tongkat, pistol)", function()
-    if not bekerja(1) then lapor("armory hanya untuk polisi yang sedang duty"); return end
-    for _, w in ipairs(PAKET_STANDAR) do
-      for _, a in ipairs(ARSENAL) do if a[1] == w and (not boleh or boleh[w]) then beriSenjata(a[1], a[3]) end end
-    end
-    lapor("paket standar polisi diambil")
-  end }
-  for _, a in ipairs(ARSENAL) do
-    if not boleh or boleh[a[1]] then
-    item[#item + 1] = { a[2], function()
-      if not bekerja(1) then lapor("armory hanya untuk polisi yang sedang duty"); return end
-      beriSenjata(a[1], a[3], a[2] .. " diambil")
-    end }
-    end
-  end
-  -- perlengkapan inventory: { kode item, nama, batas yang boleh dibawa }
-  for _, p in ipairs({ { "rompi", "Bulletproof", 2 }, { "peluru", "Peluru (Clip)", 5 } }) do
-    item[#item + 1] = { "Ambil " .. p[2], function()
-      if not bekerja(1) then lapor("armory hanya untuk polisi yang sedang duty"); return end
-      if not INVENTORY then return end
-      if INVENTORY.jumlah(p[1]) >= p[3] then lapor("maksimal bawa " .. p[3] .. " " .. p[2])
-      elseif INVENTORY.tambah(p[1], 1) then lapor(p[2] .. " diambil")
-      else lapor("inventory penuh") end
-    end }
-  end
-  item[#item + 1] = { "Kembalikan semua senjata", function()
-    for _, a in ipairs(ARSENAL) do N.REMOVE_WEAPON_FROM_PED(me(), native.joaat(a[1])) end
-    lapor("senjata dikembalikan")
-  end }
-  item[#item + 1] = { "Tutup", function() end }
-  bukaMenu("ARMORY POLISI", item)
+  bukaMenu("ARMORY POLISI", {
+    { "Buka brankas armory", function()
+      local daftar = { judul = "BRANKAS ARMORY", job = 1,
+        { "rompi", "Bulletproof", 5000, 2 }, { "peluru", "Peluru (Clip)", 1000, 5 } }
+      for _, a in ipairs(ARSENAL) do
+        if not boleh or boleh[a[1]] then daftar[#daftar + 1] = { a[1]:upper(), a[2], HARGA_ARMORY[a[1]], 1, a[3] } end
+      end
+      JOB.bukaBrankasJob(daftar)
+    end },
+    { "Kembalikan semua senjata", function()
+      for _, a in ipairs(ARSENAL) do N.REMOVE_WEAPON_FROM_PED(me(), native.joaat(a[1])) end
+      lapor("senjata dikembalikan")
+    end },
+    { "Tutup", function() end } })
 end
 
 JOB.pinjamanMafia = {}
@@ -1238,15 +1267,7 @@ function menuMarkas()
     item[#item + 1] = { "Armory", function() menuArsenal() end }
   end
   if j.id == 3 then
-    -- stok obat dokter: perban dan medikit masuk inventory (maks 10 per jenis)
-    for _, o in ipairs({ { "perban", "Ambil Perban" }, { "medikit", "Ambil Medikit" }, { "tiketoplas", "Ambil Tiket Oplas" } }) do
-      item[#item + 1] = { o[2], function()
-        if not state.duty then lapor("nyalakan duty dulu"); return end
-        if not INVENTORY then return end
-        if INVENTORY.jumlah(o[1]) >= 10 then lapor("sudah membawa 10 " .. o[1] .. "\nmaksimal"); return end   -- _U('max_item')
-        if INVENTORY.tambah(o[1], 1) then lapor("kamu mengambil 1x " .. o[1]) else lapor("inventory penuh") end
-      end }
-    end
+    item[#item + 1] = { "Brankas Farmasi", function() JOB.bukaBrankasJob(JOB.BRANKAS_JOB.farmasi) end }
   end
   item[#item + 1] = { "Tutup", function() end }
   bukaMenu("MARKAS " .. j.nama:upper(), item)
@@ -1518,8 +1539,11 @@ local function ambilGudang(b, n)
   if not bekerja(5) then lapor("gudang hanya untuk Pedagang yang sedang duty"); return false end
   n = math.min(math.max(1, math.floor(tonumber(n) or 1)), GUDANG_MAKS - INVENTORY.jumlah(b.kode))
   if n < 1 then lapor("maksimal bawa " .. GUDANG_MAKS .. " " .. b.nama); return false end
+  local total = b.harga * n
+  if state.uang < total then lapor("uang tidak cukup\n" .. b.nama .. " x" .. n .. "  " .. rupiah(total)); return false end
   if not INVENTORY.tambah(b.kode, n) then lapor("inventory penuh"); return false end
-  lapor(b.nama .. " x" .. n .. " diambil")
+  JOB.kurangUang(total)
+  lapor(b.nama .. " x" .. n .. " diambil\n-" .. rupiah(total))
   return true
 end
 
@@ -1527,11 +1551,9 @@ end
 function JOB.menuGudang()
   if not bekerja(5) then lapor("gudang hanya untuk Pedagang yang sedang duty"); return end
   if not (INVENTORY and INVENTORY.bukaToko) then return end
-  local daftar = { gudang = true }
-  for _, b in ipairs(BARANG) do
-    local warung
-    for _, w in ipairs(WARUNG_BARANG) do if w.kode == b.kode then warung = w.harga end end
-    daftar[#daftar + 1] = { kode = b.kode, nama = b.nama, harga = b.harga, warung = warung }
+  local daftar = {}
+  for _, b in ipairs(BARANG) do                 -- modal = setengah harga jual ke pemain
+    daftar[#daftar + 1] = { kode = b.kode, nama = b.nama, harga = b.harga // 2 }
   end
   INVENTORY.bukaToko("GUDANG PEDAGANG", daftar, ambilGudang)
 end
@@ -1700,19 +1722,7 @@ function K.simpanKendaraan()
   if ada(kendaraanKerja) then hapusKendaraan(); lapor("kendaraan disimpan") else lapor("tidak ada kendaraan kerja") end
 end
 
-function K.menuFarmasi()
-  local item = {}
-  for _, o in ipairs({ { "perban", "Ambil Perban" }, { "medikit", "Ambil Medikit" }, { "tiketoplas", "Ambil Tiket Oplas" } }) do
-    item[#item + 1] = { o[2], function()
-      if not state.duty then lapor("nyalakan duty dulu"); return end
-      if not INVENTORY then return end
-      if INVENTORY.jumlah(o[1]) >= BATAS_OBAT[o[1]] then lapor("sudah membawa " .. BATAS_OBAT[o[1]] .. " " .. o[1] .. "\nmaksimal"); return end
-      if INVENTORY.tambah(o[1], 1) then lapor("kamu mengambil 1x " .. o[1]) else lapor("inventory penuh") end
-    end }
-  end
-  item[#item + 1] = { "Tutup", function() end }
-  bukaMenu("FARMASI", item)
-end
+function K.menuFarmasi() JOB.bukaBrankasJob(JOB.BRANKAS_JOB.farmasi) end
 
 -- satu titik Pillbox: duty + ruang ganti (seragam ikut duty), pengambilan barang, boss menu
 function K.menuPusat()
@@ -1731,13 +1741,7 @@ function K.menuAksi(st)
     item[#item + 1] = { "Ambil kendaraan", function() K.menuKendaraan(st.kend[1].p, false) end }
   end
   if state.job == 2 then                       -- locker mekanik: kit untuk dijual / diberikan ke warga (inventory, R1)
-    item[#item + 1] = { "Locker: ambil Kit Perbaikan", function()
-      if not bekerja(2) then lapor("locker hanya untuk mechanic yang sedang duty"); return end
-      if not INVENTORY then return end
-      if INVENTORY.jumlah("kitperbaikan") >= 5 then lapor("maksimal bawa 5 Kit Perbaikan")
-      elseif INVENTORY.tambah("kitperbaikan", 1) then lapor("Kit Perbaikan diambil")
-      else lapor("inventory penuh") end
-    end }
+    item[#item + 1] = { "Brankas Mekanik", function() JOB.bukaBrankasJob(JOB.BRANKAS_JOB.mekanik) end }
   end
   if K.boss() then item[#item + 1] = { "Boss menu", function() K.menuBoss() end } end
   item[#item + 1] = { "Tutup", function() end }
