@@ -256,6 +256,13 @@ ROLEPLAY.perintah = function(isi)
     if INVENTORY and INVENTORY.hapusAdmin then INVENTORY.hapusAdmin(a); native.notify("admin menghapus isi inventorymu") end
   elseif cmd == "giveitem" and a and tonumber(b) then
     if INVENTORY and INVENTORY.beriAdmin then INVENTORY.beriAdmin(a, tonumber(b), "admin") end
+  elseif cmd == "givelisensi" and a then
+    if a == "senjata" and TOKO_SENJATA and TOKO_SENJATA.setIzin then
+      TOKO_SENJATA.setIzin(true); native.notify("admin memberimu lisensi senjata")
+    elseif (a == "sim_mobil" or a == "sim_motor") and SIM and SIM.setSIM then
+      SIM.setSIM(SIM.bitmask() | (a == "sim_mobil" and 1 or 2))      -- 1 = mobil, 2 = motor (sama dengan relay.py)
+      native.notify("admin memberimu SIM " .. (a == "sim_mobil" and "mobil" or "motor"))
+    end
   elseif cmd == "givevehicle" and a then
     if VEHICLESHOP and VEHICLESHOP.beri then VEHICLESHOP.beri(a, "admin", b) end
   elseif cmd == "setjob" and tonumber(a) then
