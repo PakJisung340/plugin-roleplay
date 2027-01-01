@@ -2055,6 +2055,8 @@ local function encodeSkin(male, v)
   if jobNow then out[#out+1] = "job=" .. jobNow.job; out[#out+1] = "uang=" .. jobNow.uang; out[#out+1] = "grade=" .. (jobNow.grade or 0) end
   if jobNow and (jobNow.asal or 0) > 0 then out[#out+1] = "asal=" .. jobNow.asal; out[#out+1] = "asalgrade=" .. (jobNow.asalGrade or 0) end
   if bankNow then out[#out+1] = "bank=" .. bankNow end
+  if (ROLEPLAY.pajakNow or 0) > 0 then out[#out+1] = "pajak=" .. ROLEPLAY.pajakNow end                   -- pajak.lua
+  if (ROLEPLAY.pajakHutang or 0) > 0 then out[#out+1] = "pajak_hutang=" .. ROLEPLAY.pajakHutang end
   if (ROLEPLAY.penjaraNow or 0) > 0 then out[#out+1] = "penjara=" .. ROLEPLAY.penjaraNow end   -- sisa menit (penjara.lua)
   if ROLEPLAY.simNow then out[#out+1] = "sim=" .. ROLEPLAY.simNow end     -- SIM (sim.lua), bitmask
   if ROLEPLAY._tatoNow and #ROLEPLAY._tatoNow > 0 then out[#out+1] = "tato=" .. table.concat(ROLEPLAY._tatoNow, ",") end   -- nomor tato (tato.lua), maks 20
@@ -2496,6 +2498,12 @@ function ROLEPLAY.simpanBank(saldo)
   if not (aktif and curSkin and idPemain) then return end
   ROLEPLAY._kirimSimpan(idPemain, encodeSkin(curMale, curSkin))
 end
+-- dipanggil pajak.lua: waktu tagihan terakhir dan tunggakan pajak kendaraan
+function ROLEPLAY.simpanPajak(waktu, hutang)
+  ROLEPLAY.pajakNow, ROLEPLAY.pajakHutang = waktu, hutang
+  if not (aktif and curSkin and idPemain) then return end
+  ROLEPLAY._kirimSimpan(idPemain, encodeSkin(curMale, curSkin))
+end
 function ROLEPLAY.invAwal() return invAwal end
 function ROLEPLAY.senjataAwal() return senjataAwal or {} end
 function ROLEPLAY.siap() return karakterSiap end
@@ -2636,6 +2644,8 @@ local function loadSkin(id)
     izinNow = izinAwal                   -- supaya simpan karakter sebelum toko_senjata.lua jalan tidak menghapus kartu
     senjataNow = senjataAwal             -- supaya simpan karakter sebelum senjata dipulihkan tidak menghapus daftarnya
     bankAwal = bacaBank(data)
+    ROLEPLAY.pajakNow = math.tointeger(tonumber(data:match("\npajak=(%d+)")))
+    ROLEPLAY.pajakHutang = math.tointeger(tonumber(data:match("\npajak_hutang=(%d+)")))
     ROLEPLAY.simNow = math.tointeger(tonumber(data:match("\nsim=(%d+)")))
     ROLEPLAY.penjaraNow = math.tointeger(tonumber(data:match("\npenjara=(%d+)")))
     ROLEPLAY._tatoAwal = ROLEPLAY._bacaTato(data)
@@ -2655,6 +2665,7 @@ local function loadSkin(id)
   lemariAwal, lemariNow = nil, nil
   ROLEPLAY._tatoAwal, ROLEPLAY._tatoNow = nil, nil
   ROLEPLAY.simNow = nil
+  ROLEPLAY.pajakNow, ROLEPLAY.pajakHutang = nil, nil
   ROLEPLAY.penjaraNow = nil
   ROLEPLAY.lahir, ROLEPLAY.tinggi = nil, nil
   izinAwal, izinNow = nil, nil           -- pemain baru: belum punya kartu ijin senjata
