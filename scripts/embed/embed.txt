@@ -34,6 +34,7 @@ phone.lua
 sim.lua
 vehicleshop.lua
 garasi.lua
+pajak.lua
 motel.lua
 rumah_data.lua
 rumah.lua
