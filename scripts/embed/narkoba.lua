@@ -295,3 +295,51 @@ CreateThread(function()
     Wait(jeda)
   end
 end)
+
+---------------------------------------------------------------- pintu geser di dekat tempat jual Micin (untuk SEMUA pemain)
+-- Nama model pintunya belum diketahui: dicari dengan sinar ke 8 arah, lalu dibuka kuncinya dan dibuat otomatis.
+local PINTU = { x = -53.60, y = -2523.03, z = 7.40, area = 40.0, sinar = 10.0, buka = 7.0 }
+local pintuSudah = {}                     -- hash pintu -> true (sudah didaftarkan)
+local ptrHit, ptrAkhir, ptrNormal, ptrEnt = native.alloc(8), native.alloc(16), native.alloc(16), native.alloc(8)
+
+local function bukaPintu(ent)
+  local model = N.GET_ENTITY_MODEL(ent)
+  local x, y, z = N.GET_ENTITY_COORDS(ent, true)
+  if jarak(x, y, z, PINTU) > PINTU.area then return end
+  N.SET_STATE_OF_CLOSEST_DOOR_OF_TYPE(model, x, y, z, false, 0.0, false)
+  -- posisi dibulatkan 4 m: daun pintu yang sedang bergeser tidak didaftarkan berulang
+  local id = native.joaat(string.format("pintu_micin_%d_%d_%d", model, math.floor(x / 4), math.floor(y / 4)))
+  if not pintuSudah[id] then
+    pintuSudah[id] = true
+    N.ADD_DOOR_TO_SYSTEM(id, model, x, y, z, false, false, false)
+    log(string.format("[pintu micin] model=%d (0x%08X) di %.2f %.2f %.2f", model, model & 0xFFFFFFFF, x, y, z))
+  end
+  N.DOOR_SYSTEM_SET_AUTOMATIC_DISTANCE(id, PINTU.buka, false, true)
+  N.DOOR_SYSTEM_SET_DOOR_STATE(id, 0, false, true)          -- 0 = tidak terkunci
+end
+
+local function cariPintu()
+  local ped = me()
+  local x, y, z = N.GET_ENTITY_COORDS(ped, true)
+  if jarak(x, y, z, PINTU) > PINTU.area then return end
+  for i = 0, 7 do
+    local a = i * math.pi / 4
+    native.poke(ptrHit, "i32", 0)
+    native.poke(ptrEnt, "i32", 0)
+    local ray = N.START_SHAPE_TEST_CAPSULE(x, y, z, x + math.cos(a) * PINTU.sinar, y + math.sin(a) * PINTU.sinar, z, 0.6, 16, ped, 7)
+    N.GET_SHAPE_TEST_RESULT(ray, ptrHit, ptrAkhir, ptrNormal, ptrEnt)
+    local ent = native.peek(ptrEnt, "i32")
+    if native.peek(ptrHit, "i32") ~= 0 and ent and ent ~= 0 and ya(N.IS_ENTITY_AN_OBJECT(ent)) then bukaPintu(ent) end
+  end
+end
+
+CreateThread(function()
+  local sudahLapor = false
+  while true do
+    if aktif() then
+      local ok, err = pcall(cariPintu)
+      if not ok and not sudahLapor then sudahLapor = true; log("narkoba: pintu micin: " .. tostring(err)) end
+    end
+    Wait(500)
+  end
+end)
