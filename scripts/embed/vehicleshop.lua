@@ -714,6 +714,9 @@ function VEHICLESHOP.beri(id, siapa, platCustom)    -- id = id= di resource.cfg
       break
     end
   end
+  if not data then                       -- kendaraan dealer (admin memberi ke pemain online)
+    for _, v in ipairs(KENDARAAN) do if v.model == id then data = v break end end
+  end
   local angkaCustom
   if platCustom then
     angkaCustom = platKeAngka(platCustom)
