@@ -1331,7 +1331,7 @@ function menuWarga()
     if not bekerja(1) then lapor("geledah hanya untuk polisi yang sedang duty"); return end
     if INVENTORY and INVENTORY.bukaGeledah then INVENTORY.bukaGeledah() end
   end }
-  item[#item + 1] = { "Borgol", function() if kePemainDekat("borgol 1", 6.0) then lapor("borgol dipasang") end end }
+  item[#item + 1] = { "Borgol", function() if kePemainDekat("borgol 1", 6.0) then if SERET then SERET.tangkap() end lapor("borgol dipasang") end end }
   item[#item + 1] = { "Lepas borgol", function() kePemainDekat("borgol 0", 6.0) end }
   item[#item + 1] = { "Seret", function() if SERET then SERET.mulai() end end }
   item[#item + 1] = { "Berhenti seret", function() if SERET then SERET.berhenti() end end }
@@ -2340,7 +2340,7 @@ CreateThread(function()
         end
       end
 
-      if borgol and not ya(N.IS_ENTITY_PLAYING_ANIM(me(), "mp_arresting", "idle", 3)) then
+      if borgol and not (SERET and SERET.menangkap(me())) and not ya(N.IS_ENTITY_PLAYING_ANIM(me(), "mp_arresting", "idle", 3)) then
         N.REQUEST_ANIM_DICT("mp_arresting")
         if ya(N.HAS_ANIM_DICT_LOADED("mp_arresting")) then
           N.TASK_PLAY_ANIM(me(), "mp_arresting", "idle", 8.0, -8.0, -1, 49, 0.0, false, false, false)
