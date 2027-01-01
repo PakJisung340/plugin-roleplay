@@ -53,8 +53,48 @@ local function selesai()
   lawan, lx = nil, nil
 end
 
+---------------------------------------------------------------- animasi tangkap saat diborgol (port esx_ruskiarrest by Ruski)
+-- Pesan "seret tangkap" dari polisi. Di kedua PS4: tahanan ditempel di depan polisi sebentar, keduanya memainkan animasi berpasangan.
+local DICT_TANGKAP = "mp_arrest_paired"
+local ANIM_PENANGKAP, ANIM_DITANGKAP = "cop_p2_back_left", "crook_p2_back_left"
+local JARAK_TANGKAP, TEMPEL_MS, TANGKAP_MS = 3.0, 950, 3500
+local tangkapSampai, tangkapPed = 0, nil          -- tangkapPed = ped pemain lawan
+
+-- true kalau ped ini sedang memainkan animasi tangkap (animasi borgol jangan menimpanya)
+function SERET.menangkap(p)
+  return p ~= nil and GetGameTimer() < tangkapSampai and (p == me() or p == tangkapPed)
+end
+
+local function mainTangkap(polisi, tahanan, lain)
+  tangkapSampai, tangkapPed = GetGameTimer() + TANGKAP_MS, lain
+  CreateThread(function()
+    N.REQUEST_ANIM_DICT(DICT_TANGKAP)
+    local t = GetGameTimer()
+    while not ya(N.HAS_ANIM_DICT_LOADED(DICT_TANGKAP)) and GetGameTimer() - t < 1500 do Wait(10) end
+    if not (aktif() and ya(N.HAS_ANIM_DICT_LOADED(DICT_TANGKAP))
+            and ya(N.DOES_ENTITY_EXIST(polisi)) and ya(N.DOES_ENTITY_EXIST(tahanan))) then return end
+    N.ATTACH_ENTITY_TO_ENTITY(tahanan, polisi, 11816, -0.1, 0.45, 0.0, 0.0, 0.0, 20.0, false, false, false, false, 20, false)
+    N.TASK_PLAY_ANIM(tahanan, DICT_TANGKAP, ANIM_DITANGKAP, 8.0, -8.0, TANGKAP_MS, 33, 0.0, false, false, false)
+    N.TASK_PLAY_ANIM(polisi, DICT_TANGKAP, ANIM_PENANGKAP, 8.0, -8.0, TANGKAP_MS, 33, 0.0, false, false, false)
+    Wait(TEMPEL_MS)
+    if ya(N.DOES_ENTITY_EXIST(tahanan)) then N.DETACH_ENTITY(tahanan, true, false) end
+  end)
+end
+
+function SERET.tangkap()                                -- menu polisi "Borgol"
+  if peran then return end
+  local id, tp = ROLEPLAY.temanId(), ROLEPLAY.pedTeman()
+  if not (id and tp) or jarakKe(tp) > JARAK_TANGKAP or sekarat() or diKendaraan(me()) or diKendaraan(tp) then return end
+  mainTangkap(me(), tp, tp)
+  kirim("tangkap", id)
+end
+
 -- true kalau ped ini sedang kupegang: roleplay.lua tidak boleh memindahkannya
-function SERET.memegang(p) return peran == "bawa" and p ~= nil and p == pedLawan() end
+function SERET.memegang(p)
+  if p == nil then return false end
+  if p ~= me() and SERET.menangkap(p) then return true end
+  return peran == "bawa" and p == pedLawan()
+end
 function SERET.sedang() return peran end
 
 function SERET.mulai()                                  -- menu polisi "Seret"
@@ -77,7 +117,14 @@ end
 function SERET.pesan(t, dari)
   if not (dari and aktif()) then return end
   local apa = t[2]
-  if apa == "1" then
+  if apa == "tangkap" then
+    local P = ROLEPLAY.semua()[dari]
+    local p = P and P.ped
+    if not peran and not sekarat() and not diKendaraan(me()) and p and ya(N.DOES_ENTITY_EXIST(p))
+       and not diKendaraan(p) and jarakKe(p) <= 6.0 then
+      mainTangkap(p, me(), p)
+    end
+  elseif apa == "1" then
     if peran == "dibawa" and dari == lawan then detakAt = GetGameTimer(); kirim("ok", dari); return end
     local P = ROLEPLAY.semua()[dari]
     local p = P and P.ped
