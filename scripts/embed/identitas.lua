@@ -1,6 +1,7 @@
 -- identitas.lua: formulir pendaftaran identitas (port esx_identity ESX-Org, GPL v3) dalam bahasa Indonesia, kontrol stik.
---   D-pad atas/bawah pilih, kiri/kanan ubah angka (tahan = cepat), X isi nama / daftar. Wajib diisi, tidak bisa ditutup.
--- Dipanggil roleplay.lua: IDENTITAS.daftar(male) -> nama, lahir (angka YYYYMMDD), tinggi (cm)
+--   D-pad atas/bawah pilih, kiri/kanan ubah angka (tahan = cepat), X isi nama / daftar. Jenis kelamin digeser kiri/kanan. Wajib diisi, tidak bisa ditutup.
+-- Dipanggil roleplay.lua: IDENTITAS.daftar(male, ganti) -> nama, lahir (angka YYYYMMDD), tinggi (cm), male
+--   ganti(male) = pasang model karakter baru; tanpa ganti (karakter lama) jenis kelamin terkunci
 local N = Native
 local function ya(v) return v == true or (type(v) == "number" and v ~= 0) end
 
@@ -40,7 +41,7 @@ end
 
 IDENTITAS = {}
 
-function IDENTITAS.daftar(male)
+function IDENTITAS.daftar(male, ganti)
   local depan, belakang = "", ""
   local hari, bulan, tahun, tinggi = 1, 1, 2000, 170
   local sel, pesan, ulang = 1, "", 0
@@ -61,6 +62,7 @@ function IDENTITAS.daftar(male)
       { "Bulan lahir", string.format("%02d", bulan) },
       { "Tahun lahir", tostring(tahun) },
       { "Tinggi badan", tinggi .. " cm" },
+      { "Jenis kelamin", male and "Laki-laki" or "Perempuan" },
       { "DAFTAR", "" },
     }
     N.DRAW_RECT(0.5, 0.48, 0.36, 0.56, 10, 10, 10, 215)
@@ -69,21 +71,24 @@ function IDENTITAS.daftar(male)
     for i, b in ipairs(baris) do
       local y = 0.275 + (i - 1) * 0.047
       if i == sel then N.DRAW_RECT(0.5, y + 0.019, 0.34, 0.043, 80, 107, 230, 190) end
-      if i == 7 then
+      if i == 8 then
         teks(b[1], 0.5, y, 0.42, true)
       else
         teks(b[1], 0.34, y, 0.38)
         teks(b[2], 0.54, y, 0.38)
       end
     end
-    teks("Jenis kelamin: " .. (male and "Laki-laki" or "Perempuan"), 0.5, 0.61, 0.34, true)
     teks(pesan, 0.5, 0.645, 0.32, true)
     teks("D-pad: pilih / ubah    X: isi nama / daftar", 0.5, 0.718, 0.30, true)
 
     if not ROLEPLAY.tanpaHeadset and now - mulai > 500 then
       local function tekan(c) return ya(N.IS_DISABLED_CONTROL_JUST_PRESSED(0, c)) end
-      if tekan(172) then sel = (sel - 2) % 7 + 1 end
-      if tekan(173) then sel = sel % 7 + 1 end
+      if tekan(172) then sel = (sel - 2) % 8 + 1 end
+      if tekan(173) then sel = sel % 8 + 1 end
+      if sel == 7 and ganti and (tekan(174) or tekan(175)) then
+        male = not male
+        ganti(male)
+      end
       local d = 0
       if ya(N.IS_DISABLED_CONTROL_PRESSED(0, 174)) then d = -1 end
       if ya(N.IS_DISABLED_CONTROL_PRESSED(0, 175)) then d = 1 end
@@ -108,10 +113,10 @@ function IDENTITAS.daftar(male)
             end
           end
           mulai = GetGameTimer()          -- X penutup keyboard jangan terbaca lagi
-        elseif sel == 7 then
+        elseif sel == 8 then
           if depan == "" or belakang == "" then pesan = "Isi nama depan dan nama belakang dulu"
           elseif #depan + #belakang + 1 > 16 then pesan = "Nama lengkap maksimal 16 karakter"
-          else return depan .. " " .. belakang, tahun * 10000 + bulan * 100 + hari, tinggi end
+          else return depan .. " " .. belakang, tahun * 10000 + bulan * 100 + hari, tinggi, male end
         end
       end
     end
