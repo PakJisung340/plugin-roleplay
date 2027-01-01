@@ -18,6 +18,15 @@ local function milikku(e)
   return ya(N.IS_PED_IN_ANY_VEHICLE(me, false)) and N.GET_VEHICLE_PED_IS_IN(me, false) == e
 end
 
+local TENGGELAM_MS = 10000   -- selama ini sesudah terlihat di bawah tanah, dikembalikan game ke permukaan dianggap sah
+local NAIK_MAKS_DATAR = 200.0 -- m: geser mendatar paling jauh saat game mengembalikan ke permukaan
+local bufTanah = native.alloc(4)
+
+-- tinggi tanah teratas di (x, y); nil kalau collision belum termuat
+local function tanah(x, y)
+  if ya(N.GET_GROUND_Z_FOR_3D_COORD(x, y, 1000.0, bufTanah, false)) then return native.peek(bufTanah, "f32") end
+end
+
 local function sah() sahSampai = GetGameTimer() + TANDA_MS end
 
 for _, nama in ipairs({ "SET_ENTITY_COORDS", "SET_ENTITY_COORDS_NO_OFFSET", "SET_PED_INTO_VEHICLE" }) do
@@ -32,6 +41,7 @@ N.NETWORK_RESURRECT_LOCAL_PLAYER = function(...) sah(); return hidupkan(...) end
 
 CreateThread(function()
   local mulai, x0, y0, z0, t0, liar, liarAt, dilapor
+  local tenggelamAt
   local bawaan = {}                      -- kendaraan yang sudah kunaiki sebelum pemeriksaan dimulai
   while true do
     if ROLEPLAY and ROLEPLAY.aktif() and ROLEPLAY.kirimCurang then
@@ -46,7 +56,15 @@ CreateThread(function()
         -- teleport: lompatan jauh dalam waktu singkat (jeda panjang = game pause / loading: tidak dinilai)
         if x0 and now - t0 < 1000 and now > sahSampai and not ya(N.IS_ENTITY_ATTACHED(me)) then
           local d = math.sqrt((x - x0) ^ 2 + (y - y0) ^ 2 + (z - z0) ^ 2)
-          if d > JARAK_TP + LAJU_MAKS * (now - t0) / 1000.0 then dilapor = "tp " .. math.floor(d) end
+          if d > JARAK_TP + LAJU_MAKS * (now - t0) / 1000.0 then
+            -- tenggelam ke bawah peta lalu dinaikkan game: tadinya di bawah tanah, sekarang naik dan berdiri di permukaan
+            local datar = math.sqrt((x - x0) ^ 2 + (y - y0) ^ 2)
+            local g = tanah(x, y)
+            local diselamatkan = tenggelamAt and now - tenggelamAt < TENGGELAM_MS and z > z0
+                                 and datar <= NAIK_MAKS_DATAR and g and math.abs(z - g) < 5.0
+            if diselamatkan then tenggelamAt = nil; log("anticheat: dikembalikan game ke permukaan, tidak dilaporkan")
+            else dilapor = "tp " .. math.floor(d) end
+          end
         end
         -- spawn: jadi sopir kendaraan yang tidak pernah dibuat plugin
         local asing = v and not bawaan[v] and N.GET_PED_IN_VEHICLE_SEAT(v, -1) == me
@@ -57,9 +75,11 @@ CreateThread(function()
         elseif now - liarAt >= SPAWN_MS then dilapor = "spawn " .. ((math.tointeger(N.GET_ENTITY_MODEL(v)) or 0) & 0xFFFFFFFF) end
         if dilapor then ROLEPLAY.kirimCurang(dilapor) end     -- diulang sampai dikeluarkan (UDP bisa hilang)
       end
+      local g = tanah(x, y)
+      if z < -150.0 or (g and z < g - 3.0) then tenggelamAt = now end
       x0, y0, z0, t0 = x, y, z, now
     else
-      mulai, x0, liar, dilapor, bawaan = nil, nil, nil, nil, {}
+      mulai, x0, liar, dilapor, bawaan, tenggelamAt = nil, nil, nil, nil, {}, nil
     end
     Wait(200)
   end
