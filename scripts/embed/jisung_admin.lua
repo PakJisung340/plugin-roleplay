@@ -237,6 +237,9 @@ ROLEPLAY.perintah = function(isi)
     if kursi >= 0 then naikLagi(a, kursi, x, y) end
   elseif cmd == "heal" then pulihkan()
   elseif cmd == "revive" then hidupkan()
+  elseif cmd == "gaib" and a then                    -- admin "Tidak terlihat": "gaib <id admin> <0/1>"
+    local P = ROLEPLAY.semua()[a]
+    if P then P.gaibSampai = b == "1" and GetGameTimer() + 4000 or nil end
   elseif cmd == "kill" then N.SET_ENTITY_HEALTH(me(), 0)
   elseif cmd == "slap" then N.APPLY_FORCE_TO_ENTITY(me(), 1, 0.0, 0.0, 12.0, 0.0, 0.0, 0.0, 0, false, true, true, false, true)
   elseif cmd == "weapon" and a then beriSenjata(a)
@@ -836,6 +839,13 @@ CreateThread(function()
     end
     if not boleh and on.noclip then terbang() end     -- no clip yang dinyalakan dari admin_gui untuk pemain biasa
     dulu = boleh
+    -- beri tahu pemain lain (diulang tiap detik: paket UDP bisa hilang, dan pemain yang baru datang ikut tahu)
+    local gaib = (boleh and (on.gaib or ROLEPLAY.spectate)) and true or false
+    if ROLEPLAY.aktif() and ROLEPLAY.id() and (gaib ~= (on.gaibKirim or false)
+        or (gaib and GetGameTimer() - (on.gaibAt or 0) >= 1000)) then
+      on.gaibKirim, on.gaibAt = gaib, GetGameTimer()
+      ROLEPLAY.kirim("gaib " .. ROLEPLAY.id() .. (gaib and " 1" or " 0"))
+    end
     Wait(0)
   end
 end)
