@@ -83,7 +83,7 @@ end
 
 ---------------------------------------------------------------- data
 PHONE = {}
-local data = { nomor = nil, bg = 1, kontak = {}, pesan = {}, twitter = {}, yellow = {}, foto = {}, sinkronAt = -100000 }
+local data = { nomor = nil, bg = 1, kontak = {}, pesan = {}, twitter = {}, yellow = {}, dark = {}, foto = {}, sinkronAt = -100000 }
 local ui = nil              -- { layar, sel, off, riwayat = {}, ... } kalau ponsel terbuka
 local panggil = nil         -- { status = "ring"|"on", arah = "masuk"|"keluar", nomor, nama, mulai }
 local pesawat = false
@@ -361,6 +361,14 @@ local function ikonKhusus(nama, cx, cy, s, a)
 end
 
 local function IC(nama, cx, cy, s, a)
+  if nama == "ic_dark" then                                 -- topeng hantu, digambar kode
+    RR(cx - s / 2, cy - s / 2, s, s, hex(0x14181c), a)
+    S("bulat", cx - s * 0.27, cy - s * 0.32, s * 0.54, s * 0.54, C.hijau, a)
+    R(cx - s * 0.27, cy - s * 0.05, s * 0.54, s * 0.33, C.hijau, a)
+    S("bulat", cx - s * 0.16, cy - s * 0.14, s * 0.11, s * 0.13, C.hitam, a)
+    S("bulat", cx + s * 0.05, cy - s * 0.14, s * 0.11, s * 0.13, C.hitam, a)
+    return
+  end
   if nama == "ic_layanan" then ikonKhusus(nama, cx, cy, s, a); return end   -- digambar kode, tanpa tekstur
   if (nama == "ic_kamera" or nama == "ic_galeri") and not dictSiap("phone_ui") then ikonKhusus(nama, cx, cy, s, a); return end   -- cadangan bila phone_ui belum termuat
   if dictSiap("phone_ui") then
@@ -503,6 +511,10 @@ function PHONE.terima(isi)
     elseif t == "P" then
       local p = parsePesan(v)
       if p then data.pesan[#data.pesan + 1] = p end
+    elseif t == "Z" then data.dark = {}                   -- DarkChat: daftar baru menyusul
+    elseif t == "z" then
+      local ts, nama, teks = v:match("^(%d+)|([^|]*)|(.*)$")
+      if ts then data.dark[#data.dark + 1] = { ts = tonumber(ts), nama = nama, teks = teks } end
     elseif t == "T" or t == "t" then                       -- t = kiriman ulang (tanpa notifikasi)
       local ts, nama, teks = v:match("^(%d+)|([^|]*)|(.*)$")
       if ts then
@@ -780,6 +792,7 @@ local APPS = {
   { "Bank", "ic_bank", "bank" }, { "Twitter", "ic_twitter", "twitter" }, { "Yellow", "ic_yellow", "yellow" },
   { "Kalkulator", "ic_kalkulator", "kalkulator" }, { "GPS", "ic_gps", "gps" }, { "Setelan", "ic_setelan", "setelan" },
   { "Kamera", "ic_kamera", "kamera" }, { "Galeri", "ic_galeri", "galeri" }, { "Layanan", "ic_layanan", "layanan" },
+  { "DarkChat", "ic_dark", "darkchat" },
 }
 
 local function gambarWallpaper(gelap)
@@ -801,10 +814,10 @@ local function home()
   local baca = belumDibaca()
   for i, a in ipairs(APPS) do
     local kol, bar = (i - 1) % 3, floor((i - 1) / 3)
-    local cx, cy = 78 + kol * 137, 262 + bar * 138
-    if i == ui.sel then RR(cx - 62, cy - 62, 124, 138, C.putih, 55) end
-    IC(a[2], cx, cy, 92)
-    T(a[1], cx, cy + 62, 15, C.putih, "tengah")
+    local cx, cy = 78 + kol * 137, 250 + bar * 122
+    if i == ui.sel then RR(cx - 60, cy - 50, 120, 116, C.putih, 55) end
+    IC(a[2], cx, cy, 80)
+    T(a[1], cx, cy + 53, 15, C.putih, "tengah")
     if a[3] == "pesan" and baca > 0 then
       S("bulat", cx + 26, cy - 54, 34, 34, C.merah)
       T(tostring(math.min(baca, 99)), cx + 43, cy - 37, 15, C.putih, "tengah")
@@ -1356,6 +1369,47 @@ local function feed(jenis)
   petunjuk(isTwit and "X pilih    O kembali" or "X telepon / pesan    O kembali")
   navDaftar(items, 9)
   if tekan(202) then kembali() end
+end
+
+---------------------------------------------------------------- layar: darkchat (iklan gelap anonim)
+function LOK.darkchat()
+  judul("DarkChat")
+  if GetGameTimer() - (data.tDark or -100000) > 5000 then data.tDark = GetGameTimer(); kirim("dl") end
+  local n = #data.dark
+  ui.geser = math.max(0, math.min(ui.geser or 0, n - 1))
+  local y, i = 752, n - ui.geser
+  while i >= 1 do
+    local p = data.dark[i]
+    local baris = bungkus(p.teks, 33)
+    local h = #baris * 24 + 46
+    if y - h < 112 then break end
+    y = y - h
+    KB(16, y, 398, h, 16, hex(0x24553a))
+    KB(18, y + 2, 394, h - 4, 14, hex(0x10161a))
+    T(p.nama, 34, y + 21, 16, C.hijau)
+    local menit = floor((p.ts + 7 * 3600) / 60) % 1440            -- jam WIB
+    T(string.format("%02d:%02d", floor(menit / 60), menit % 60), 396, y + 21, 14, C.abu, "kanan")
+    for b, tx in ipairs(baris) do T(tx, 34, y + 34 + (b - 0.5) * 24, 16, C.putih) end
+    y = y - 10
+    i = i - 1
+  end
+  if n == 0 then T("Belum ada iklan gelap.", 215, 400, 16, C.abu, "tengah") end
+  KB(14, 768, 300, 52, 26, C.kartu)
+  KB(322, 768, 94, 52, 26, C.merah); T("KIRIM", 369, 794, 17, C.putih, "tengah")
+  local e = sedangMengetik and KETIK_EXT
+  if e then T(ekor(e.teks, 17, 260), 34, 794, 17, C.putih)
+  else T("X  Pesan terenkripsi...", 34, 794, 17, C.abu) end
+  petunjuk("X tulis    Atas/bawah gulir    O kembali")
+  if tekan(172) then ui.geser = ui.geser + 1 end
+  if tekan(173) then ui.geser = ui.geser - 1 end
+  if tekan(201) then
+    local teks = ketik(false, 90)
+    if teks then
+      if pesawat then lapor("Mode pesawat aktif", "warning")
+      else kirim("dk " .. teks); data.tDark = GetGameTimer(); if ui then ui.geser = 0 end end
+    end
+  end
+  if ui and tekan(202) then kembali() end
 end
 
 ---------------------------------------------------------------- layar: kalkulator
@@ -1953,7 +2007,7 @@ local LAYAR = {
   home = home, telepon = telepon, panggilan = layarPanggilan, kontak = kontak, kontak_aksi = kontakAksi, pesan = pesan, thread = thread,
   pilih_kontak = pilihKontak, lokasi = LOK.menu,
   bagi = layarBagi, nomor_masuk = layarNomorMasuk, nomor_aksi = layarNomorAksi,
-  bank = bank, bank_kontak = bankKontak, twitter = function() feed("twitter") end, yellow = function() feed("yellow") end,
+  bank = bank, bank_kontak = bankKontak, darkchat = function() LOK.darkchat() end, twitter = function() feed("twitter") end, yellow = function() feed("yellow") end,
   kalkulator = kalkulator, gps = gps, gps_kendaraan = LOK.gpsKendaraan, setelan = setelan, kamera = kamera, galeri = galeri, foto = fotoDetail, lihatfoto = lihatFoto, album = layarAlbum, layanan = layarLayanan,
 }
 
@@ -2111,7 +2165,7 @@ gambarSaatKetik = function(ext)
   end
   local ok, e = pcall(f)
   if not ok and log then log("phone: gambar saat mengetik: " .. tostring(e)) end
-  if ui and ui.layar ~= "thread" and ui.layar ~= "telepon" then     -- layar tanpa kolom tetap: baris isian di bawah
+  if ui and ui.layar ~= "thread" and ui.layar ~= "darkchat" and ui.layar ~= "telepon" then     -- layar tanpa kolom tetap: baris isian di bawah
     RR(14, 770, 402, 50, C.kartu)
     T(ekor(ext.teks, 18, 370), 30, 795, 18, C.putih)
   end
