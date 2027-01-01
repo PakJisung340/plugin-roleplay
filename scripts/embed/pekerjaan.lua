@@ -81,8 +81,8 @@ local SERAGAM = {
     m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 65, torso_2 = 0, arms = 17, pants_1 = 38, pants_2 = 0, shoes_1 = 12, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1 },
     f = { tshirt_1 = 14, tshirt_2 = 0, torso_1 = 59, torso_2 = 0, arms = 18, pants_1 = 38, pants_2 = 0, shoes_1 = 24, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1 },
   },
-  [3] = {  -- medis
-    m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 250, torso_2 = 0, arms = 85, pants_1 = 96, pants_2 = 0, shoes_1 = 25, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1 },
+  [3] = {  -- medis: pria jbib 15 + lowr 6 + accs 4; texture ketiganya mengikuti pangkat (lihat seragamUntuk)
+    m = { tshirt_1 = 4, tshirt_2 = 0, torso_1 = 15, torso_2 = 0, arms = 85, pants_1 = 6, pants_2 = 0, shoes_1 = 25, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1 },
     f = { tshirt_1 = 14, tshirt_2 = 0, torso_1 = 258, torso_2 = 0, arms = 109, pants_1 = 99, pants_2 = 0, shoes_1 = 25, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1 },
   },
   [4] = {  -- taxi: kaus polo
@@ -140,6 +140,10 @@ local function seragamUntuk(job, grade)
     for k, x in pairs(t[sisi]) do u[k] = x end
     salin(u, 11, u.torso_1, "torso_2")
     if job == 2 then salin(u, 4, u.pants_1, "pants_2") end   -- baju terusan: warna celana disamakan dengan atasan
+    if job == 3 and sisi == "m" then           -- medis pria: celana (lowr) dan dalaman (accs) ikut warna pangkat
+      salin(u, 4, u.pants_1, "pants_2")
+      salin(u, 8, u.tshirt_1, "tshirt_2")
+    end
     hasil[sisi] = u
   end
   return hasil
