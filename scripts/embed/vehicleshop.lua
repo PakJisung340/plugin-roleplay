@@ -694,6 +694,7 @@ end
 VEHICLESHOP = {}
 function VEHICLESHOP.terbuka() return menu ~= nil or sedangBelanja or menjual end
 function VEHICLESHOP.milik() return milik end
+function VEHICLESHOP.siap() return termuat end          -- daftar milik sudah dimuat (pajak.lua)
 function VEHICLESHOP.diShowroom() return sedangBelanja end   -- dibaca roleplay.lua: selama memilih, disembunyikan dari pemain lain
 -- dipakai garasi.lua (garasi hanya menerima kendaraan yang tercatat di daftar milik ini)
 function VEHICLESHOP.simpan() simpanMilik() end
