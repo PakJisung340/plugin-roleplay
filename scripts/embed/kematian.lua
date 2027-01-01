@@ -1,17 +1,15 @@
--- kematian.lua: sistem sekarat -> koma -> rumah sakit untuk mode Roleplay.
+-- kematian.lua: sistem sekarat -> pilihan pemain -> rumah sakit untuk mode Roleplay.
 --   1. HP habis: pemain tidak benar-benar mati. Dia jatuh (ragdoll), lalu berbaring dengan animasi mati.
---      Layar blur, bar darah KOSONG (tidak setengah), dan tertulis "Menunggu medis datang" dengan hitung
---      mundur "koma dalam N detik". Sekarat = menunggu job medis; sistem job-nya menyusul (lihat KEMATIAN.tolong).
---   2. Hitungan habis: koma. Layar menghitam, pemain dipindah ke rumah sakit terdekat dengan HP penuh
---      (lapar dan haus juga diisi penuh), lalu layar terbuka dalam keadaan agak gelap dan perlahan terang.
---   3. Kalau TIDAK ADA medis on duty di server: dokter NPC lokal (hanya terlihat di PS4 pemain yang sekarat)
---      langsung muncul di samping pemain, merawat dengan progress bar, lalu pemain bangun (setengah darah) dan
---      dokternya hilang. Kalau ada medis on duty, dokter NPC tidak muncul.
+--      Layar blur, bar darah KOSONG. Tidak ada hitung mundur: pemain tetap sekarat sampai ditolong atau memilih koma.
+--   2. Pilihan [D-pad Kanan] kirim sinyal: tunggu medis datang. Kalau TIDAK ADA medis on duty, dokter NPC lokal
+--      datang setelah sinyal dikirim, lalu pemain bangun di tempat (setengah darah).
+--   3. Pilihan [tahan D-pad Kiri] koma: pindah ke rumah sakit terdekat dengan HP, lapar, dan haus penuh.
+--      Barang di inventory hilang.
 -- Aktif hanya selama Roleplay. Server mati / di-kick: semua dibersihkan dan tidak ada yang tersisa.
 
 local N = Native
 
-local SEKARAT_DETIK = 300     -- lama menunggu medis sebelum koma (5 menit)
+local KOMA_TAHAN_MS = 2000    -- tombol koma harus ditahan selama ini supaya tidak terpencet tidak sengaja
 local BLUR_MS       = 1000    -- lama layar menjadi blur saat mulai sekarat
 local RAGDOLL_MS    = 2500    -- lama jatuh sebelum berbaring
 local AMBANG_HP     = 101     -- HP segini atau kurang dianggap mati (HP pemain: 100 = mati)
@@ -44,6 +42,7 @@ local ditolong = false
 local infoSinyal, infoSampai = nil, 0     -- pesan singkat di bawah tulisan sekarat
 local TOMBOL_SINYAL = 175                 -- D-pad kanan
 local JEDA_SINYAL_MS = 10000              -- boleh kirim ulang setelah ini
+local TOMBOL_KOMA = 174                   -- D-pad kiri (ditahan)
 
 -- dipanggil job.lua saat medis di server menerima sinyal kita
 function KEMATIAN.sinyalDiterima()
@@ -65,7 +64,7 @@ local function ya(v) return v == true or (type(v) == "number" and v ~= 0) end
 local function me() return N.PLAYER_PED_ID() end
 local function aktif() return ROLEPLAY ~= nil and ROLEPLAY.aktif() end
 
-local sisaDetik = 0           -- untuk digambar
+local komaTahan = 0           -- 0..1, lama tombol koma ditahan (untuk digambar)
 local gelapMulai = 0          -- 0 = tidak ada layar gelap
 
 local function teks(str, x, y, scale, r, g, b)
@@ -98,19 +97,26 @@ CreateThread(function()
           teks("Dokter sedang menolongmu", 0.5, 0.795, 0.55, 120, 230, 120)
         elseif KEMATIAN.dokter == "datang" then
           teks("Dokter datang menolongmu", 0.5, 0.795, 0.55, 235, 235, 120)
-        else
+        elseif KEMATIAN.sinyal > 0 then
           teks("Menunggu medis datang", 0.5, 0.795, 0.55, 235, 235, 235)
-        end
-        local s = math.max(0, math.ceil(sisaDetik))
-        teks(string.format("Koma dalam %d:%02d", s // 60, s % 60), 0.5, 0.845, 0.45, 200, 200, 200)
-        if infoSinyal and GetGameTimer() < infoSampai then
-          teks(infoSinyal, 0.5, 0.895, 0.42, 255, 200, 90)
-        elseif KEMATIAN.sinyal == 2 then
-          teks("Medis menerima sinyalmu", 0.5, 0.895, 0.42, 120, 230, 120)
-        elseif KEMATIAN.sinyal == 1 then
-          teks("Sinyal terkirim, menunggu medis...", 0.5, 0.895, 0.42, 235, 235, 235)
         else
-          teks("[D-pad Kanan] Kirim sinyal ke medis", 0.5, 0.895, 0.42, 235, 235, 235)
+          teks("Pilih: kirim sinyal atau koma", 0.5, 0.795, 0.55, 235, 235, 235)
+        end
+        if KEMATIAN.dokter ~= "rawat" then
+          local kirim = KEMATIAN.sinyal > 0 and "Kirim ulang sinyal" or "Kirim sinyal ke medis"
+          teks("[D-pad Kanan] " .. kirim, 0.5, 0.845, 0.42, 235, 235, 235)
+          if komaTahan > 0 then
+            teks(string.format("Koma... %d%%", math.floor(komaTahan * 100)), 0.5, 0.885, 0.42, 255, 120, 120)
+          else
+            teks("[Tahan D-pad Kiri] Koma (barang hilang)", 0.5, 0.885, 0.42, 255, 120, 120)
+          end
+        end
+        if infoSinyal and GetGameTimer() < infoSampai then
+          teks(infoSinyal, 0.5, 0.925, 0.4, 255, 200, 90)
+        elseif KEMATIAN.sinyal == 2 then
+          teks("Medis menerima sinyalmu", 0.5, 0.925, 0.4, 120, 230, 120)
+        elseif KEMATIAN.sinyal == 1 then
+          teks("Sinyal terkirim", 0.5, 0.925, 0.4, 235, 235, 235)
         end
       end
       if gelapMulai > 0 then
@@ -318,41 +324,46 @@ local function sekarat()
   local cekAnim = 0
   local sinyalAt = -JEDA_SINYAL_MS
   local dokterBatal = false     -- batal = ada medis asli, dokter NPC tidak dipakai
-  local periksaAt, lastTick, audioAt, awal = 0, mulai, 0, mulai
+  local periksaAt, audioAt, awal = 0, 0, mulai
+  local tahanSejak, pilihKoma = nil, false
+  komaTahan, infoSinyal = 0, nil
   hapusDokter(0)
   local versiAwal = ROLEPLAY.versiPapan and ROLEPLAY.versiPapan() or 0
   if ROLEPLAY.mintaPapan then ROLEPLAY.mintaPapan() end
   minta_model_dokter()                                   -- model dokter dimuat lebih dulu supaya bisa langsung muncul
   while aktif() do
     local now = GetGameTimer()
-    if dokter and dokter.fase == "rawat" then mulai = mulai + (now - lastTick) end   -- hitung mundur koma berhenti saat dirawat
-    lastTick = now
     if now - audioAt > 100 then audioAt = now; matikanSuaraMati(me()) end
     -- daftar medis sudah dijawab server (atau sudah lewat batas tunggu): baru boleh memutuskan dokter NPC perlu atau tidak
     local papanSiap = (ROLEPLAY.versiPapan and ROLEPLAY.versiPapan() ~= versiAwal) or now - awal > DOKTER_TUNGGU_MS
-    sisaDetik = SEKARAT_DETIK - (now - mulai) / 1000.0
-    if sisaDetik <= 0 or ditolong then break end
+    if ditolong then break end
     ped = me()
     N.DISABLE_ALL_CONTROL_ACTIONS(0)
     N.ENABLE_CONTROL_ACTION(0, 1, true)                  -- kamera tetap bisa diputar
     N.ENABLE_CONTROL_ACTION(0, 2, true)
     if ya(N.IS_DISABLED_CONTROL_JUST_PRESSED(0, TOMBOL_SINYAL)) and now - sinyalAt > JEDA_SINYAL_MS then
+      sinyalAt = now
+      KEMATIAN.sinyal = 1
       if ROLEPLAY.teman() or (ROLEPLAY.papan and #ROLEPLAY.papan() > 0) then      -- ada pemain lain online (walau jauh)
         local sx, sy, sz = N.GET_ENTITY_COORDS(ped, true)
-        sinyalAt = now
-        KEMATIAN.sinyal = 1
         if JOB and JOB.kabar then JOB.kabar("sekarat", sx, sy, sz) end         -- alarm + blip + waypoint di medis
         log("kematian: sinyal ke medis dikirim")
-      else
-        infoSinyal, infoSampai = "Belum ada pemain lain untuk dikirimi sinyal", now + 3000
       end
+    end
+    ---- koma: tombol harus ditahan, tidak bisa saat sedang dirawat
+    if ya(N.IS_DISABLED_CONTROL_PRESSED(0, TOMBOL_KOMA)) and not (dokter and dokter.fase == "rawat") then
+      tahanSejak = tahanSejak or now
+      komaTahan = math.min(1.0, (now - tahanSejak) / KOMA_TAHAN_MS)
+      if komaTahan >= 1.0 then pilihKoma = true; break end
+    else
+      tahanSejak, komaTahan = nil, 0
     end
     if now - cekAnim > 200 then
       local hp = N.GET_ENTITY_HEALTH(ped)
       if type(hp) == "number" and hp ~= HP_SEKARAT then N.SET_ENTITY_HEALTH(ped, HP_SEKARAT) end   -- bar tetap kosong
     end
     ---- dokter NPC lokal: hanya kalau tidak ada medis on duty
-    if papanSiap and not dokterBatal and not (dokter and dokter.fase == "rawat") then
+    if KEMATIAN.sinyal > 0 and papanSiap and not dokterBatal and not (dokter and dokter.fase == "rawat") then
       if now - periksaAt > DOKTER_PERIKSA_MS then
         periksaAt = now
         if ROLEPLAY.mintaPapan then ROLEPLAY.mintaPapan() end
@@ -362,7 +373,7 @@ local function sekarat()
         end
       end
     end
-    if papanSiap and not dokterBatal then
+    if KEMATIAN.sinyal > 0 and papanSiap and not dokterBatal then
       if not dokter then
         munculkanDokter(ped)                               -- langsung muncul di samping pemain
       elseif not adaPed(dokter.ped) then
@@ -421,7 +432,7 @@ local function sekarat()
     N.DO_SCREEN_FADE_IN(2500)                            -- pelan-pelan sadar
     return
   end
-  koma()
+  if pilihKoma then koma() end
 end
 
 -- relay: pemain keluar server saat sekarat, jadi begitu masuk lagi langsung koma. Relay mengulang perintah sampai dijawab "koma_ok"
