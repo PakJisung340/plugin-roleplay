@@ -463,6 +463,53 @@ local function bukaToko()
   sibuk = false
 end
 
+---------------------------------------------------------------- ruang ganti dinas (job.lua): job whitelist saat duty, gratis
+function TOKO_BAJU.lokerDinas()
+  if sibuk then return end
+  if not (ROLEPLAY.siap and ROLEPLAY.siap() and ROLEPLAY.berseragam()) then lapor("Seragam belum terpasang\ncoba lagi sebentar") return end
+  if ya(N.IS_PED_IN_ANY_VEHICLE(me(), false)) then lapor("Turun dari kendaraan dulu") return end
+  sibuk = true
+  local ok, err = pcall(function()
+    local p = tanya("Ruang ganti dinas (gratis)", { "Pilih pakaian", "Pakai outfit dari lemari", "Seragam standar" })
+    if p == 0 then return end
+    if p == 3 then LOKER_DINAS.simpan(nil); lapor("Seragam standar dipakai") return end
+    local asli, v = ROLEPLAY.pakaianDipakai(), ROLEPLAY.pakaianDipakai()
+    if not v then return end
+    if p == 1 then
+      if not ROLEPLAY.menuPakaian(v, KUNCI_TOKO, "RUANG GANTI",
+        "Atas/bawah: pilih   Kiri/kanan: ubah   L1/R1: putar   X: simpan   O: batal") then
+        LOKER_DINAS.segarkan() return
+      end
+    else
+      local lem = ROLEPLAY.lemari()
+      if #lem == 0 then lapor("Lemari pakaian kosong") return end
+      local label = {}
+      for i, o in ipairs(lem) do label[i] = o.nama end
+      local n = tanya("Outfit dari lemari", label)
+      if n == 0 then return end
+      for _, k in ipairs(KUNCI_TOKO) do
+        if lem[n].v[k] ~= nil then v[k] = lem[n].v[k] end
+      end
+    end
+    if dilarangBeli(v, asli) then
+      LOKER_DINAS.segarkan()
+      lapor("Pakaian ini khusus job tertentu")
+      return
+    end
+    if not ROLEPLAY.berseragam() then return end           -- duty sudah mati selagi memilih
+    if LOKER_DINAS.simpan(v, KUNCI_TOKO) then lapor("Pakaian dinas tersimpan")
+    else lapor("Pakaian dinas gagal disimpan") end
+  end)
+  if not ok then
+    log("toko_baju: galat ruang ganti dinas: " .. tostring(err))
+    N.RENDER_SCRIPT_CAMS(false, false, 0, true, true)
+    N.FREEZE_ENTITY_POSITION(me(), false)
+    ROLEPLAY.menuSkin = false
+    lapor("Ruang ganti gagal dijalankan")
+  end
+  sibuk = false
+end
+
 ---------------------------------------------------------------- lemari pakaian di kamar motel (motel.lua)
 -- Sama dengan "Player Clothing" lsrp-motels: pakai outfit / hapus outfit. Outfit-nya sama dengan lemari toko baju.
 function TOKO_BAJU.lemariKamar()
