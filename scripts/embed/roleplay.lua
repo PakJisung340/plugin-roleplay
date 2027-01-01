@@ -600,6 +600,14 @@ end
 ---------------------------------------------------------------- kirim
 local function sendState()
   local me = N.PLAYER_PED_ID()
+  -- memilih kendaraan di dealer: mobil contoh tidak dikirim, dan posisi dikirim jauh di bawah tanah (di luar jarak
+  -- lihat relay) supaya pemain lain tidak melihat aku maupun mobil contohnya
+  if VEHICLESHOP and VEHICLESHOP.diShowroom and VEHICLESHOP.diShowroom() then
+    local x, y, z = N.GET_ENTITY_COORDS(me, true)
+    native.udp_send(string.pack(FMT, MAGIC .. "S", N.GET_ENTITY_MODEL(me),
+      x, y, z - 600.0, 0.0, 0.0, 0.0, 0.0, 0, 0.0, 0.0, 0.0))
+    return
+  end
   local ent, vm, rx, ry, rz = me, 0, 0.0, 0.0, 0.0
   if N.IS_PED_IN_ANY_VEHICLE(me, false) then
     local v = N.GET_VEHICLE_PED_IS_IN(me, false)
