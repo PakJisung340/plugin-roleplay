@@ -1723,6 +1723,7 @@ local PINTU_KUSTOM = {
   -- "nama_model_pintu", 123456789,
 }
 local AREA_PINTU_AUTO = {            -- { x, y, z, radius meter }
+    { 713.0, -965.0, 28.0, 70.0 },      -- pabrik pakaian Lester (job Penjahit)
   { -33.7, -1102.0, 25.4, 80.0 },    -- car dealer (sama dengan vehicleshop.lua: ShopEntering)
   { 1109.14, -2007.87, 30.0, 60.0 },   -- peleburan penambang (pekerjaan.lua)
   { 455.0, -990.0, 28.0, 45.0 },      -- kantor polisi Mission Row (loker dan penjara bawah)
@@ -1771,6 +1772,7 @@ local function bukaPintuDihadap(ped, x, y, z)
 end
 
 local rsSegarLagi = 0
+local pabrikSegarLagi = 0
 local function unlockShops()
   local ped = N.PLAYER_PED_ID()
   local x, y, z = N.GET_ENTITY_COORDS(ped, true)
@@ -1798,6 +1800,22 @@ local function unlockShops()
       local id = N.GET_INTERIOR_AT_COORDS(307.17, -590.81, 43.28)
       if id and id ~= 0 then N.REFRESH_INTERIOR(id) end
       log("[rumahsakit] IPL Pillbox diperbarui, interior = " .. tostring(id))
+    end
+  end
+  -- pabrik pakaian Lester (job Penjahit): cabut tampak luar tanpa interior, muat versi yang bisa dimasuki
+  if (x - 713.0) ^ 2 + (y + 965.0) ^ 2 < 200.0 ^ 2 then
+    local ubah = false
+    for _, nama in ipairs({ "id2_14_pre_no_int", "id2_14_post_no_int", "id2_14_during2", "id2_14_on_fire" }) do
+      if truthy_ya(N.IS_IPL_ACTIVE(nama)) then N.REMOVE_IPL(nama); ubah = true; log("[penjahit] cabut " .. nama) end
+    end
+    for _, nama in ipairs({ "id2_14_during_door", "id2_14_during1" }) do
+      if not truthy_ya(N.IS_IPL_ACTIVE(nama)) then N.REQUEST_IPL(nama); ubah = true end
+    end
+    if ubah and GetGameTimer() >= pabrikSegarLagi then
+      pabrikSegarLagi = GetGameTimer() + 15000
+      local id = N.GET_INTERIOR_AT_COORDS(713.0, -965.0, 30.4)
+      if id and id ~= 0 then N.PIN_INTERIOR_IN_MEMORY(id); N.REFRESH_INTERIOR(id) end
+      log("[penjahit] IPL pabrik diperbarui, interior = " .. tostring(id))
     end
   end
   -- toko perhiasan Vangelico: interiornya IPL, dimuat saat dekat (dicek ulang karena peta bisa berganti di tengah sesi)
