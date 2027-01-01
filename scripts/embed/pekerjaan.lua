@@ -149,6 +149,44 @@ local function seragamUntuk(job, grade)
   return hasil
 end
 
+---------------------------------------------------------------- pakaian dinas pilihan sendiri (ruang ganti job whitelist 1-5)
+-- Disimpan di PS4 per job + jenis kelamin, terpisah dari pakaian harian. Menimpa seragam standar selama duty.
+LOKER_DINAS = {}
+local function berkas(job, sisi) return "seragam_" .. job .. "_" .. sisi end
+
+local function seragamDipakai(job, grade)
+  local t = seragamUntuk(job, grade)
+  if job > 5 then return t end
+  local hasil = {}
+  for _, sisi in ipairs({ "m", "f" }) do
+    local d, u = native.readfile(berkas(job, sisi)), {}
+    if d then
+      for k, x in d:gmatch("([%w_]+)=(%-?%d+)") do u[k] = tonumber(x) end
+    end
+    hasil[sisi] = next(u) and u or t[sisi]
+  end
+  return hasil
+end
+
+-- v = pakaian yang dipilih (hanya kunci di daftar "kunci" yang disimpan); v = nil -> kembali ke seragam standar
+function LOKER_DINAS.simpan(v, kunci)
+  local job = JOB.job()
+  local ped = N.GET_ENTITY_MODEL(N.PLAYER_PED_ID()) & 0xFFFFFFFF
+  local sisi = ped == (native.joaat("mp_f_freemode_01") & 0xFFFFFFFF) and "f" or "m"
+  local out = {}
+  if v then
+    for _, k in ipairs(kunci) do
+      if v[k] then out[#out + 1] = k .. "=" .. math.floor(v[k]) end
+    end
+  end
+  local ok = native.writefile(berkas(job, sisi), table.concat(out, " "))
+  ROLEPLAY.pasangSeragam(seragamDipakai(job, JOB.grade()))
+  return ok
+end
+
+-- pasang ulang seragam yang tersimpan (dipakai saat batal memilih)
+function LOKER_DINAS.segarkan() ROLEPLAY.pasangSeragam(seragamDipakai(JOB.job(), JOB.grade())) end
+
 local DATA = {
   [6] = {  -- Penebang Kayu (lumberjack)
     tanpaDuty = false,
@@ -1023,7 +1061,7 @@ CreateThread(function()
         if terakhirKerja and ROLEPLAY.lepasSeragam then ROLEPLAY.lepasSeragam() end
         terakhirKerja, terakhirGrade = kerjaId, grade
         if kerjaId then
-          if ROLEPLAY.pasangSeragam and SERAGAM[kerjaId] then ROLEPLAY.pasangSeragam(seragamUntuk(kerjaId, grade)); lapor("seragam kerja dipakai") end
+          if ROLEPLAY.pasangSeragam and SERAGAM[kerjaId] then ROLEPLAY.pasangSeragam(seragamDipakai(kerjaId, grade)); lapor("seragam kerja dipakai") end
           if d then CreateThread(function() muatKendaraanDinas(d) end) end
         end
       end
