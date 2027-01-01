@@ -299,18 +299,21 @@ end
 local R_LAYAR = 46                 -- radius sudut layar (pp)
 local R_BADAN = R_LAYAR + 20       -- radius sudut bingkai (maks 68 supaya sudut kotak layar tetap di dalam bingkai)
 
+-- kotak sudut bulat dengan radius pasti
+local function KB(x, y, w, h, r, c, a)
+  if not dictSiap("phone_ui") then R(x, y, w, h, c, a); return end
+  local d = r * 2
+  S("bulat", x, y, d, d, c, a); S("bulat", x + w - d, y, d, d, c, a)
+  S("bulat", x, y + h - d, d, d, c, a); S("bulat", x + w - d, y + h - d, d, d, c, a)
+  R(x + r, y, w - d, h, c, a)
+  R(x, y + r, r, h - d, c, a); R(x + w - r, y + r, r, h - d, c, a)
+end
+
 local function badan()
-  if dictSiap("phone_ui") then
-    local d = R_BADAN * 2
-    for _, x in ipairs({ -20, 450 - d }) do
-      for _, y in ipairs({ -20, 880 - d }) do S("bulat", x, y, d, d, C.badan) end
-    end
-    R(-20 + R_BADAN, -20, 470 - d, 900, C.badan)
-    R(-20, -20 + R_BADAN, R_BADAN, 900 - d, C.badan)
-    R(450 - R_BADAN, -20 + R_BADAN, R_BADAN, 900 - d, C.badan)
-  else
-    R(-20, -20, 470, 900, C.badan)
-  end
+  local logam = hex(0x8d8f94)
+  R(-31, 150, 6, 50, logam); R(-31, 220, 6, 90, logam); R(455, 250, 6, 130, logam)   -- tombol samping
+  KB(-26, -26, 482, 912, R_BADAN + 6, logam)                                         -- rangka titanium
+  KB(-20, -20, 470, 900, R_BADAN, C.badan)
 end
 
 -- dipanggil SESUDAH isi layar digambar: menutup empat sudut layar dengan warna bingkai mengikuti lengkungan
@@ -680,19 +683,22 @@ end
 ---------------------------------------------------------------- komponen layar
 local function statusBar(gelap)
   local j, m = JAM_NYATA()
-  T(string.format("%02d:%02d", j, m), 30, 30, 19, C.putih)
-  if pesawat then T("Pesawat", 215, 30, 15, C.oranye, "tengah") end
-  for i = 1, 4 do R(344 + i * 8, 38 - i * 4, 5, i * 4, C.putih, pesawat and 70 or 255) end
-  RR(386, 22, 30, 15, C.putih, 255)
-  R(389, 25, 22, 9, C.badan)
-  R(390, 26, 16, 7, C.hijau)
+  KB(150, 12, 130, 38, 19, C.hitam)                                  -- dynamic island
+  T(string.format("%02d:%02d", j, m), 72, 31, 19, C.putih, "tengah")
+  if pesawat then T("Pesawat", 318, 31, 13, C.oranye, "tengah")
+  else for i = 1, 4 do R(288 + i * 8, 39 - i * 4, 5, i * 4, C.putih) end end
+  KB(352, 22, 40, 18, 6, C.putih)
+  R(355, 25, 34, 12, C.badan); R(356, 26, 28, 10, C.putih); R(393, 27, 3, 8, C.putih)
+  R(150, 849, 130, 5, C.putih, 220)                                  -- garis home
 end
 
 local function judul(teks, kanan)
   statusBar()
-  T(teks, 215, 82, 30, C.putih, "tengah")
-  if kanan then T(kanan, 410, 82, 15, C.abu, "kanan") end
-  R(14, 101, 402, 2, C.abuTua, 170)
+  KB(14, 60, 96, 42, 21, C.kartu); T("< HOME", 62, 81, 16, C.biru, "tengah")
+  KB(374, 60, 42, 42, 21, C.kartu); T("X", 395, 81, 17, C.putih, "tengah")
+  T(potong(teks, 22, 240), 242, kanan and 73 or 81, 22, C.putih, "tengah")
+  if kanan then T(potong(kanan, 12, 240), 242, 95, 12, C.abu, "tengah") end
+  R(0, 106, 430, 1, C.abuTua, 170)
 end
 
 local function petunjuk(teks)
@@ -1185,23 +1191,31 @@ local function thread()
       local status = not lok.live and "Lokasi" or lok.aktif and ("LIVE " .. detik(math.max(0, lok.aktif.sampai - GetGameTimer()))) or "Live berakhir"
       baris = { status, LOK.jarak(lok) }
     end
-    local h = #baris * 24 + 22
+    local h = #baris * 24 + 46
+    if y - h < 112 and i < #msgs - (ui.geser or 0) then break end    -- jangan menimpa header
     local masuk = p.arah == "i"
-    local w = 300
-    local x = masuk and 18 or (412 - w)
+    local a = p.tunggu and 140 or 255
     y = y - h
-    RR(x, y, w, h, masuk and C.keluar or C.masuk, p.tunggu and 140 or 255)
-    for b, tx in ipairs(baris) do T(tx, x + 16, y + 11 + (b - 0.5) * 24, 16, C.putih) end
+    KB(16, y, 398, h, 16, hex(masuk and 0x24553a or 0x2b4a6b), a)    -- garis tepi
+    KB(18, y + 2, 394, h - 4, 14, hex(0x10161a), a)
+    T(masuk and potong(namaKontak(lawan), 16, 270) or "Kamu", 34, y + 21, 16, masuk and C.hijau or C.twit)
+    local ts = tonumber(p.ts) or 0
+    if ts > 0 then                                                   -- jam WIB
+      local menit = floor((ts + 7 * 3600) / 60) % 1440
+      T(string.format("%02d:%02d", floor(menit / 60), menit % 60), 396, y + 21, 14, C.abu, "kanan")
+    end
+    for b, tx in ipairs(baris) do T(tx, 34, y + 34 + (b - 0.5) * 24, 16, C.putih) end
     y = y - 10
     i = i - 1
   end
   if #msgs == 0 then T("Belum ada pesan. Tekan X untuk menulis.", 215, 400, 16, C.abu, "tengah") end
-  RR(14, 770, 402, 50, C.kartu)
+  KB(14, 768, 300, 52, 26, C.kartu)
+  KB(322, 768, 94, 52, 26, C.merah); T("KIRIM", 369, 794, 17, C.putih, "tengah")
   local e = sedangMengetik and KETIK_EXT
   if e then
-    T(ekor(e.teks, 18, 370), 30, 795, 18, C.putih)
+    T(ekor(e.teks, 17, 260), 34, 794, 17, C.putih)
   else
-    T("X  Masukkan pesan...", 215, 795, 18, C.biru, "tengah")
+    T("X  Tulis pesan...", 34, 794, 17, C.abu)
   end
   petunjuk("X tulis   Kotak lokasi   O kembali")
   if tekan(203) then keLayar("lokasi") end
