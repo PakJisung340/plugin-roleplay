@@ -1142,6 +1142,27 @@ local function updateSatu(now, P, dekat)
     local s, laju
     tx, ty, tz, s, laju = ROLEPLAY.haluskan(now, P, r, tx, ty, tz)
     local ex, ey, ez = tx - x, ty - y, tz - z
+    -- diagnosa patah-patah: ringkasan tiap 2 detik selama mobil pemain lain melaju
+    do
+      local galat = dist(x, y, z, tx, ty, tz)
+      P.dgMax = math.max(P.dgMax or 0.0, galat)
+      if galat > 8.0 + laju * 0.3 then P.dgLompat = (P.dgLompat or 0) + 1 end
+      if laju > 3.0 and now - (P.dgAt or 0) >= 2000 then
+        local dobel = 0
+        local function cek(v)
+          if v and v ~= P.veh and exists(v) then
+            local ax, ay, az = N.GET_ENTITY_COORDS(v, true)
+            if dist(ax, ay, az, x, y, z) < 6.0 then dobel = dobel + 1 end
+          end
+        end
+        for _, m in ipairs((DUNIA and DUNIA.semua and DUNIA.semua()) or {}) do cek(m[1]) end
+        for _, k in ipairs(ROLEPLAY.parkir) do cek(k.veh) end
+        log(string.format("patah: model=%s nyata=%.1f kirim=%.1f galatMax=%.2f lompat=%d dobel=%d sirine=%s roda=%s umurPaket=%d",
+          tostring(r.veh), N.GET_ENTITY_SPEED(P.veh), laju, P.dgMax, P.dgLompat or 0, dobel,
+          tostring(N.IS_VEHICLE_SIREN_ON(P.veh)), tostring(N.IS_VEHICLE_ON_ALL_WHEELS(P.veh)), math.floor(now - r.at)))
+        P.dgAt, P.dgMax, P.dgLompat = now, 0.0, 0
+      end
+    end
     if dist(x, y, z, tx, ty, tz) > 8.0 + laju * 0.3 then
       N.SET_ENTITY_COORDS_NO_OFFSET(P.veh, tx, ty, tz, false, false, false)
       ex, ey, ez = 0.0, 0.0, 0.0
