@@ -1452,15 +1452,6 @@ local function text(str, x, y, scale, shade)
   N.END_TEXT_COMMAND_DISPLAY_TEXT(x, y)
 end
 
--- tombol di bar bawah, bergaya loading screen GTA Online
-local function button(x, w, label, on)
-  local bg, fg = on and 240 or 25, on and 10 or 230
-  N.SET_SCRIPT_GFX_DRAW_ORDER(7)
-  N.DRAW_RECT(x, 0.945, w, 0.045, bg, bg, bg, 235)
-  N.SET_SCRIPT_GFX_DRAW_ORDER(7)
-  text(label, x, 0.929, 0.42, fg)
-end
-
 -- roleplay masuk otomatis: tunggu loading screen selesai dan ped pemain sudah ada
 local function tungguDunia()
   local function belum()
@@ -1473,19 +1464,20 @@ local function tungguDunia()
   log("roleplay: loading selesai, masuk otomatis")
 end
 
-local function chooseGender()
-  local sel, opened = 1, GetGameTimer()
-  while true do
+-- dipanggil formulir identitas saat jenis kelamin digeser: ganti model karakter di tempat
+local function gantiKelamin(male)
+  local model = male and MODEL_PRIA or MODEL_WANITA
+  N.REQUEST_MODEL(model)
+  local t = GetGameTimer()
+  while not N.HAS_MODEL_LOADED(model) and GetGameTimer() - t < 10000 do
     N.DISABLE_ALL_CONTROL_ACTIONS(0)
-    N.HIDE_HUD_AND_RADAR_THIS_FRAME()
-    button(0.805, 0.11, "LAKI-LAKI", sel == 1)
-    button(0.920, 0.11, "PEREMPUAN", sel == 2)
-    if N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 174) then sel = 1 end
-    if N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 175) then sel = 2 end
-    if GetGameTimer() - opened > 500 and N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 201) then break end
     Wait(0)
   end
-  return sel == 1 and MODEL_PRIA or MODEL_WANITA
+  if not N.HAS_MODEL_LOADED(model) then log("roleplay: model karakter gagal dimuat") return end
+  N.SET_PLAYER_MODEL(N.PLAYER_ID(), model)
+  Wait(0)
+  dressFreemode(N.PLAYER_PED_ID(), model)
+  N.SET_MODEL_AS_NO_LONGER_NEEDED(model)
 end
 
 ---------------------------------------------------------------- lokasi terakhir
@@ -3095,10 +3087,10 @@ function ROLEPLAY.utama()
   local firstTime = skin == nil
   local model
   if firstTime then
-    layarSelesai()                           -- sudah terhubung: layar terbuka untuk pilih gender
-    model = chooseGender(); male, skin = model == MODEL_PRIA, defaults()
+    layarSelesai()                           -- sudah terhubung: layar terbuka untuk pendaftaran
+    model, male, skin = MODEL_PRIA, true, defaults()    -- awal laki-laki, bisa digeser di formulir
     spawnRoleplay(model, nil)                -- pemain baru selalu di bandara (tanpa layar pilih spawn)
-    namaPemain, ROLEPLAY.lahir, ROLEPLAY.tinggi = IDENTITAS.daftar(male)   -- identitas dulu, baru atur skin
+    namaPemain, ROLEPLAY.lahir, ROLEPLAY.tinggi, male = IDENTITAS.daftar(male, gantiKelamin)   -- identitas dulu, baru atur skin
     skinMenu(skin); saveSkin(id, male, skin)
   else
     model = male and MODEL_PRIA or MODEL_WANITA
