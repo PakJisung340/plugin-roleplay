@@ -64,6 +64,7 @@ ikon_menu.lua
 ikon_kartu.lua
 emote_dp.lua
 lucky_menu.lua
+kasur.lua
 kuis_rp.lua
 kerusakan.lua
 penjara.lua
