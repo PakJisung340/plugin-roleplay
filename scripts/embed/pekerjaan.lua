@@ -991,6 +991,52 @@ CreateThread(function()
   end
 end)
 
+-- Pengaman peleburan: tahan pemain sampai lantainya siap, dan angkat lagi kalau terlanjur jatuh lewat lantai bolong.
+CreateThread(function()
+  local aman, sudahTahan = nil, false
+  while true do
+    local jeda = 1000
+    if aktif() then
+      local ok, err = pcall(function()
+        local ped = me()
+        local x, y, z = N.GET_ENTITY_COORDS(ped, true)
+        local j2 = (x - LEBUR.x) ^ 2 + (y - LEBUR.y) ^ 2
+        if j2 > 80.0 ^ 2 then
+          sudahTahan = false
+          if j2 < 200.0 ^ 2 and z > 20.0 and not ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) and not ya(N.IS_PED_FALLING(ped)) then
+            aman = { x = x, y = y, z = z }
+          end
+          return
+        end
+        jeda = 200
+        local ent = ped
+        if ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) then ent = N.GET_VEHICLE_PED_IS_IN(ped, false) end
+        local function siap()
+          local id = N.GET_INTERIOR_AT_COORDS(LEBUR.x, LEBUR.y, LEBUR.z) or 0
+          return id ~= 0 and not ya(N.IS_INTERIOR_DISABLED(id)) and ya(N.IS_INTERIOR_READY(id))
+        end
+        local jatuh = z < 20.0 and aman ~= nil
+        if not jatuh and (sudahTahan or siap()) then return end
+        sudahTahan = true
+        log("pekerjaan: peleburan ditahan, jatuh=" .. tostring(jatuh))
+        N.FREEZE_ENTITY_POSITION(ent, true)
+        if jatuh then N.SET_ENTITY_COORDS_NO_OFFSET(ent, aman.x, aman.y, aman.z + 0.5, false, false, false) end
+        local t = GetGameTimer()
+        while not siap() and GetGameTimer() - t < 8000 do
+          local id = N.GET_INTERIOR_AT_COORDS(LEBUR.x, LEBUR.y, LEBUR.z) or 0
+          if id ~= 0 then bukaLebur(id) else N.REQUEST_IPL("v_foundry"); Wait(500) end
+        end
+        N.REQUEST_COLLISION_AT_COORD(LEBUR.x, LEBUR.y, LEBUR.z)
+        Wait(500)
+        N.FREEZE_ENTITY_POSITION(ent, false)
+        log("pekerjaan: peleburan dilepas, siap=" .. tostring(siap()))
+      end)
+      if not ok then log("pekerjaan: pengaman peleburan gagal: " .. tostring(err)) end
+    end
+    Wait(jeda)
+  end
+end)
+
 -- Kantor polisi Mission Row: pola sama dengan v_foundry (hanya saat dekat, tanpa ON_ENTER_MP).
 local POLISI = { x = 441.0, y = -982.0, z = 30.7 }
 local POLISI_IPL = "hei_dt1_19_interior_0_heist_police_dlc_milo_"
