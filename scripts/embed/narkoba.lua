@@ -27,7 +27,7 @@ local BARANG = {
     ladang = v(289.05, -2430.67, 8.04), kemas = v(2766.26, 1553.03, 24.50), jual = v(254.32, 374.09, 105.61),
     harga = { 400, 4000, 4100, 4200, 4300, 4400 } },
   { nama = "Borax",    bahan = "opium", bungkus = "opiumkantong",  prop = "bkr_prop_fakeid_binbag_01", warna = 5,
-    ladang = v(-2175.45, 5181.44, 16.32), kemas = v(2329.88, 2571.9, 46.68), jual = v(158.93, -2203.19, 4.69),
+    ladang = v(-2175.45, 5181.44, 16.32), kemas = v(2329.88, 2571.9, 46.68), jual = v(162.57, -2199.75, 6.45),
     harga = { 200, 2000, 2100, 2200, 2300, 2400 } },
 }
 local JENIS = { { kunci = "ladang", nama = "Ladang", sprite = 496 }, { kunci = "kemas", nama = "Kemas", sprite = 478 },
