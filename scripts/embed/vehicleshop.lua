@@ -352,6 +352,7 @@ local function munculkanPreview(data)
   local z = C.Zones.ShopInside
   local model = native.joaat(data.model)
   if not tungguModel(model, data.model) then lapor("model gagal dimuat") return end
+  if not sedangBelanja then return end      -- menu sudah ditutup selagi model dimuat: jangan buat mobil contoh
   hapusPreview()
   local v = N.CREATE_VEHICLE(model, z.Pos.x, z.Pos.y, z.Pos.z, z.Heading, false, false, false)
   N.SET_MODEL_AS_NO_LONGER_NEEDED(model)
@@ -693,6 +694,7 @@ end
 VEHICLESHOP = {}
 function VEHICLESHOP.terbuka() return menu ~= nil or sedangBelanja or menjual end
 function VEHICLESHOP.milik() return milik end
+function VEHICLESHOP.diShowroom() return sedangBelanja end   -- dibaca roleplay.lua: selama memilih, disembunyikan dari pemain lain
 -- dipakai garasi.lua (garasi hanya menerima kendaraan yang tercatat di daftar milik ini)
 function VEHICLESHOP.simpan() simpanMilik() end
 function VEHICLESHOP.diLuar() return diLuar end
