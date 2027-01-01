@@ -8,9 +8,12 @@ local cfg = {
   degradingHealthSpeedFactor = 0.0, cascadingFailureSpeedFactor = 2.0,
   degradingFailureThreshold = 800.0, cascadingFailureThreshold = 250.0, engineSafeGuard = 100.0,
   torqueMultiplier = true, limpMode = false, limpModeMultiplier = 0.15,
-  -- tabrakan keras = mesin langsung mati (mogok) sampai diperbaiki
+  -- mesin baru mati (mogok) pada tabrakan ke-MAKS_TABRAK, sampai diperbaiki
   tabrakKeras = true,
-  tabrakLaju = 13.0,          -- laju yang hilang mendadak (m/s), 13 = kira-kira 47 km/jam. Kecilkan = lebih gampang rusak
+  maksTabrak = 3,             -- tabrakan ke-3 = mogok
+  sisaMesin = { 750.0, 500.0 }, -- kesehatan mesin setelah tabrakan ke-1 dan ke-2
+  tabrakJeda = 2000,          -- ms: benturan beruntun dalam waktu ini dihitung satu tabrakan
+  tabrakLaju = 7.0,           -- laju yang hilang mendadak (m/s), 7 = kira-kira 25 km/jam. Kecilkan = lebih gampang rusak
   tabrakRusakMin = 5.0,       -- harus ada kerusakan mesin+bodi sebanyak ini (ngerem biasa tidak dihitung)
   tabrakJendela = 400,        -- rentang waktu pemeriksaan (ms)
   preventVehicleFlip = true, sundayDriver = true, sundayDriverAcceleratorCurve = 7.5,
@@ -54,6 +57,31 @@ local function matikanMesin(v)
   riwayat = {}
 end
 
+local catatan = {}                      -- per kendaraan: { n = jumlah tabrakan, e = kesehatan mesin terakhir, w = waktu }
+
+-- catat satu tabrakan; kembalikan kesehatan mesin yang berlaku sesudahnya
+local function tabrak(v, mesin)
+  local c = catatan[v] or { n = 0, w = -cfg.tabrakJeda }
+  catatan[v] = c
+  local kini = N.GET_GAME_TIMER()
+  if kini - c.w >= cfg.tabrakJeda then c.n, c.w = c.n + 1, kini end
+  riwayat = {}
+  if c.n >= cfg.maksTabrak then
+    matikanMesin(v)
+    c.e = cfg.engineSafeGuard + 0.0
+  else
+    c.e = math.min(mesin, cfg.sisaMesin[c.n] or mesin)
+    N.SET_VEHICLE_ENGINE_HEALTH(v, c.e + 0.0)
+  end
+  return c.e
+end
+
+-- baru turun lalu naik lagi: kalau mesinnya sudah diperbaiki (atau handle dipakai kendaraan lain), hitungan mulai dari nol
+local function cekCatatan(v, e)
+  local c = catatan[v]
+  if c and e > c.e + 1.0 then catatan[v] = nil end
+end
+
 local function hitung()
   local v, c = kendaraanSetir()
   if not v then
@@ -61,7 +89,7 @@ local function hitung()
     if cfg.tabrakKeras and kend and ya(N.DOES_ENTITY_EXIST(kend)) then
       local e = angka(N.GET_VEHICLE_ENGINE_HEALTH(kend), 1000.0)
       local b = angka(N.GET_VEHICLE_BODY_HEALTH(kend), 1000.0)
-      if tabrakanKeras(angka(N.GET_ENTITY_SPEED(kend), 0.0), e, b) then matikanMesin(kend) end
+      if tabrakanKeras(angka(N.GET_ENTITY_SPEED(kend), 0.0), e, b) then tabrak(kend, lalu.e) end
     end
     kend, riwayat = nil, {}
     return
@@ -74,33 +102,22 @@ local function hitung()
     kend, kelas = v, c
     lalu.e, lalu.b, lalu.t = e, b, t
     riwayat = {}
+    cekCatatan(v, e)
     return
   end
   local en, bn, tn = e, b, t
   local diperbaiki = e > lalu.e + 0.5 or b > lalu.b + 0.5    -- diperbaiki mekanik / admin / garasi: ikuti nilai barunya
-  if diperbaiki then riwayat = {} end
+  if diperbaiki then riwayat, catatan[v] = {}, nil end
   local laju = angka(N.GET_ENTITY_SPEED(v), 0.0)
   local keras = cfg.tabrakKeras and not diperbaiki and tabrakanKeras(laju, e, b)
-  if not diperbaiki and (e < 1000.0 or b < 1000.0 or t < 1000.0) then
-    local k = KELAS[c] or 1.0
-    -- senggolan kecil (polisi tidur, trotoar) tidak dikalikan: hanya kerusakan bawaan game yang berlaku
-    local function turun(dulu, kini, f)
-      local s = dulu - kini
-      if s < cfg.benturanMin then return math.max(s, 0.0) end
-      return s * f * k
+  if not diperbaiki then
+    -- kerusakan mesin akibat benturan (laju ikut turun) dibatalkan: yang menentukan hanya jumlah tabrakan.
+    -- Kerusakan tanpa benturan (ditembak, terbakar) tetap berlaku.
+    if e < lalu.e then
+      for _, h in ipairs(riwayat) do
+        if h.laju - laju >= 2.0 then en = lalu.e break end
+      end
     end
-    local d = math.max((lalu.e - e),
-                       turun(lalu.b, b, cfg.damageFactorBody),
-                       turun(lalu.t, t, cfg.damageFactorPetrolTank))
-    if lalu.e - e >= cfg.benturanMin then d = math.max(d, turun(lalu.e, e, cfg.damageFactorEngine)) end
-    if d > e - cfg.engineSafeGuard then d = d * 0.7 end
-    if d > e then d = e - cfg.cascadingFailureThreshold / 5 end
-    en = lalu.e - d
-    if en > cfg.cascadingFailureThreshold + 5 and en < cfg.degradingFailureThreshold then
-      en = en - 0.038 * cfg.degradingHealthSpeedFactor
-    end
-    if en < cfg.cascadingFailureThreshold then en = en - 0.1 * cfg.cascadingFailureSpeedFactor end
-    en = math.max(en, cfg.engineSafeGuard)
     tn = math.max(t, 750.0)             -- cegah ledakan
     bn = math.max(b, 0.0)
   end
@@ -109,9 +126,9 @@ local function hitung()
   if tn ~= t then N.SET_VEHICLE_PETROL_TANK_HEALTH(v, tn + 0.0) end
   lalu.e, lalu.b, lalu.t = en, bn, tn
   if keras then
-    matikanMesin(v)
-    lalu.e = cfg.engineSafeGuard + 0.0
+    lalu.e = tabrak(v, en)
   else
+    if catatan[v] then catatan[v].e = en end
     riwayat[#riwayat + 1] = { w = N.GET_GAME_TIMER(), laju = laju, e = en, b = bn }
   end
 end
