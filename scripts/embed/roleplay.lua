@@ -320,6 +320,62 @@ function ROLEPLAY.hapusParkir(pemilik, model, x, y, z)
   end
 end
 
+-- ANTI DOBEL. Sisa = mobil kosong di layarku yang sebenarnya mobil yang sama dengan yang disetir pemain lain.
+local function dipakaiTiruan(v)
+  for _, P in pairs(pemain) do if P.veh == v then return true end end
+  return false
+end
+
+local function tanpaOrang(v)                  -- sopir dan semua kursi penumpang kosong
+  for k = -1, (N.GET_VEHICLE_MAX_NUMBER_OF_PASSENGERS(v) or 0) - 1 do
+    local p = N.GET_PED_IN_VEHICLE_SEAT(v, k)
+    if p and p ~= 0 then return false end
+  end
+  return true
+end
+
+-- dipakai sebelum membuat salinan baru: pakai mobil kosong yang sudah ada (mis. mobil spawn-ku yang dipinjam)
+function ROLEPLAY.cariSisa(model, x, y, z, plat, laju)
+  local hasil, terdekat = nil, nil
+  local function coba(v, batas)
+    if not (v and exists(v)) or dipakaiTiruan(v) then return end
+    if not samaModel(N.GET_ENTITY_MODEL(v), model) or not sopirKosong(v) then return end
+    local p = DUNIA and DUNIA.platEntitas and DUNIA.platEntitas(v)
+    if p and p ~= plat then return end        -- mobil berplat lain: bukan mobil ini
+    local vx, vy, vz = N.GET_ENTITY_COORDS(v, true)
+    local j = dist(vx, vy, vz, x, y, z)
+    if j < batas and (not terdekat or j < terdekat) then hasil, terdekat = v, j end
+  end
+  local longgar = 8.0 + math.min(12.0, (laju or 0.0) * 0.5)     -- mobil melaju: paket datang terlambat
+  coba(ROLEPLAY.mobilKu and ROLEPLAY.mobilKu.e, longgar)
+  for _, k in ipairs(ROLEPLAY.parkir) do coba(k.veh, longgar) end
+  coba(N.GET_CLOSEST_VEHICLE(x, y, z, 8.0, model, 127), 8.0)
+  coba(N.GET_CLOSEST_VEHICLE(x, y, z, 8.0, model, 70), 8.0)
+  if not hasil then return nil end
+  if DUNIA and DUNIA.platEntitas and DUNIA.platEntitas(hasil) and not DUNIA.serahkan(hasil) then return nil end
+  ROLEPLAY.lupakanParkir(hasil)
+  -- jangan dianggap "mobilku hilang" saat salinan ini nanti dihapus
+  if ROLEPLAY.mobilKu and ROLEPLAY.mobilKu.e == hasil then ROLEPLAY.mobilKu = nil end
+  return hasil
+end
+
+-- relay bilang plat ini sedang disetir orang lain: sisa kosong di tempat parkirnya dibuang
+function ROLEPLAY.buangSisa(model, x, y, z, plat)
+  local calon = { ROLEPLAY.mobilKu and ROLEPLAY.mobilKu.e }
+  for _, k in ipairs(ROLEPLAY.parkir) do calon[#calon + 1] = k.veh end
+  for _, v in pairs(calon) do
+    if exists(v) and not dipakaiTiruan(v) and samaModel(N.GET_ENTITY_MODEL(v), model) and tanpaOrang(v) then
+      local p = DUNIA and DUNIA.platEntitas and DUNIA.platEntitas(v)
+      local vx, vy, vz = N.GET_ENTITY_COORDS(v, true)
+      if (not p or p == plat) and dist(vx, vy, vz, x, y, z) < 4.0 then
+        ROLEPLAY.lupakanParkir(v)
+        if ROLEPLAY.mobilKu and ROLEPLAY.mobilKu.e == v then ROLEPLAY.mobilKu = nil end
+        delete(N.DELETE_VEHICLE, v)
+      end
+    end
+  end
+end
+
 -- mobil terakhir yang kusetir: kalau lenyap (garasi / dihapus) selagi aku di dekatnya, beri tahu pemain lain
 function ROLEPLAY.pantauMobilKu(me)
   local m = ROLEPLAY.mobilKu
@@ -1094,6 +1150,7 @@ local function updateSatu(now, P, dekat)
       else
         lama = ROLEPLAY.ambilParkir(r.veh, tx, ty, tz) or (DUNIA and DUNIA.ambil and DUNIA.ambil(r.veh, tx, ty, tz))
       end
+      lama = lama or ROLEPLAY.cariSisa(r.veh, tx, ty, tz, plat, math.sqrt(r.vx * r.vx + r.vy * r.vy))
       if lama then
         P.veh, P.vehModel = lama, r.veh
         if PVP and PVP.lindungiMobil then PVP.lindungiMobil(P.veh) else protect(P.veh) end
