@@ -883,6 +883,7 @@ local function proses(S, ped, raw, P)
       end
       if dimobil then a, t, jg, sk, bg, sr, emo = 0, 0, 0, 0, 0, 0, nil; ml, mp, mr, mg, ms = 0, 0, 0, 0, 0 end
       if sk == 1 then bg, emo, kj = 0, nil, nil end          -- sekarat menang atas borgol / emote / animasi kerja
+      if SERET and SERET.menangkap(ped) then bg = 0 end    -- animasi tangkap (seret.lua) jangan ditimpa animasi borgol
       if bg == 1 or emo then kj = nil end                    -- borgol dan emote lebih diutamakan dari animasi kerja
 
       -- keadaan gerak: dibaca roleplay.lua (updateSatu) untuk kecepatan jalan / renang; lompat, panjat, guling dimulai di sini sekali per kejadian
