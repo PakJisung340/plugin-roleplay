@@ -212,7 +212,7 @@ function AKSI.tekan()
   if ya(N.IS_PAUSE_MENU_ACTIVE()) then return false end
   for _, m in ipairs({ { RADIO or {}, "terbuka" }, { INVENTORY, "terbuka" }, { JISUNG_ADMIN, "terbuka" }, { OBROLAN, "sibuk" },
                        { BANK, "terbuka" }, { VEHICLESHOP, "terbuka" }, { GARASI, "terbuka" }, { SEWA or {}, "terbuka" }, { JOB, "menuTerbuka" }, { MOTEL or {}, "terbuka" }, { RUMAH or {}, "terbuka" }, { MODIF or {}, "terbuka" },
-                       { LUCKY_MENU, "terbuka" }, { RAMPOK or {}, "terbuka" }, { TOKO_SENJATA, "terbuka" }, { OPLAS or {}, "terbuka" }, { NARKOBA or {}, "terbuka" }, { TATO, "terbuka" }, { SIM, "terbuka" }, { BARBERSHOP, "terbuka" }, { BENSIN or {}, "terbuka" } }) do
+                       { LUCKY_MENU, "terbuka" }, { RAMPOK or {}, "terbuka" }, { TOKO_SENJATA, "terbuka" }, { OPLAS or {}, "terbuka" }, { NARKOBA or {}, "terbuka" }, { TATO, "terbuka" }, { TOKO_BAJU or {}, "terbuka" }, { SIM, "terbuka" }, { BARBERSHOP, "terbuka" }, { BENSIN or {}, "terbuka" } }) do
     local t = m[1]
     if t and t[m[2]] and t[m[2]]() then return false end
   end
@@ -296,6 +296,12 @@ function JOB.uang() return state.uang end
 function JOB.job() return state.job end
 function JOB.grade() return state.grade end
 function JOB.duty() return state.duty end
+-- pilihan ganti pakaian di ruang ganti: job whitelist (1-5) yang sedang duty
+function JOB.tambahLoker(item)
+  if state.duty and state.job >= 1 and state.job <= 5 then
+    item[#item + 1] = { "Ganti pakaian (gratis)", function() TOKO_BAJU.lokerDinas() end }
+  end
+end
 function JOB.tambahUang(n) state.uang = state.uang + math.max(0, math.floor(n)); simpan() end
 -- dipanggil jisung_admin.lua: admin menetapkan jumlah uang (tidak boleh negatif)
 function JOB.setUang(n) state.uang = math.max(0, math.floor(tonumber(n) or 0)); simpan() end
@@ -1269,6 +1275,7 @@ function menuMarkas()
   if j.id == 3 then
     item[#item + 1] = { "Brankas Farmasi", function() JOB.bukaBrankasJob(JOB.BRANKAS_JOB.farmasi) end }
   end
+  JOB.tambahLoker(item)
   item[#item + 1] = { "Tutup", function() end }
   bukaMenu("MARKAS " .. j.nama:upper(), item)
 end
@@ -1652,9 +1659,10 @@ function K.toggleDuty()
 end
 
 function K.menuDuty()
-  bukaMenu("RUANG GANTI", {
-    { state.duty and "Duty: ON  (matikan)" or "Duty: OFF  (nyalakan)", function() K.toggleDuty() end },
-    { "Tutup", function() end } })
+  local item = { { state.duty and "Duty: ON  (matikan)" or "Duty: OFF  (nyalakan)", function() K.toggleDuty() end } }
+  JOB.tambahLoker(item)
+  item[#item + 1] = { "Tutup", function() end }
+  bukaMenu("RUANG GANTI", item)
 end
 
 -- kendaraan yang boleh diambil sesuai grade (Config.AuthorizedVehicles / AuthorizedHelicopters)
@@ -1729,6 +1737,7 @@ function K.menuPusat()
   local item = {
     { state.duty and "Ruang ganti: duty OFF (lepas seragam)" or "Ruang ganti: duty ON (pakai seragam)", function() K.toggleDuty() end },
     { "Ambil barang", function() K.menuFarmasi() end } }
+  JOB.tambahLoker(item)
   if K.boss() then item[#item + 1] = { "Boss menu", function() K.menuBoss() end } end
   item[#item + 1] = { "Tutup", function() end }
   bukaMenu("RUMAH SAKIT PILLBOX", item)
@@ -1737,6 +1746,7 @@ end
 -- menu aksi job (ambulance: AmbulanceActions, mechanic: MechanicActions, taxi: TaxiActions, pedagang: PedagangActions)
 function K.menuAksi(st)
   local item = { { state.duty and "Duty: ON  (matikan)" or "Duty: OFF  (nyalakan)", function() K.toggleDuty() end } }
+  JOB.tambahLoker(item)
   if state.job == 2 and st.kend then
     item[#item + 1] = { "Ambil kendaraan", function() K.menuKendaraan(st.kend[1].p, false) end }
   end
