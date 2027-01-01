@@ -7,7 +7,7 @@
 --       1. Beli langsung (HARGA_IZIN).
 --       2. Tes tembak di toko yang punya lapangan tembak (lapangan = true): berdiri di garis tembak, pilih "Tes tembak".
 --          Toko meminjamkan pistol berisi 12 peluru. Ada 5 target bulat berwarna merah di depanmu; kena minimal LULUS_KENA target = lulus.
---          Gratis, tapi kalau gagal harus menunggu JEDA_GAGAL_MS sebelum mengulang.
+--          Bayar HARGA_UJI hanya kalau lulus; kalau gagal harus menunggu JEDA_GAGAL_MS sebelum mengulang.
 --   * Setelah punya kartu: menu "Beli senjata" membuka daftar senjata (harga dari tabel weashops di esx_weaponshop/db.sql).
 --
 -- Cara main: berdiri di lingkaran biru di depan kasir toko (blip senjata di peta), tekan D-pad KANAN (sama seperti ATM / dealer).
@@ -24,7 +24,8 @@
 local N = Native
 
 ---------------------------------------------------------------- pengaturan
-local HARGA_IZIN    = 5000        -- beli kartu langsung (Config.LicensePrice di esx_weaponshop)
+local HARGA_IZIN    = 250000      -- beli kartu langsung
+local HARGA_UJI     = 150000      -- kartu lewat tes tembak: dipotong hanya kalau LULUS
 local PELURU_BELI   = 42          -- peluru yang ikut saat membeli senjata (sama dengan kode asli: addWeapon(weaponName, 42))
 local JARAK_AKSI    = 1.6         -- meter dari titik kasir
 local JARAK_GAMBAR  = 25.0        -- lingkaran digambar dalam jarak ini
@@ -55,16 +56,16 @@ local TOKO = {
 
 -- Daftar jual (tabel weashops zone GunShop di db.sql). { kode game, nama tampil, harga }
 local BARANG = {
-  { "WEAPON_PISTOL", "Pistol", 300000 },
-  { "WEAPON_VINTAGEPISTOL", "Vintage Pistol", 250000 },
-  { "WEAPON_HATCHET", "Kapak", 140000 },
-  { "WEAPON_DAGGER", "Belati", 120000 },
-  { "WEAPON_KNIFE", "Pisau", 100000 },
-  { "WEAPON_SWITCHBLADE", "Pisau Lipat", 130000 },
-  { "WEAPON_FLASHLIGHT", "Senter", 100000 },
-  { "WEAPON_HAMMER", "Palu", 150000 },
-  { "WEAPON_CROWBAR", "Linggis", 160000 },
-  { "WEAPON_BAT", "Pemukul", 110000 },
+  { "WEAPON_PISTOL", "Pistol", 450000 },
+  { "WEAPON_VINTAGEPISTOL", "Vintage Pistol", 375000 },
+  { "WEAPON_HATCHET", "Kapak", 210000 },
+  { "WEAPON_DAGGER", "Belati", 180000 },
+  { "WEAPON_KNIFE", "Pisau", 150000 },
+  { "WEAPON_SWITCHBLADE", "Pisau Lipat", 195000 },
+  { "WEAPON_FLASHLIGHT", "Senter", 150000 },
+  { "WEAPON_HAMMER", "Palu", 225000 },
+  { "WEAPON_CROWBAR", "Linggis", 240000 },
+  { "WEAPON_BAT", "Pemukul", 165000 },
 }
 
 ---------------------------------------------------------------- umum
@@ -330,7 +331,10 @@ local function jalankanUji(t)
     bolehUjiLagi = GetGameTimer() + 5000
     return
   end
-  if kena >= LULUS_KENA then
+  if kena >= LULUS_KENA and uangSaya() < HARGA_UJI then
+    lapor("Lulus, tapi uang tidak cukup\nKartu ijin senjata " .. rupiah(HARGA_UJI))
+  elseif kena >= LULUS_KENA then
+    JOB.kurangUang(HARGA_UJI)
     izin = true
     simpanIzin()
     lapor("LULUS tes tembak!\nkena " .. kena .. "/" .. UJI_TARGET .. "\nKartu ijin senjata diterbitkan")
@@ -371,7 +375,7 @@ function menuToko(t)
   else
     item[#item + 1] = { "Beli kartu ijin  " .. rupiah(HARGA_IZIN), function() beliKartu(); menuToko(t) end }
     if t.lapangan then
-      item[#item + 1] = { "Tes tembak (gratis)", function() ujiTembak(t) end }
+      item[#item + 1] = { "Tes tembak  " .. rupiah(HARGA_UJI), function() if uangSaya() < HARGA_UJI then lapor("uang tidak cukup\nTes tembak " .. rupiah(HARGA_UJI)) else ujiTembak(t) end end }
     end
   end
   item[#item + 1] = { "Tutup", function() end }
