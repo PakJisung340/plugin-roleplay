@@ -1,5 +1,5 @@
--- identitas.lua: formulir pendaftaran identitas (port esx_identity ESX-Org, GPL v3) tampilan sama dengan aslinya, kontrol stik.
---   D-pad atas/bawah pilih, X ketik isian / Create, kiri/kanan pilih Male/Female. Wajib diisi, tidak bisa ditutup.
+-- identitas.lua: formulir pendaftaran identitas (port esx_identity ESX-Org, GPL v3) tampilan sama dengan aslinya (teks Indonesia), kontrol stik.
+--   D-pad atas/bawah pilih, X ketik isian / Buat, kiri/kanan pilih Laki-laki/Perempuan. Wajib diisi, tidak bisa ditutup.
 -- Dipanggil roleplay.lua: IDENTITAS.daftar(male, ganti) -> nama, lahir (angka YYYYMMDD), tinggi (cm), male
 --   ganti(male) = pasang model karakter baru; tanpa ganti (karakter lama) jenis kelamin terkunci
 local N = Native
@@ -50,13 +50,13 @@ end
 
 -- isian: { placeholder, nilai }; sel: 1-4 isian, 5 jenis kelamin, 6 tombol Create
 local function gambar(isian, male, sel)
-  for i = 5, 1, -1 do                         -- box-shadow 0 0 50px #000
-    local s = i * 8
-    kotak(DX - s, DY - s, DW + s * 2, DH + s * 2, 0, 0, 0, 22)
+  for i = 12, 1, -1 do                        -- box-shadow 0 0 50px #000
+    local s = i * 4
+    kotak(DX - s, DY - s, DW + s * 2, DH + s * 2, 0, 0, 0, 10)
   end
   kotak(DX, DY, DW, DH, 241, 241, 241, 230)
   kotak(DX + 10, DY + 15, 299, 57, 80, 107, 230)              -- h1
-  teks("Register", DX + 159.5, DY + 43.5, 32, 255, true)
+  teks("Daftar", DX + 159.5, DY + 43.5, 32, 255, true)
   for i, f in ipairs(isian) do
     local y = DY + 93 + (i - 1) * 35
     kotak(DX + 10, y, 310, 33, 255, 255, 255)
@@ -66,13 +66,13 @@ local function gambar(isian, male, sel)
     teks(kosong and f[1] or f[2], DX + 165, y + 16.5, 13.5, kosong and 117 or 0, true)
   end
   local ry = DY + 242
-  radio(DX + 95, ry, male, sel == 5 and male)
-  teks("Male", DX + 106, ry, 16, 0)
-  radio(DX + 168, ry, not male, sel == 5 and not male)
-  teks("Female", DX + 179, ry, 16, 0)
+  radio(DX + 62, ry, male, sel == 5 and male)
+  teks("Laki-laki", DX + 73, ry, 16, 0)
+  radio(DX + 167, ry, not male, sel == 5 and not male)
+  teks("Perempuan", DX + 178, ry, 16, 0)
   if sel == 6 then kotak(DX + 8, DY + 254, 304, 39, 0, 0, 0) end
   kotak(DX + 10, DY + 256, 300, 35, 80, 107, 230)             -- button
-  teks("Create", DX + 160, DY + 273.5, 13.5, 255, true)
+  teks("Buat", DX + 160, DY + 273.5, 13.5, 255, true)
 end
 
 -- hanya huruf, diawali huruf besar. nil = tidak sah
@@ -111,10 +111,10 @@ end
 
 function IDENTITAS.daftar(male, ganti)
   local isian = {
-    { "First name", "" },
-    { "Last name", "" },
-    { "Date of Birth (YYYY-MM-DD)", "" },
-    { "Height (140-200 cm)", "" },
+    { "Nama depan", "" },
+    { "Nama belakang", "" },
+    { "Tanggal lahir (TTTT-BB-HH)", "" },
+    { "Tinggi badan (140-200 cm)", "" },
   }
   local sel = 1
   local mulai = GetGameTimer()
@@ -151,7 +151,7 @@ function IDENTITAS.daftar(male, ganti)
           local lahir, tinggi = bacaLahir(isian[3][2]), tonumber(isian[4][2])
           if depan == "" or belakang == "" then salah("Isi nama depan dan nama belakang dulu")
           elseif #depan + #belakang + 1 > 16 then salah("Nama lengkap maksimal 16 karakter")
-          elseif not lahir then salah("Tanggal lahir tidak sah (YYYY-MM-DD, tahun 1940-2008)")
+          elseif not lahir then salah("Tanggal lahir tidak sah (TTTT-BB-HH, tahun 1940-2008)")
           elseif not tinggi or tinggi % 1 ~= 0 or tinggi < 140 or tinggi > 200 then salah("Tinggi badan harus 140-200 cm")
           else return depan .. " " .. belakang, lahir, math.floor(tinggi), male end
         end
