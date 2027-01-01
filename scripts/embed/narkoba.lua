@@ -95,9 +95,10 @@ local function pasangBlip()
       local b = N.ADD_BLIP_FOR_COORD(p.x, p.y, p.z)
       if b and b ~= 0 then
         N.SET_BLIP_SPRITE(b, j.sprite)
+        N.SET_BLIP_DISPLAY(b, 2)
         N.SET_BLIP_COLOUR(b, d.warna)
         N.SET_BLIP_SCALE(b, 0.7)
-        N.SET_BLIP_AS_SHORT_RANGE(b, true)
+        N.SET_BLIP_AS_SHORT_RANGE(b, false)   -- terlihat dari jauh, sama seperti blip Markas
         N.BEGIN_TEXT_COMMAND_SET_BLIP_NAME("STRING")
         N.ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(j.nama .. " " .. d.nama)
         N.END_TEXT_COMMAND_SET_BLIP_NAME(b)
@@ -106,6 +107,14 @@ local function pasangBlip()
       end
     end
   end
+end
+
+local function blipLengkap()
+  if #blips == 0 then return false end
+  for _, b in ipairs(blips) do
+    if not ya(N.DOES_BLIP_EXIST(b)) then return false end
+  end
+  return true
 end
 
 ---------------------------------------------------------------- tanaman di ladang (objek lokal)
@@ -238,7 +247,7 @@ CreateThread(function()
   while true do
     local jeda = 500
     if aktif() and mafia() then
-      if #blips == 0 then pasangBlip() end
+      if not blipLengkap() then hapusBlip(); pasangBlip() end   -- pasang ulang kalau ada yang hilang
       segarPapan()
       local x, y, z = N.GET_ENTITY_COORDS(me(), true)
       local dekatLadang, petunjuk, aksi
