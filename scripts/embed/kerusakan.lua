@@ -8,10 +8,12 @@ local cfg = {
   degradingHealthSpeedFactor = 0.0, cascadingFailureSpeedFactor = 2.0,
   degradingFailureThreshold = 800.0, cascadingFailureThreshold = 250.0, engineSafeGuard = 100.0,
   torqueMultiplier = true, limpMode = false, limpModeMultiplier = 0.15,
-  -- mesin baru mati (mogok) pada tabrakan ke-MAKS_TABRAK, sampai diperbaiki
+  -- mesin baru mati (mogok) setelah mencapai batas tabrakan, sampai diperbaiki
   tabrakKeras = true,
-  maksTabrak = 3,             -- tabrakan ke-3 = mogok
-  sisaMesin = { 750.0, 500.0 }, -- kesehatan mesin setelah tabrakan ke-1 dan ke-2
+  maksTabrak = 3,             -- kendaraan ori: tabrakan ke-3 = mogok
+  tambahArmor = { 1, 2, 3, 4, 5 }, -- tambahan tabrakan untuk Armor level 1..5
+  tambahMesin = { 0, 1, 1, 2 },    -- tambahan tabrakan untuk modif Mesin level 1..4
+  sisaMesinMin = 500.0,       -- kesehatan mesin pada tabrakan terakhir sebelum mogok
   tabrakJeda = 2000,          -- ms: benturan beruntun dalam waktu ini dihitung satu tabrakan
   tabrakLaju = 7.0,           -- laju yang hilang mendadak (m/s), 7 = kira-kira 25 km/jam. Kecilkan = lebih gampang rusak
   tabrakRusakMin = 5.0,       -- harus ada kerusakan mesin+bodi sebanyak ini (ngerem biasa tidak dihitung)
@@ -57,6 +59,18 @@ local function matikanMesin(v)
   riwayat = {}
 end
 
+-- level modif terpasang: 0 = ori. Native bisa mengembalikan -1 sebagai 4294967295
+local function levelModif(v, k)
+  local m = math.tointeger(N.GET_VEHICLE_MOD(v, k)) or -1
+  if m < 0 or m >= 0x80000000 then return 0 end
+  return m + 1
+end
+
+local function batasTabrak(v)
+  local function tambah(daftar, level) return daftar[math.min(level, #daftar)] or 0 end
+  return cfg.maksTabrak + tambah(cfg.tambahArmor, levelModif(v, 16)) + tambah(cfg.tambahMesin, levelModif(v, 11))
+end
+
 local catatan = {}                      -- per kendaraan: { n = jumlah tabrakan, e = kesehatan mesin terakhir, w = waktu }
 
 -- catat satu tabrakan; kembalikan kesehatan mesin yang berlaku sesudahnya
@@ -66,11 +80,14 @@ local function tabrak(v, mesin)
   local kini = N.GET_GAME_TIMER()
   if kini - c.w >= cfg.tabrakJeda then c.n, c.w = c.n + 1, kini end
   riwayat = {}
-  if c.n >= cfg.maksTabrak then
+  local maks = batasTabrak(v)
+  if c.n >= maks then
     matikanMesin(v)
     c.e = cfg.engineSafeGuard + 0.0
   else
-    c.e = math.min(mesin, cfg.sisaMesin[c.n] or mesin)
+    -- turun bertahap sesuai batasnya; ori: 750 lalu 500
+    local sisa = 1000.0 - (1000.0 - cfg.sisaMesinMin) * c.n / (maks - 1)
+    c.e = math.min(mesin, sisa)
     N.SET_VEHICLE_ENGINE_HEALTH(v, c.e + 0.0)
   end
   return c.e
