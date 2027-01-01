@@ -972,6 +972,9 @@ function DUNIA.snapshot(isi)
           for _, m in ipairs((ROLEPLAY.mobilTeman and ROLEPLAY.mobilTeman()) or {}) do
             if m[1] == drv and ada(m[2]) and hash32(N.GET_ENTITY_MODEL(m[2])) == hash32(math.tointeger(tonumber(model))) then tandai(m[2], plat) end
           end
+          if drv ~= "-" and drv ~= idSaya and plat ~= kusetir and ROLEPLAY.buangSisa then
+            ROLEPLAY.buangSisa(math.tointeger(tonumber(model)), tonumber(x), tonumber(y), tonumber(z), plat)
+          end
           target[plat] = nil
         elseif not (tomb[plat] and now < tomb[plat]) then
           target[plat] = { model = math.tointeger(tonumber(model)), x = tonumber(x), y = tonumber(y), z = tonumber(z),
