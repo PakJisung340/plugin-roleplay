@@ -251,7 +251,7 @@ local function frame()
       local dx, dy, dz = b.x - px, b.y - py, b.z - pz
       d = math.sqrt(dx * dx + dy * dy + dz * dz)
     end
-    if b.status > 0 and d < jarakLagu then lagu, jarakLagu = b, d end
+    if b.milik and b.status > 0 and d < jarakLagu then lagu, jarakLagu = b, d end   -- info lagu hanya untuk yang menyetel
     if b.milik and b.taruh and d <= JARAK_PAKAI then dekat = b end
   end
   dekatKu = (not bawa) and dekat or nil
