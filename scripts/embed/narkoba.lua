@@ -24,7 +24,7 @@ local BARANG = {
     ladang = v(2265.71, 4920.44, 40.94), kemas = v(176.08, 2230.73, 90.06), jual = v(-53.60, -2523.03, 7.40),
     harga = { 300, 3000, 3100, 3200, 3300, 3400 } },
   { nama = "Sianida",  bahan = "meth",  bungkus = "methkantong",   prop = "bkr_prop_meth_acetone", warna = 3,
-    ladang = v(289.05, -2430.67, 8.04), kemas = v(2766.26, 1553.03, 24.50), jual = v(145.98, -609.00, 18.68),
+    ladang = v(289.05, -2430.67, 8.04), kemas = v(2766.26, 1553.03, 24.50), jual = v(254.32, 374.09, 105.61),
     harga = { 400, 4000, 4100, 4200, 4300, 4400 } },
   { nama = "Borax",    bahan = "opium", bungkus = "opiumkantong",  prop = "bkr_prop_fakeid_binbag_01", warna = 5,
     ladang = v(-2175.45, 5181.44, 16.32), kemas = v(2329.88, 2571.9, 46.68), jual = v(158.93, -2203.19, 4.69),
