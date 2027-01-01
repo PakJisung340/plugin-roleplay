@@ -1016,6 +1016,22 @@ function ROLEPLAY.haluskan(now, P, r, tx, ty, tz)
   return s.x, s.y, s.z, s, laju
 end
 
+-- admin "Tidak terlihat": sembunyikan ped tiruannya (dan mobil yang dia setir) di layarku
+function ROLEPLAY.terapkanGaib(now, P)
+  local gaib = P.gaibSampai ~= nil and now < P.gaibSampai
+  if not gaib and not P.disembunyikan then return end
+  local baru = {}
+  if gaib then
+    for _, e in pairs({ P.ped, P.veh }) do
+      if exists(e) then N.SET_ENTITY_VISIBLE(e, false, false); baru[e] = true end
+    end
+  end
+  for e in pairs(P.disembunyikan or {}) do              -- sudah turun / gaib dimatikan: tampilkan lagi
+    if not baru[e] and exists(e) then N.SET_ENTITY_VISIBLE(e, true, false) end
+  end
+  P.disembunyikan = gaib and baru or nil
+end
+
 local function updateSatu(now, P, dekat)
   local r = P.remote
   if now - P.lastRecv > LOST_MS then
@@ -1515,6 +1531,7 @@ local function updateRemote(now)
   for i, P in ipairs(daftar) do
     if i <= MAKS_TAMPIL or P == terdekat then
       updateSatu(now, P, P == terdekat)
+      ROLEPLAY.terapkanGaib(now, P)
       local okT, eT = pcall(TB.terapkan, now, P)
       if not okT then log("roleplay: terapkanTembak error: " .. tostring(eT)) end
       if PVP and PVP.perbarui then
