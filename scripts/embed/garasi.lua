@@ -204,10 +204,44 @@ local function warnaTersimpan(k)
   end
 end
 
+---------------------------------------------------------------- cek titik keluar
+local ptrHit, ptrAkhir, ptrNormal, ptrEnt = native.alloc(4), native.alloc(24), native.alloc(24), native.alloc(4)
+
+-- true = ada penghalang sepanjang badan kendaraan kalau dimunculkan di (x, y, z) menghadap h
+-- tanda: 1 = tembok / bangunan, 2 = kendaraan, 16 = benda
+local function terhalang(x, y, z, h, tanda)
+  local ok, hasil = pcall(function()
+    local r = math.rad(h)
+    local ux, uy = -math.sin(r) * 1.6, math.cos(r) * 1.6
+    native.poke(ptrHit, "i32", 0)
+    local ray = N.START_SHAPE_TEST_CAPSULE(x - ux, y - uy, z, x + ux, y + uy, z, 0.45, tanda, me(), 7)
+    for _ = 1, 10 do
+      if N.GET_SHAPE_TEST_RESULT(ray, ptrHit, ptrAkhir, ptrNormal, ptrEnt) ~= 1 then break end   -- 1 = belum selesai
+      Wait(0)
+    end
+    return native.peek(ptrHit, "i32") ~= 0
+  end)
+  return ok and hasil or false
+end
+
+-- arah keluar: arah titik garasi dulu; kalau mentok tembok, coba dibalik / diputar. nil = ada kendaraan di titik keluar
+local function arahAman(titik)
+  local x, y, z, h = titik.Spawner[1], titik.Spawner[2], titik.Spawner[3] + 1.0, titik.Heading or 0.0
+  if terhalang(x, y, z, h, 2) then return nil end
+  for _, putar in ipairs({ 0.0, 180.0, 90.0, 270.0 }) do
+    local arah = (h + putar) % 360.0
+    if not terhalang(x, y, z, arah, 19) then return arah end
+  end
+  lapor("titik garasi terlalu sempit, minta admin geser titiknya")
+  return h
+end
+
 local function munculkan(k, titik)
+  local arah = arahAman(titik)
+  if not arah then lapor("ada kendaraan di titik keluar, pindahkan dulu") return false end
   local model = hash32(k.model)
   if not tungguModel(model) then lapor(L.model_failed) return false end
-  local v = N.CREATE_VEHICLE(model, titik.Spawner[1], titik.Spawner[2], titik.Spawner[3], titik.Heading, false, false, false)
+  local v = N.CREATE_VEHICLE(model, titik.Spawner[1], titik.Spawner[2], titik.Spawner[3], arah, false, false, false)
   N.SET_MODEL_AS_NO_LONGER_NEEDED(model)
   if not ada(v) then lapor(L.spawn_failed) return false end
   N.SET_ENTITY_AS_MISSION_ENTITY(v, true, true)
@@ -255,7 +289,10 @@ local function simpanKeGarasi(v, k)
   local t = GetGameTimer()
   while ya(N.IS_PED_SITTING_IN_ANY_VEHICLE(ped)) and GetGameTimer() - t < 4000 do Wait(0) end
   Wait(300)
+  local lain = diLuar()[k.plat]                -- entitas lain yang tercatat untuk plat ini (salinan / dobel)
   hapusKendaraan(v)
+  if lain and lain ~= v and ada(lain) and hash32(N.GET_ENTITY_MODEL(lain)) == hash32(k.model) then hapusKendaraan(lain) end
+  if DUNIA and DUNIA.lepas then DUNIA.lepas(k.plat) end   -- lepas lewat PLAT juga, supaya tidak dibuat ulang dari catatan relay
   diLuar()[k.plat] = nil
   k.luar = 0
   VEHICLESHOP.simpan()
