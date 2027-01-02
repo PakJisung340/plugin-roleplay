@@ -59,7 +59,7 @@ local function terimaBarang(kode, n)
   return true
 end
 
--- paket "MABAR1j": "0 daftar <id,kode,n,x,y,z;...|->" atau "<seq> <ok|penuh|kosong|tolak> <jumlah> <kode>"
+-- paket "MABAR1o": "0 daftar <id,kode,n,x,y,z;...|->" atau "<seq> <ok|penuh|kosong|tolak> <jumlah> <kode>"
 function JATUHAN.paket(d)
   siap = true
   local isi = d:match("^0 daftar (%S+)$")
