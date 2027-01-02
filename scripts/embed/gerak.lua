@@ -980,8 +980,10 @@ local function proses(S, ped, raw, P)
         if not S.jongkok then N.RESET_PED_MOVEMENT_CLIPSET(ped, 0.0) end
       end
 
-      -- sekarat: berbaring dengan animasi mati
-      if sk == 1 then
+      -- sekarat: berbaring dengan animasi mati (kecuali sedang kugendong: animasinya diatur carry.lua)
+      if CARRY and CARRY.temanDigendong and CARRY.temanDigendong() and ROLEPLAY.pedTeman() == ped then
+        S.sekarat = false
+      elseif sk == 1 then
         if not S.sekarat or now - S.cekMati >= 500 then
           S.cekMati = now
           if not ya(N.IS_ENTITY_PLAYING_ANIM(ped, DICT_MATI, ANIM_MATI, 3)) and muatAnim(DICT_MATI) then
