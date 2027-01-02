@@ -287,7 +287,7 @@ if DPEMOTE then
 end
 
 -- boombox (boombox.lua). Ditambahkan di sini karena emote_dp.lua hasil generator.
-EMOTE.kasurrs = { "anim@gangops@morgue@table@", "body_search", 1, -1, loop = true, nama = "Berbaring di kasur" }   -- kasur.lua
+EMOTE.kasurrs = { "amb@world_human_sunbathe@male@back@base", "base", 1, -1, loop = true, nama = "Berbaring di kasur" }   -- kasur.lua
 EMOTE.boombox = { "move_weapon@jerrycan@generic", "idle", 51, -1, loop = true, nama = "Boombox",
                   props = { { "prop_boombox_01", 57005, 0.27, 0.0, 0.0, 0.0, 263.0, 58.0 } } }
 table.insert(DP_LIST.prop, 1, { nama = "Boombox", kode = "boombox" })
