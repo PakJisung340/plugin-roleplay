@@ -18,7 +18,7 @@ void plat_log(const char *msg);
 #define ROLEPLAY_LOG_DIR "/data/GoldHEN/Roleplay"
 void plat_roleplaylog(const char *msg);
 void plat_meminfo(long long *flex, long long *direct);  /* byte bebas; -1 = gagal dibaca */
-void plat_crashlog(const char *msg);   /* ditiadakan */
+void plat_crashlog(const char *msg);   /* ROLEPLAY_LOG_DIR/crash.log */
 /* 0 kalau penulisan log pernah gagal (folder tidak ada / tidak boleh ditulis). */
 int  plat_log_ok(void);
 /* Tampilkan notifikasi di layar PS4 (boleh berisi \n). */
