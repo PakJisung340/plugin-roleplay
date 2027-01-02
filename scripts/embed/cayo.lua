@@ -130,8 +130,7 @@ end
 local function muatIpl()
   if iplDimuat then return end
   log("cayo: memuat peta online + " .. #IPL .. " IPL")
-  pcall(N.ON_ENTER_MP)
-  Wait(1500)
+  ROLEPLAY.petaOnline()
   for i, nama in ipairs(IPL) do
     N.REQUEST_IPL(nama)
     if i % 10 == 0 then Wait(0) end      -- dicicil supaya PS4 tidak tersendat
