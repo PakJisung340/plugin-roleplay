@@ -77,8 +77,8 @@ local SERAGAM = {
     m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 10, torso_2 = 0, arms = 0, pants_1 = 8, pants_2 = 0, shoes_1 = 25, shoes_2 = 0, decals_1 = 0, mask_1 = 0, chain_1 = 0, bproof_1 = 0, helmet_1 = -1, glasses_1 = -1, watches_1 = -1 },
     f = { tshirt_1 = 35, tshirt_2 = 0, torso_1 = 48, torso_2 = 0, arms = 0, shoes_1 = 25, shoes_2 = 0, decals_1 = 0, mask_1 = 0, chain_1 = 0, bproof_1 = 0, helmet_1 = -1, glasses_1 = -1, watches_1 = -1 },
   },
-  [2] = {  -- mechanic: baju bengkel terusan; pria + accs_005_u texture a
-    m = { tshirt_1 = 5, tshirt_2 = 0, torso_1 = 65, torso_2 = 0, arms = 17, pants_1 = 38, pants_2 = 0, shoes_1 = 12, shoes_2 = 0, decals_1 = 0, mask_1 = 0, chain_1 = 0, helmet_1 = -1 },
+  [2] = {  -- mechanic: pria jbib 13 + lowr 005 (folder mp_m_freemode_01) + accs_005_u texture a
+    m = { tshirt_1 = 5, tshirt_2 = 0, torso_1 = 13, torso_2 = 0, arms = 17, pants_1 = 5, pants_2 = 0, shoes_1 = 12, shoes_2 = 0, decals_1 = 0, mask_1 = 0, chain_1 = 0, helmet_1 = -1 },
     f = { tshirt_1 = 14, tshirt_2 = 0, torso_1 = 59, torso_2 = 0, arms = 18, pants_1 = 38, pants_2 = 0, shoes_1 = 24, shoes_2 = 0, decals_1 = 0, mask_1 = 0, chain_1 = 0, helmet_1 = -1 },
   },
   [3] = {  -- medis: pria jbib 15 + lowr 6 + accs 4; texture ketiganya mengikuti pangkat (lihat seragamUntuk)
@@ -166,6 +166,12 @@ local function seragamDipakai(job, grade)
     -- simpanan lama berisi "tanpa tas": abaikan, supaya tas harian tetap dipakai
     if u.bags_1 == 0 then u.bags_1, u.bags_2 = nil, nil end
     hasil[sisi] = next(u) and u or t[sisi]
+    -- simpanan lama yang masih memakai coverall heist (65 / 38) dipindah ke baju mechanic baru
+    if job == 2 and sisi == "m" then
+      local u, std = hasil[sisi], t.m
+      if u.torso_1 == 65 then u.torso_1, u.torso_2 = std.torso_1, std.torso_2 end
+      if u.pants_1 == 38 then u.pants_1, u.pants_2 = std.pants_1, std.pants_2 end
+    end
     -- mechanic pria: dalaman accs_005 selalu texture a (0), juga kalau pakaian dinas pilihan tersimpan beda
     if job == 2 and sisi == "m" and hasil[sisi].tshirt_1 == 5 then hasil[sisi].tshirt_2 = 0 end
     -- medis pria: huruf texture baju (jbib 15) dan celana (lowr 6) sama, mengikuti pangkat; dalaman accs_004 hanya punya texture a
