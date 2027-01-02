@@ -43,6 +43,7 @@ local MAKS_DMG_PED   = 300
 local PUKUL_DMG      = 8        -- damage sekali pukul tangan kosong (darah 100 poin = sekitar 13 pukulan)
 local PUKUL_DMG_JEDA = 400      -- ms: satu ayunan hanya dihitung sekali
 local TANGAN_KOSONG  = 0xA2719263
+local TAJAM_DMG      = 20       -- damage sekali sabet / pukul dengan senjata jarak dekat (tidak langsung mati)
 
 -- pengali damage per senjata yang KUPAKAI (dari weapon-dmg.lua). Tangan kosong tetap memakai PUKUL_DMG.
 local PENGALI_SENJATA = {}
@@ -132,8 +133,16 @@ function PVP.perbarui(now, P)
         P.dp = (P.dp or 0) + PUKUL_DMG
       end
     end
+    local dekat = not tangan and ya(N.IS_PED_PERFORMING_MELEE_ACTION(me))
+    local function sabet()                                   -- pisau, tongkat, dll.: damage tetap
+      if now - (P.pukulAt or 0) >= PUKUL_DMG_JEDA then
+        P.pukulAt = now
+        P.dp = (P.dp or 0) + TAJAM_DMG
+      end
+    end
     if ya(N.IS_ENTITY_DEAD(P.ped)) then
       if tangan then pukul()
+      elseif dekat then sabet()
       else P.dp = (P.dp or 0) + 250 * (PENGALI_SENJATA[N.GET_SELECTED_PED_WEAPON(me) & 0xFFFFFFFF] or 1.0) end
       if ROLEPLAY.dropPed then ROLEPLAY.dropPed(P) end        -- dibuat ulang otomatis oleh roleplay.lua
     else
@@ -143,6 +152,8 @@ function PVP.perbarui(now, P)
         N.SET_ENTITY_HEALTH(P.ped, PROXY_HP)
         if tangan then
           pukul()
+        elseif dekat then
+          sabet()
         else
           if not ya(N.IS_PED_IN_ANY_VEHICLE(me, false)) then
             dmg = dmg * (PENGALI_SENJATA[N.GET_SELECTED_PED_WEAPON(me) & 0xFFFFFFFF] or 1.0)
@@ -321,3 +332,23 @@ function PVP.tick(now)
     end
   end
 end
+
+---------------------------------------------------------------- free aim + tanpa pukulan gagang senjata
+CreateThread(function()
+  local modeAt = 0
+  while true do
+    if ROLEPLAY and ROLEPLAY.aktif() then
+      if GetGameTimer() >= modeAt then                       -- diulang berkala: bisa kembali setelah respawn / ganti peta
+        modeAt = GetGameTimer() + 2000
+        N.SET_PLAYER_TARGETING_MODE(3)                       -- 3 = free aim
+        N.SET_PLAYER_LOCKON(N.PLAYER_ID(), false)
+      end
+      if ya(N.IS_PED_ARMED(N.PLAYER_PED_ID(), 4)) then      -- memegang senjata api
+        for _, c in ipairs({ 140, 141, 142, 263, 264 }) do N.DISABLE_CONTROL_ACTION(0, c, true) end
+      end
+      Wait(0)
+    else
+      Wait(500)
+    end
+  end
+end)
