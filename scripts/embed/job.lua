@@ -43,8 +43,6 @@ local START_UANG     = 2000        -- uang pemain baru
 local GAJI_MS        = 600000     -- gaji dibayar tiap ini selama duty (10 menit)
 local TOMBOL_MENU    = 204        -- SEGITIGA: dipakai hanya bersama L1 (menu job). Tombol aksi: AKSI.tekan() di bawah
 local RADIUS         = 1.8        -- jarak berdiri di lingkaran
-local TARIF_DASAR    = 200         -- taxi (antar teman): argo awal
-local TARIF_METER    = 1.0       -- taxi (antar teman): tambahan per meter ($8 per 100 m)
 -- obati kecil = darah + maksimal/8, obati besar = penuh (esx_ambulancejob:heal 'small' / 'big')
 local BORGOL_MAKS_MS = 600000     -- borgol lepas sendiri setelah ini
 local TAWARAN_MS     = 25000      -- tawaran / tagihan hangus setelah ini
@@ -602,7 +600,6 @@ end
 ---------------------------------------------------------------- pesan dari teman (status)
 local sekaratDari = {}              -- id pemain -> { x, y, z, at }: pasien yang menunggu medis (banyak pemain)
 local tawaran                      -- tawaran untuk kita: { jenis = barang | rekrut | tagihan, at, ... }
-local meter                        -- taxi: { tarif, x, y, z }
 local penumpang = false            -- kita sedang naik taxi teman
 
 local function cariBarang(kode)
@@ -899,27 +896,24 @@ function JOB.pesan(isi, dari)
     if t[2] == "1" then lapor("servis selesai")
     else lapor("kendaraan tidak rusak") end
   elseif cmd == "tx_naik" then
-    if bekerja(4) and ya(N.IS_PED_IN_ANY_VEHICLE(me(), false)) then
-      local x, y, z = N.GET_ENTITY_COORDS(me(), true)
-      meter = { tarif = TARIF_DASAR + 0.0, x = x, y = y, z = z }
-      lapor("penumpang naik\nargo dimulai")
-    end
+    if bekerja(4) and TAXIMETER then TAXIMETER.naik(dari) end
   elseif cmd == "tx_turun" then
-    if meter then
-      local tarif = math.floor(meter.tarif)
-      meter = nil
-      kabarkan("tx_bayar " .. tarif)
+    local tarif = TAXIMETER and TAXIMETER.turun(dari)
+    if tarif then
+      ROLEPLAY.kirimJob("tx_bayar " .. tarif, dari)
       lapor("penumpang turun\ntarif " .. rupiah(tarif))
     end
+  elseif cmd == "tx_meter" then
+    if TAXIMETER then TAXIMETER.terima(t[2], t[3], t[4]) end
   elseif cmd == "tx_bayar" then
-    local n = angka(t[2], 5000)
+    local n = angka(t[2], 50000)
     if n then
       local k = JOB.kurangUang(n)
       kabarkan("tx_dibayar " .. k)
       lapor("kamu membayar taxi " .. rupiah(k))
     end
   elseif cmd == "tx_dibayar" then
-    local n = angka(t[2], 5000)
+    local n = angka(t[2], 50000)
     if n and n > 0 then JOB.tambahUang(n); lapor("tarif diterima\n+" .. rupiah(n)) end
   elseif PESAN_EKSTRA and PESAN_EKSTRA[cmd] then        -- pesan dari script lain (carry.lua, senjata.lua): PESAN_EKSTRA.<perintah>(t)
     PESAN_EKSTRA[cmd](t, dari)
@@ -1482,6 +1476,7 @@ function menuUmum()
     if bekerja(2) then item[#item + 1] = { "Menu mekanik", function() menuMekanik(kendaraanTerdekat(true)) end } end
     if j.mafia and state.duty then item[#item + 1] = { "Menu mafia", function() menuMafia() end } end
     if j.mafia and SANDERA then item[#item + 1] = { "Sandera", function() JOB.menuSandera() end } end
+    if bekerja(4) and TAXIMETER then item[#item + 1] = { "Argometer", function() TAXIMETER.menu(bukaMenu) end } end
     if bekerja(3) then item[#item + 1] = { "Menu medis", function() menuMedis() end } end
     if bekerja(2) and dalamFlatbed() then
       item[#item + 1] = { "Flatbed: " .. (JOB.adaMuatan() and "turunkan" or "naikkan"), function() aksiFlatbed() end }
@@ -2186,7 +2181,6 @@ local function gambarHud()
     N.DRAW_RECT(nx, cy + dy * uy, half * 2 * ux, 2 * uy, 0, 0, 0, 166)
   end
   teks(tostring(ROLEPLAY.nomor() or "-"), nx, cy - 0.0125, 0.36, 255, 255, 255)
-  if meter then teks("Argo " .. rupiah(meter.tarif), 0.5, 0.05, 0.55, 255, 220, 80) end
   if borgol then teks("Kamu diborgol", 0.5, 0.05, 0.55, 255, 90, 90) end
 end
 
@@ -2268,7 +2262,8 @@ CreateThread(function()
       end
     elseif dulu then
       dulu = false
-      menu, tawaran, meter, penumpang = nil, nil, nil, false
+      menu, tawaran, penumpang = nil, nil, false
+      if TAXIMETER then TAXIMETER.reset() end
       state.duty = false
       lepasBorgol()
       if ada(muatan) then N.DETACH_ENTITY(muatan, true, true) end
@@ -2304,12 +2299,7 @@ CreateThread(function()
         gajiTerakhir = now
       end
 
-      if meter then                                       -- argo taxi: tambah sesuai jarak tempuh
-        local x, y, z = N.GET_ENTITY_COORDS(me(), true)
-        meter.tarif = meter.tarif + jarak(x, y, z, meter.x, meter.y, meter.z) * TARIF_METER
-        meter.x, meter.y, meter.z = x, y, z
-        if not ya(N.IS_PED_IN_ANY_VEHICLE(me(), false)) then meter = nil end   -- sopir keluar: argo batal
-      end
+      if TAXIMETER and not bekerja(4) then TAXIMETER.matikan() end
 
       if now - cekPenumpang >= 500 then                   -- kita naik taxi milik teman?
         cekPenumpang = now
@@ -2317,7 +2307,7 @@ CreateThread(function()
         local naik = false
         if ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) then
           local v = N.GET_VEHICLE_PED_IS_IN(ped, false)
-          naik = samaModel(N.GET_ENTITY_MODEL(v), native.joaat("taxi")) and N.GET_PED_IN_VEHICLE_SEAT(v, -1) ~= ped
+          naik = TAXIMETER ~= nil and TAXIMETER.kendaraan(v) and N.GET_PED_IN_VEHICLE_SEAT(v, -1) ~= ped
                  and ROLEPLAY.teman() ~= nil
         end
         if naik and not penumpang then penumpang = true; kabarkan("tx_naik")
