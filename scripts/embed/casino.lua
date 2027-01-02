@@ -21,8 +21,7 @@ local function jarak(x, y, z, p) return math.sqrt((x - p.x) ^ 2 + (y - p.y) ^ 2 
 local function muat()
   if dimuat then return end
   log("casino: memuat peta online + IPL")
-  pcall(N.ON_ENTER_MP)
-  Wait(1500)
+  ROLEPLAY.petaOnline()
   for _, nama in ipairs(IPL) do N.REQUEST_IPL(nama); Wait(0) end
   dimuat = true
 end
