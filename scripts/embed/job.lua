@@ -723,6 +723,11 @@ function JOB.pesan(isi, dari)
     if p and x and y and z and h and ay and oz and DUNIA and DUNIA.didorong then
       DUNIA.didorong(dari, p, x + 0.0, y + 0.0, z + 0.0, h + 0.0, ay + 0.0, oz + 0.0, t[9] == "1")
     end
+  elseif cmd == "ilegal" then                           -- narkoba.lua: ada penjualan barang haram
+    local daerah = NARKOBA and NARKOBA.daerah(math.tointeger(tonumber(t[2])))
+    if daerah and bekerja(1) then                       -- hanya polisi yang sedang duty, tanpa blip
+      lapor("TRANSAKSI ILEGAL\nterdeteksi di daerah " .. daerah)
+    end
   elseif cmd and cmd:sub(1, 7) == "rampok_" then
     if RAMPOK then RAMPOK.pesan(t, dari) end
   elseif cmd == "sekarat" then
