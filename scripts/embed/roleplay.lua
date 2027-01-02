@@ -1036,12 +1036,47 @@ function ROLEPLAY.terapkanGaib(now, P)
   P.disembunyikan = gaib and baru or nil
 end
 
+-- ped tiruan yang berbaring di kasur: tanpa tabrakan, dibekukan, tidak diberi task jalan (supaya tidak berdiri / jatuh)
+function ROLEPLAY.rebah(now, P, r)
+  local ped = P.ped
+  local rebah = ped and P.rebah == ped and P.pedModel == r.model and exists(ped) and not N.IS_PED_IN_ANY_VEHICLE(ped, false)
+  if not rebah then
+    if P.rebahPed then
+      if exists(P.rebahPed) then
+        N.FREEZE_ENTITY_POSITION(P.rebahPed, false)
+        N.SET_ENTITY_COLLISION(P.rebahPed, true, true)
+      end
+      P.rebahPed, P.lastTask = nil, 0
+    end
+    return false
+  end
+  local def = LUCKY_MENU.def("kasurrs")
+  if P.rebahPed ~= ped then
+    P.rebahPed, P.rebahCek, P.frozen = ped, now, false
+    P.rasio, P.rasioAt = 0.0, nil
+    if P.rateAktif then P.rateAktif, P.rate = false, nil; N.SET_PED_MOVE_RATE_OVERRIDE(ped, 1.0) end
+    N.CLEAR_PED_TASKS_IMMEDIATELY(ped)
+    N.SET_ENTITY_COLLISION(ped, false, false)
+    N.FREEZE_ENTITY_POSITION(ped, true)
+    LUCKY_MENU.mulai(ped, def)
+  elseif now - P.rebahCek >= 300 then
+    P.rebahCek = now
+    local main = N.IS_ENTITY_PLAYING_ANIM(ped, def[1], def[2], 3)
+    if not main or main == 0 then LUCKY_MENU.ulangi(ped, def) end
+  end
+  N.SET_ENTITY_COORDS_NO_OFFSET(ped, r.x, r.y, r.z, false, false, false)
+  N.SET_ENTITY_HEADING(ped, r.h)
+  return true
+end
+
 local function updateSatu(now, P, dekat)
   local r = P.remote
   if now - P.lastRecv > LOST_MS then
     temanKeluar(P.id)
     return
   end
+
+  if ROLEPLAY.rebah(now, P, r) then return end
 
   -- pemain pause / buka map: kirimannya berhenti. Tahan dia di tempat, jangan hilang dan jangan meluncur.
   if now - P.lastRecv > FREEZE_MS then
