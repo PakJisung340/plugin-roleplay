@@ -164,6 +164,8 @@ local function seragamDipakai(job, grade)
       for k, x in d:gmatch("([%w_]+)=(%-?%d+)") do u[k] = tonumber(x) end
     end
     hasil[sisi] = next(u) and u or t[sisi]
+    -- mechanic pria: dalaman accs_005 selalu texture a (0), juga kalau pakaian dinas pilihan tersimpan beda
+    if job == 2 and sisi == "m" and hasil[sisi].tshirt_1 == 5 then hasil[sisi].tshirt_2 = 0 end
   end
   return hasil
 end
