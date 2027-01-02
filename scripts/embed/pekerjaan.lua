@@ -139,7 +139,11 @@ local function seragamUntuk(job, grade)
     local u = {}
     for k, x in pairs(t[sisi]) do u[k] = x end
     salin(u, 11, u.torso_1, "torso_2")
-    if job == 2 then salin(u, 4, u.pants_1, "pants_2") end   -- baju terusan: warna celana disamakan dengan atasan
+    if job == 2 then                          -- mechanic: huruf texture baju dan celana harus sama
+      salin(u, 4, u.pants_1, "pants_2")
+      local sama = math.min(u.torso_2, u.pants_2)
+      u.torso_2, u.pants_2 = sama, sama
+    end
     if job == 3 and sisi == "m" then           -- medis pria: celana (lowr) dan dalaman (accs) ikut warna pangkat
       salin(u, 4, u.pants_1, "pants_2")
       salin(u, 8, u.tshirt_1, "tshirt_2")
@@ -171,6 +175,12 @@ local function seragamDipakai(job, grade)
       local u, std = hasil[sisi], t.m
       if u.torso_1 == 65 then u.torso_1, u.torso_2 = std.torso_1, std.torso_2 end
       if u.pants_1 == 38 then u.pants_1, u.pants_2 = std.pants_1, std.pants_2 end
+    end
+    -- mechanic: baju / celana dinas standar yang tersimpan tetap mengikuti texture pangkat sekarang
+    if job == 2 then
+      local u, std = hasil[sisi], t[sisi]
+      if u.torso_1 == std.torso_1 then u.torso_2 = std.torso_2 end
+      if u.pants_1 == std.pants_1 then u.pants_2 = std.pants_2 end
     end
     -- mechanic pria: dalaman accs_005 selalu texture a (0), juga kalau pakaian dinas pilihan tersimpan beda
     if job == 2 and sisi == "m" and hasil[sisi].tshirt_1 == 5 then hasil[sisi].tshirt_2 = 0 end
