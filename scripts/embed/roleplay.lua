@@ -903,6 +903,10 @@ local function receive(now, maxPkt)
       local ok, e = pcall(INVENTORY.bagasiPaket, d:sub(8))
       if not ok then log("roleplay: INVENTORY.bagasiPaket error: " .. tostring(e)) end
     end
+    if jenis == MAGIC .. "o" and JATUHAN and JATUHAN.paket then            -- jatuhan.lua: barang di tanah
+      local ok, e = pcall(JATUHAN.paket, d:sub(8))
+      if not ok then log("roleplay: JATUHAN.paket error: " .. tostring(e)) end
+    end
     if jenis == MAGIC .. "H" and PHONE and PHONE.terima then          -- ponsel (phone.lua): sinkron data, SMS, telepon
       local isiH = kumpulPotong("H", d:sub(8))
       if isiH then
