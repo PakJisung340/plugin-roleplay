@@ -224,9 +224,24 @@ local function kemas(d)
   end
 end
 
+-- laporan ke polisi duty saat ada penjualan: hanya nama daerah, tanpa blip / waypoint
+local DAERAH = { "Vespucci Beach", "Elysian Island", "Vinewood", "Banning" }   -- urutan sama dengan BARANG (titik jual)
+local LAPOR_JEDA = 60000       -- ms: penjualan beruntun di satu titik hanya dilaporkan sekali per menit
+local laporAt = {}
+local function laporTransaksi(d)
+  for i, b in ipairs(BARANG) do
+    if b == d and GetGameTimer() >= (laporAt[i] or 0) and ROLEPLAY.kirimJob then
+      laporAt[i] = GetGameTimer() + LAPOR_JEDA
+      ROLEPLAY.kirimJob("ilegal " .. i, "*")
+    end
+  end
+end
+function NARKOBA.daerah(i) return DAERAH[i] end
+
 local function jual(d)
   while mafia() and cukupPolisi() do
     if INVENTORY.jumlah(d.bungkus) < 1 then lapor("Tidak ada bungkus " .. d.nama .. " untuk dijual"); return end
+    laporTransaksi(d)
     if not tunggu("Menjual " .. d.nama, LAMA_JUAL, d.jual) then return end
     if not INVENTORY.kurang(d.bungkus, 1) then return end
     local harga = d.harga[math.min(#d.harga, jumlahPolisi() + 1)]
