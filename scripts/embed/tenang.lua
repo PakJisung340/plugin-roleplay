@@ -36,7 +36,13 @@ local function matikanParasut(pid)
   local ped = N.PLAYER_PED_ID()
   N.SET_AUTO_GIVE_PARACHUTE_WHEN_ENTER_PLANE(pid, false)
   local parasut = native.joaat("GADGET_PARACHUTE")
-  if ya(N.HAS_PED_GOT_WEAPON(ped, parasut, false)) then N.REMOVE_WEAPON_FROM_PED(ped, parasut) end
+  N.REMOVE_WEAPON_FROM_PED(ped, parasut)                   -- tanpa cek dulu: gadget tidak selalu terbaca HAS_PED_GOT_WEAPON
+  N.DISABLE_CONTROL_ACTION(0, 144, true)                   -- 144 = buka parasut
+  N.DISABLE_CONTROL_ACTION(0, 145, true)                   -- 145 = lepas parasut
+  -- parasut cadangan / terlanjur terjun payung: batalkan, jadi jatuh biasa
+  if ya(N.IS_PED_IN_PARACHUTE_FREE_FALL(ped)) or (math.tointeger(N.GET_PED_PARACHUTE_STATE(ped)) or -1) > 0 then
+    N.CLEAR_PED_TASKS_IMMEDIATELY(ped)
+  end
   N.REMOVE_ALL_PICKUPS_OF_TYPE(native.joaat("PICKUP_PARACHUTE"))
 end
 
