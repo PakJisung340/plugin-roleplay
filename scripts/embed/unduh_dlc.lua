@@ -33,6 +33,7 @@ UNDUH_DLC = { terpasang = {}, versi = 0, tAktif = 0 }       -- terpasang[nama] =
 -- tahan = jaket 0 belum boleh dipasang (roleplay.lua). Awalnya benar kalau PS4 ini sudah mengenal paket "baju".
 UNDUH_DLC.tahan = not native.readfile("dlc_off") and (native.readfile("dlc_daftar") or ""):find("baju", 1, true) ~= nil
 local TAHAN_MAKS_MS, JEDA_LEPAS_MS = 90000, 5000      -- menyerah kalau pack gagal; jeda sesudah pack aktif
+local JEDA_MAP_MS = 10000                             -- jeda sesudah pack selain pakaian aktif, sebelum loading ditutup
 
 local st = {}   -- st[nama] = { lokal = crc hex tersimpan, mount = bool, coba = n, tCoba = ms, unduh = {...}, lastCek = ms }
 
@@ -120,7 +121,9 @@ local function aktifkan(nama)
   end
   UNDUH_DLC.terpasang[nama] = true
   UNDUH_DLC.versi = UNDUH_DLC.versi + 1
-  if nama == "baju" then UNDUH_DLC.lepasAt = GetGameTimer() + JEDA_LEPAS_MS end
+  -- layar loading ditahan dulu supaya game selesai membaca isi pack (map) sebelum pemain di-spawn
+  local jeda = nama:match("^baju") and JEDA_LEPAS_MS or JEDA_MAP_MS
+  UNDUH_DLC.lepasAt = math.max(UNDUH_DLC.lepasAt or 0, GetGameTimer() + jeda)
   native.notify("dlc " .. nama .. " aktif")
   -- paket pakaian (nama diawali "baju"): ped yang sudah ada belum tahu isinya, buat ulang model pemain supaya pakaian baru terbaca
   if nama:match("^baju") and ROLEPLAY and ROLEPLAY.segarkanPed then
