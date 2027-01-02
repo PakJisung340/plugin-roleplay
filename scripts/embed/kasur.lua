@@ -54,6 +54,7 @@ end
 
 local asal = nil          -- posisi sebelum berbaring; nil = tidak sedang berbaring
 local mulaiAt = 0
+local cekAnimAt = 0
 
 local function bangun()
   local a = asal
@@ -86,6 +87,12 @@ CreateThread(function()
       if not aktif() or sekarat() or (GetGameTimer() - mulaiAt > 500 and LUCKY_MENU.emote() ~= EMOTE_KASUR) then
         bangun()                               -- dihentikan dari menu / stik / sekarat
       else
+        -- animasi terhapus tugas lain (badan jadi berdiri): putar lagi
+        if GetGameTimer() - cekAnimAt > 300 then
+          cekAnimAt = GetGameTimer()
+          local def = LUCKY_MENU.def(EMOTE_KASUR)
+          if not ya(N.IS_ENTITY_PLAYING_ANIM(me(), def[1], def[2], 3)) then LUCKY_MENU.ulangi(me(), def) end
+        end
         teks("[D-pad Kanan] Bangun")
         if AKSI.tekan() then bangun() end
       end
