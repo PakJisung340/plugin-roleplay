@@ -20,6 +20,7 @@ kembang_api.lua
 inventory.lua
 jatuhan.lua
 radio.lua
+boombox.lua
 tenang.lua
 gta_mati.lua
 gerak.lua
