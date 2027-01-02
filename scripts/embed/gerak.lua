@@ -1019,6 +1019,9 @@ local function proses(S, ped, raw, P)
         S.setrum = false
       end
 
+      -- berbaring di kasur (kasur.lua): roleplay.lua membekukan ped tiruan di posisi pengirim
+      if P then P.rebah = (emo == "kasurrs") and ped or nil end
+
       -- animasi dari menu (emote)
       if emo then
         local def = LUCKY_MENU and LUCKY_MENU.def and LUCKY_MENU.def(emo)
