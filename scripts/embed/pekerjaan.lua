@@ -166,6 +166,16 @@ local function seragamDipakai(job, grade)
     hasil[sisi] = next(u) and u or t[sisi]
     -- mechanic pria: dalaman accs_005 selalu texture a (0), juga kalau pakaian dinas pilihan tersimpan beda
     if job == 2 and sisi == "m" and hasil[sisi].tshirt_1 == 5 then hasil[sisi].tshirt_2 = 0 end
+    -- medis pria: huruf texture baju (jbib 15) dan celana (lowr 6) sama, mengikuti pangkat; dalaman accs_004 hanya punya texture a
+    if job == 3 and sisi == "m" then
+      local u, std = hasil[sisi], t.m
+      if u.torso_1 == std.torso_1 then u.torso_2 = std.torso_2 end
+      if u.pants_1 == std.pants_1 then
+        local n = tonumber(N.GET_NUMBER_OF_PED_TEXTURE_VARIATIONS(N.PLAYER_PED_ID(), 4, u.pants_1)) or 0
+        u.pants_2 = math.max(0, math.min(std.torso_2, n - 1))
+      end
+      if u.tshirt_1 == std.tshirt_1 then u.tshirt_2 = 0 end
+    end
   end
   return hasil
 end
