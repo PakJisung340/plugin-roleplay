@@ -255,7 +255,24 @@ void plat_meminfo(long long *flex, long long *direct)
     *direct = shv_direct_free(0, (int64_t)shv_direct_total(), 0, &phys, &d) == 0 ? (long long)d : -1;
 }
 
-void plat_crashlog(const char *msg) { (void)msg; }
+/* Catatan crash: baris ditulis dan ditutup SEBELUM native berisiko dipanggil. Log sesi sebelumnya jadi crash.old.log. */
+void plat_crashlog(const char *msg)
+{
+    static int started;
+    FILE *f;
+    if (!started) {
+        started = 1;
+        shv_mkdir("/data/GoldHEN", 0777);
+        shv_mkdir(ROLEPLAY_LOG_DIR, 0777);
+        remove(ROLEPLAY_LOG_DIR "/crash.old.log");
+        rename(ROLEPLAY_LOG_DIR "/crash.log", ROLEPLAY_LOG_DIR "/crash.old.log");
+    }
+    f = fopen(ROLEPLAY_LOG_DIR "/crash.log", "a");
+    if (!f) return;
+    fputs(msg, f);
+    fputc('\n', f);
+    fclose(f);
+}
 
 int plat_read_file(const char *path, char **buf, size_t *len)
 {
