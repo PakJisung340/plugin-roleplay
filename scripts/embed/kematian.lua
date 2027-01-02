@@ -401,7 +401,7 @@ local function sekarat()
     end
     if now > ragdollSampai and now - cekAnim > 200 then
       cekAnim = now
-      if not ya(N.IS_PED_RAGDOLL(ped)) and not ya(N.IS_ENTITY_PLAYING_ANIM(ped, DICT, ANIM, 3)) then
+      if not (CARRY and CARRY.sedang()) and not ya(N.IS_PED_RAGDOLL(ped)) and not ya(N.IS_ENTITY_PLAYING_ANIM(ped, DICT, ANIM, 3)) then
         N.REQUEST_ANIM_DICT(DICT)
         if ya(N.HAS_ANIM_DICT_LOADED(DICT)) then
           N.TASK_PLAY_ANIM(ped, DICT, ANIM, 8.0, -8.0, -1, 1, 0.0, false, false, false)
@@ -410,6 +410,7 @@ local function sekarat()
     end
     Wait(0)
   end
+  if CARRY and CARRY.lepas then CARRY.lepas() end        -- sadar / koma saat digendong
   if not aktif() then bersihkan(me()); return end        -- server mati / kick: tidak ada koma, bersihkan saja
   if ditolong then                                       -- medis / dokter NPC sampai: bangun di tempat, tanpa koma
     N.DO_SCREEN_FADE_OUT(1500)                           -- transisi gelap: seperti hidup kembali
