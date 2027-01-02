@@ -2932,17 +2932,19 @@ local SENJATA_SEGARKAN = { "WEAPON_APPISTOL", "WEAPON_ASSAULTRIFLE", "WEAPON_BAT
   "WEAPON_MICROSMG", "WEAPON_MINISMG", "WEAPON_MOLOTOV", "WEAPON_NIGHTSTICK", "WEAPON_PISTOL", "WEAPON_PISTOL50", "WEAPON_POOLCUE",
   "WEAPON_PUMPSHOTGUN", "WEAPON_REVOLVER", "WEAPON_SMG", "WEAPON_SNSPISTOL", "WEAPON_SPECIALCARBINE", "WEAPON_STUNGUN",
   "WEAPON_SWITCHBLADE", "WEAPON_VINTAGEPISTOL", "WEAPON_WRENCH" }
-function ROLEPLAY.segarkanPed()
-  if not (aktif and curSkin and karakterSiap and modelFreemode()) then return false, "karakter belum siap" end
+-- pulih = true: model sudah berubah jadi karakter story (Franklin dkk), pasang lagi model karakter pemain
+function ROLEPLAY.segarkanPed(pulih)
+  if not (aktif and curSkin and karakterSiap and (pulih or modelFreemode())) then return false, "karakter belum siap" end
   local ped = N.PLAYER_PED_ID()
   local divmobil = N.IS_PED_IN_ANY_VEHICLE(ped, false)
   if divmobil == true or (type(divmobil) == "number" and divmobil ~= 0) then return false, "pemain di kendaraan" end
   local model = N.GET_ENTITY_MODEL(ped)
+  if pulih then model = curMale and MODEL_PRIA or MODEL_WANITA end
   local x, y, z = N.GET_ENTITY_COORDS(ped, true)
   local h = N.GET_ENTITY_HEADING(ped)
   local hp, ap = N.GET_ENTITY_HEALTH(ped), N.GET_PED_ARMOUR(ped)
   local senjata = {}
-  for _, nama in ipairs(SENJATA_SEGARKAN) do
+  for _, nama in ipairs(pulih and {} or SENJATA_SEGARKAN) do      -- senjata karakter story tidak ikut dibawa
     local hs = native.joaat(nama)
     local punya = N.HAS_PED_GOT_WEAPON(ped, hs, false)
     if punya == true or (type(punya) == "number" and punya ~= 0) then
@@ -3300,6 +3302,18 @@ function ROLEPLAY.utama()
   GH.segarBaju("aku", function() return N.PLAYER_PED_ID(), skinEfektif() end)
   jagaNamaPause()
   disableStory()
+  CreateThread(function()                  -- jaga model: game kadang mengembalikan pemain jadi Michael / Franklin / Trevor
+    local story = {}
+    for _, n in ipairs({ "player_zero", "player_one", "player_two" }) do story[signed(native.joaat(n) & 0xFFFFFFFF)] = n end
+    while aktif do
+      local n = story[signed(N.GET_ENTITY_MODEL(N.PLAYER_PED_ID()) & 0xFFFFFFFF)]
+      if n then
+        log("roleplay: model berubah jadi " .. n .. " (penjara " .. tostring(ROLEPLAY.penjaraNow) .. "), dipulihkan")
+        ROLEPLAY.aman("pulihModel", ROLEPLAY.segarkanPed, true)
+      end
+      Wait(1000)
+    end
+  end)
   mulaiTanpaPause()
   CreateThread(function() while aktif do savePos(); Wait(SIMPAN_MS) end end)
   native.notify("Roleplay berhasil masuk server")
