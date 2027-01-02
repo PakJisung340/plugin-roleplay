@@ -37,6 +37,7 @@ local TOMBOL_MOD   = 205     -- L1 (ditahan)
 local TOMBOL_BUKA  = 173     -- D-pad bawah
 local TOMBOL_PAKAI = 203     -- Kotak
 local TOMBOL_BERI  = 206     -- R1
+local TOMBOL_BUANG = 204     -- Segitiga
 local TOMBOL_TUTUP = 202     -- O
 local TOMBOL_KURANG, TOMBOL_TAMBAH = 207, 208   -- L2 / R2
 local BERAT_MAKS   = 15.0    -- kg (Config.MaxWeight di resource aslinya). Uang dan senjata tidak ikut berat.
@@ -464,6 +465,9 @@ local function prosesBagasi()
   end
 end
 
+INVENTORY.kembalikan = kembalikanKeTas    -- dipakai jatuhan.lua
+INVENTORY.namaBarang = namaBarang
+
 -- dipanggil roleplay.lua untuk paket "MABAR1b": "<seq> <ok|penuh|kosong|tolak> <jumlah> <kunci> <isi>"
 function INVENTORY.bagasiPaket(d)
   local seq, hasil, n, key, isi = tostring(d):match("^(%d+) (%a+) (%d+) (%d+%-[A-Z0-9]+) (%S+)$")
@@ -854,13 +858,14 @@ local function gambar(daftar)
     kotakTombol(cx, GRID_Y + 0.13, bw2, 0.085, "PILIH", "BARANG", "D-PAD", false)
     kotakTombol(cx, GRID_Y + 0.235, bw2, 0.085, "TUTUP", "SELESAI", "O", true)
   else
-    kotakTombol(cx, GRID_Y + 0.025, bw2, 0.085, "JUMLAH", jml, "L2 / R2", true)
-    kotakTombol(cx, GRID_Y + 0.13, bw2, 0.085, "AKSI", aksi, "KOTAK", false)
-    kotakTombol(cx, GRID_Y + 0.235, bw2, 0.085, "BERI", "PEMAIN", "R1", true)
+    kotakTombol(cx, GRID_Y + 0.018, bw2, 0.078, "JUMLAH", jml, "L2 / R2", true)
+    kotakTombol(cx, GRID_Y + 0.102, bw2, 0.078, "AKSI", aksi, "KOTAK", false)
+    kotakTombol(cx, GRID_Y + 0.186, bw2, 0.078, "BERI", "PEMAIN", "R1", true)
+    kotakTombol(cx, GRID_Y + 0.270, bw2, 0.078, "BUANG", "JATUHKAN", "SEGITIGA", false)
   end
 
   ---- bawah: petunjuk tombol
-  local petunjuk = "D-PAD: PILIH     L2 / R2: JUMLAH     KOTAK: PAKAI     R1: BERI     O: TUTUP"
+  local petunjuk = "D-PAD: PILIH     L2 / R2: JUMLAH     KOTAK: PAKAI     R1: BERI     SEGITIGA: BUANG     O: TUTUP"
   if toko then
     petunjuk = toko.fokus == "kanan"
       and "D-PAD: PILIH     L2 / R2: JUMLAH     KOTAK: " .. (toko.barang.gudang and "AMBIL" or "BELI") .. "     D-PAD KIRI: INVENTORY     O: TUTUP"
@@ -1746,6 +1751,7 @@ CreateThread(function()
             jumlahBeri = math.max(minJumlah(it), math.min(maksJumlah(it), jumlahBeri))
             if tekan(TOMBOL_PAKAI) then pakai(it) end
             if tekan(TOMBOL_BERI) then beri(it) end
+            if it and tekan(TOMBOL_BUANG) and JATUHAN then JATUHAN.buang(it, jumlahBeri) end
           end
           end
         end
