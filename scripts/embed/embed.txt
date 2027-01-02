@@ -26,6 +26,7 @@ gerak.lua
 kematian.lua
 job_titik.lua
 job.lua
+taksimeter.lua
 pekerjaan.lua
 fishing.lua
 bus.lua
