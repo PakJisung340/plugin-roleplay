@@ -53,6 +53,7 @@ carry.lua
 sandera.lua
 seret.lua
 senjata.lua
+senjata_punggung.lua
 taser.lua
 toko_senjata.lua
 toko_baju.lua
