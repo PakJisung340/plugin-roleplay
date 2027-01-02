@@ -139,8 +139,7 @@ local function interiorSiap()
   if (not id or id == 0) and MUAT_PETA_MP and not petaDimuat then
     petaDimuat = true
     log("motel: memuat peta online (ON_ENTER_MP)")
-    pcall(N.ON_ENTER_MP)
-    Wait(1500)
+    ROLEPLAY.petaOnline()
     id = N.GET_INTERIOR_AT_COORDS(DALAM.x, DALAM.y, DALAM.z)
   end
   log("motel: interior = " .. tostring(id))
