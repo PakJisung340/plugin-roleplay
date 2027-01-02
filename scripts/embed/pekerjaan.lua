@@ -77,8 +77,8 @@ local SERAGAM = {
     m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 10, torso_2 = 0, arms = 0, pants_1 = 8, pants_2 = 0, shoes_1 = 25, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, bproof_1 = 0, helmet_1 = -1, glasses_1 = -1, watches_1 = -1 },
     f = { tshirt_1 = 35, tshirt_2 = 0, torso_1 = 48, torso_2 = 0, arms = 0, shoes_1 = 25, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, bproof_1 = 0, helmet_1 = -1, glasses_1 = -1, watches_1 = -1 },
   },
-  [2] = {  -- mechanic: baju bengkel terusan
-    m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 65, torso_2 = 0, arms = 17, pants_1 = 38, pants_2 = 0, shoes_1 = 12, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1 },
+  [2] = {  -- mechanic: baju bengkel terusan; pria + accs_005_u texture a
+    m = { tshirt_1 = 5, tshirt_2 = 0, torso_1 = 65, torso_2 = 0, arms = 17, pants_1 = 38, pants_2 = 0, shoes_1 = 12, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1 },
     f = { tshirt_1 = 14, tshirt_2 = 0, torso_1 = 59, torso_2 = 0, arms = 18, pants_1 = 38, pants_2 = 0, shoes_1 = 24, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1 },
   },
   [3] = {  -- medis: pria jbib 15 + lowr 6 + accs 4; texture ketiganya mengikuti pangkat (lihat seragamUntuk)
