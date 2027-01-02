@@ -18,6 +18,7 @@ ikon_item.lua
 item_tambahan.lua
 kembang_api.lua
 inventory.lua
+jatuhan.lua
 radio.lua
 tenang.lua
 gta_mati.lua
