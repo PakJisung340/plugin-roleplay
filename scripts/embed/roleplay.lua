@@ -825,6 +825,7 @@ local function receive(now, maxPkt)
     if jenis == MAGIC .. "z" and BOOMBOX then BOOMBOX.terima(d:sub(8)) end   -- boombox.lua
     if jenis == MAGIC .. "Q" then
       dikick = true
+      if d:sub(8) == "badai" then ROLEPLAY.badai = true end      -- Mode Badai: hanya admin yang bisa masuk
       if d:sub(8) == "putus" then ROLEPLAY.putus = true end       -- relay memutus karena paket tidak sampai
       if d:sub(8) == "mati" then ROLEPLAY.relayMati = true end      -- relay dimatikan, bukan kick
     end
@@ -2694,7 +2695,7 @@ end
 local function loadSkin(id)
   local kind, data = ask(MAGIC .. "L" .. id, "DNQ")
   if not kind then return false end                       -- server mati: tidak boleh masuk
-  if kind == "Q" then dikick = true; return false end     -- masih dalam masa kick
+  if kind == "Q" then dikick = true; ROLEPLAY.badai = data == "badai"; return false end     -- masa kick / Mode Badai
   if kind == "D" then
     if #data >= 1300 then                               -- mungkin terpotong: ambil utuh. Gagal = jangan masuk
       data = ROLEPLAY._muatPotongan(id)
@@ -3083,6 +3084,7 @@ local function keStoryMode()
   local alasan = modMasuk and ("PRX terlarang: " .. modMasuk)
                  or ROLEPLAY.buildLama and ("build kamu sudah lama\nwajib update ke build " .. ROLEPLAY.buildLama .. " atau lebih baru")
                  or ROLEPLAY.relayMati and "server mati"
+                 or ROLEPLAY.badai and "Sedang Badai\nhanya admin yang bisa masuk"
                  or ROLEPLAY.putus and "koneksi internet terputus"
                  or dikick and "kamu di-kick admin"
                  or ROLEPLAY.pingTinggi and "ping terlalu tinggi" or "koneksi ke server terputus"
@@ -3233,7 +3235,8 @@ function ROLEPLAY.utama()
   if not online then
     native.udp_close()
     layarSelesai()
-    ROLEPLAY.keluarGame(dikick and "kamu di-kick admin\n(masa kick belum habis)" or "server mati")
+    ROLEPLAY.keluarGame(ROLEPLAY.badai and "Sedang Badai\nhanya admin yang bisa masuk"
+                        or dikick and "kamu di-kick admin\n(masa kick belum habis)" or "server mati")
     return
   end
   curMale, curSkin = male, skin
