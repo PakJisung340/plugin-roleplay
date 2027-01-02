@@ -39,6 +39,12 @@ local function aktif() return ROLEPLAY ~= nil and ROLEPLAY.aktif() end
 local function sekarat() return KEMATIAN ~= nil and KEMATIAN.sekarat end
 local function lapor(s) native.notify(s) end
 local function mafia() return JOB ~= nil and JOB.mafia(JOB.job()) end
+-- boleh panen + kemas: mafia, warga biasa (0), dan job non-WL. Job WL 1-5 (Polisi, Mechanic, Medis, Taxi, Pedagang) tidak.
+local function bisaOlah()
+  if JOB == nil then return false end
+  local id = math.tointeger(JOB.job()) or 0
+  return id == 0 or id >= 6
+end
 local function jarak(x, y, z, p) return math.sqrt((x - p.x) ^ 2 + (y - p.y) ^ 2 + (z - p.z) ^ 2) end
 
 local function teks(str)
@@ -178,7 +184,7 @@ local function tunggu(label, ms, p)
   local t = GetGameTimer()
   while GetGameTimer() - t < ms do
     local x, y, z = N.GET_ENTITY_COORDS(me(), true)
-    if not aktif() or sekarat() or not mafia() or jarak(x, y, z, p) > JARAK_AKSI + 1.0 then return false end
+    if not aktif() or sekarat() or not bisaOlah() or jarak(x, y, z, p) > JARAK_AKSI + 1.0 then return false end
     N.DISABLE_ALL_CONTROL_ACTIONS(0)
     N.ENABLE_CONTROL_ACTION(0, 1, true); N.ENABLE_CONTROL_ACTION(0, 2, true)
     if ya(N.IS_DISABLED_CONTROL_JUST_PRESSED(0, 202)) then return false end
@@ -219,7 +225,7 @@ local function kemas(d)
 end
 
 local function jual(d)
-  while cukupPolisi() do
+  while mafia() and cukupPolisi() do
     if INVENTORY.jumlah(d.bungkus) < 1 then lapor("Tidak ada bungkus " .. d.nama .. " untuk dijual"); return end
     if not tunggu("Menjual " .. d.nama, LAMA_JUAL, d.jual) then return end
     if not INVENTORY.kurang(d.bungkus, 1) then return end
@@ -246,8 +252,10 @@ end
 CreateThread(function()
   while true do
     local jeda = 500
-    if aktif() and mafia() then
-      if not blipLengkap() then hapusBlip(); pasangBlip() end   -- pasang ulang kalau ada yang hilang
+    if aktif() and bisaOlah() then
+      if not mafia() then
+        if #blips > 0 then hapusBlip() end                      -- blip peta khusus mafia
+      elseif not blipLengkap() then hapusBlip(); pasangBlip() end   -- pasang ulang kalau ada yang hilang
       segarPapan()
       local x, y, z = N.GET_ENTITY_COORDS(me(), true)
       local dekatLadang, petunjuk, aksi
@@ -256,7 +264,7 @@ CreateThread(function()
         for _, j in ipairs({ "kemas", "jual" }) do
           local p = d[j]
           local jr = jarak(x, y, z, p)
-          if jr < 30.0 then
+          if jr < 30.0 and (j ~= "jual" or mafia()) then   -- jual: khusus mafia
             jeda = 0
             marker(p, p.z - 1.0, 2.0, j == "jual" and 60 or 70, j == "jual" and 200 or 140, j == "jual" and 90 or 255)
             if jr < JARAK_AKSI then
@@ -289,7 +297,7 @@ CreateThread(function()
         if AKSI and AKSI.tekan() then aksi() end
       end
     else
-      if #blips > 0 then hapusBlip() end       -- bukan mafia: blip dan tanaman dihapus
+      if #blips > 0 then hapusBlip() end       -- job WL / tidak aktif: blip dan tanaman dihapus
       tutupLadang()
     end
     Wait(jeda)
