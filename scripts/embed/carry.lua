@@ -94,7 +94,7 @@ end
 
 local function mulaiDibawa()
   peran, cekAt = "dibawa", 0
-  lapor("kamu digendong\nL1 + KOTAK untuk turun")
+  lapor(sekarat() and "kamu digendong" or "kamu digendong\nL1 + KOTAK untuk turun")
 end
 
 local function berhenti(beritahu)
@@ -119,6 +119,9 @@ local function berhenti(beritahu)
   if beritahu then kabari("gendong 0") end
 end
 
+-- dipanggil kematian.lua saat yang pingsan sadar / koma: gendongan dilepas
+function CARRY.lepas() if peran then berhenti(true) end end
+
 local function minta(jenis)
   local ped = me()
   local d = jarakKeTeman()
@@ -139,13 +142,17 @@ PESAN_EKSTRA.gendong = function(t)
   if t[2] == "1" then                                -- teman ingin menggendongku
     local ped = me()
     local d = jarakKeTeman()
-    if peran or not aktif() or not d or d > JARAK_TERIMA or not dikaki(ped) or diborgol()
+    if peran or not aktif() or not d or d > JARAK_TERIMA or not (sekarat() or dikaki(ped)) or diborgol()
        or ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) then
       kabari("gendong_gagal")
       return
     end
     gaya = GAYA[tonumber(t[3])] and tonumber(t[3]) or 1
-    kabari("gendong_ok")
+    if sekarat() then                                 -- pingsan: hanya gaya bahu, ragdoll / animasi mati dihentikan dulu
+      gaya = 1
+      N.CLEAR_PED_TASKS_IMMEDIATELY(ped)
+    end
+    kabari("gendong_ok " .. gaya)
     mulaiDibawa()
   elseif peran then                                  -- "gendong 0": teman menurunkan / membatalkan
     local lama = peran
@@ -154,8 +161,13 @@ PESAN_EKSTRA.gendong = function(t)
   end
 end
 
-PESAN_EKSTRA.gendong_ok = function()
-  if peran == "minta" then mulaiBawa() end
+PESAN_EKSTRA.gendong_ok = function(t)
+  if peran == "minta" then
+    gaya = GAYA[tonumber(t[2])] and tonumber(t[2]) or gaya
+    local tp = pedTeman()
+    if tp then N.CLEAR_PED_TASKS_IMMEDIATELY(tp) end
+    mulaiBawa()
+  end
 end
 
 PESAN_EKSTRA.gendong_gagal = function()
@@ -215,7 +227,7 @@ CreateThread(function()
         if pilihan then pilihan = nil
         elseif peran == nil then
           if not (JOB and JOB.menuTerbuka and JOB.menuTerbuka()) and not (INVENTORY and INVENTORY.terbuka and INVENTORY.terbuka()) then pilihan = 1 end
-        else berhenti(true) end
+        elseif not (peran == "dibawa" and sekarat()) then berhenti(true) end   -- pingsan tidak bisa turun sendiri
       end
       if pilihan then jalankanMenu() end
 
@@ -226,7 +238,9 @@ CreateThread(function()
 
       if peran == "bawa" or peran == "dibawa" then
         local tp = pedTeman()
-        if not tp or sekarat() or ya(N.IS_PED_RAGDOLL(ped)) or ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) then
+        local tumbang = sekarat() or ya(N.IS_PED_RAGDOLL(ped))
+        if peran == "dibawa" and sekarat() then tumbang = false end   -- yang pingsan tetap boleh digendong
+        if not tp or tumbang or ya(N.IS_PED_IN_ANY_VEHICLE(ped, false)) then
           berhenti(true)
         elseif peran == "bawa" then
           for _, c in ipairs({ 24, 25, 140, 141, 142, 257, 23 }) do N.DISABLE_CONTROL_ACTION(0, c, true) end   -- tembak, bidik, pukul, naik mobil
