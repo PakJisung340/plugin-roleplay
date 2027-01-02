@@ -178,6 +178,17 @@ ROLEPLAY.LAMA_PING  = 20000     -- ms: diputus hanya kalau terus-menerus tinggi 
 -- dunia dimuat ulang oleh save, dan log menunjukkan game mati saat pembersihan itu berjalan (langkah 5).
 local sedangKeluar = false
 function ROLEPLAY.aktif() return aktif or sedangKeluar end
+-- Peta online cukup dimuat SEKALI per sesi game. Semua script (motel, rumah, casino, cayo) wajib lewat sini:
+-- memanggil ON_ENTER_MP berulang mengganti ulang peta saat sedang dipakai dan bisa membuat crash.
+local petaSiapAt = nil
+function ROLEPLAY.petaOnline()               -- panggil hanya dari dalam CreateThread (memakai Wait)
+  if not petaSiapAt then
+    petaSiapAt = GetGameTimer() + 1500
+    log("roleplay: memuat peta online (ON_ENTER_MP)")
+    pcall(Native.ON_ENTER_MP)
+  end
+  while GetGameTimer() < petaSiapAt do Wait(0) end
+end
 local pingMs, pingKirim, mulaiMain = nil, nil, nil   -- ping server (perkiraan), waktu kirim "L" terakhir, waktu masuk Roleplay
 function ROLEPLAY.id() return idPemain end
 function ROLEPLAY.nama() return namaPemain end
