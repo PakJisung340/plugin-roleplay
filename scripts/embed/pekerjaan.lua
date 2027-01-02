@@ -74,26 +74,26 @@ local ZONA_UMUM = {
 -- ganti angkanya di sini kalau mau pakaian khusus.
 local SERAGAM = {
   [1] = {  -- polisi: pria jbib 10 + lowr 008; texture jbib mengikuti pangkat (lihat seragamUntuk)
-    m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 10, torso_2 = 0, arms = 0, pants_1 = 8, pants_2 = 0, shoes_1 = 25, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, bproof_1 = 0, helmet_1 = -1, glasses_1 = -1, watches_1 = -1 },
-    f = { tshirt_1 = 35, tshirt_2 = 0, torso_1 = 48, torso_2 = 0, arms = 0, shoes_1 = 25, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, bproof_1 = 0, helmet_1 = -1, glasses_1 = -1, watches_1 = -1 },
+    m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 10, torso_2 = 0, arms = 0, pants_1 = 8, pants_2 = 0, shoes_1 = 25, shoes_2 = 0, decals_1 = 0, mask_1 = 0, chain_1 = 0, bproof_1 = 0, helmet_1 = -1, glasses_1 = -1, watches_1 = -1 },
+    f = { tshirt_1 = 35, tshirt_2 = 0, torso_1 = 48, torso_2 = 0, arms = 0, shoes_1 = 25, shoes_2 = 0, decals_1 = 0, mask_1 = 0, chain_1 = 0, bproof_1 = 0, helmet_1 = -1, glasses_1 = -1, watches_1 = -1 },
   },
   [2] = {  -- mechanic: baju bengkel terusan; pria + accs_005_u texture a
-    m = { tshirt_1 = 5, tshirt_2 = 0, torso_1 = 65, torso_2 = 0, arms = 17, pants_1 = 38, pants_2 = 0, shoes_1 = 12, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1 },
-    f = { tshirt_1 = 14, tshirt_2 = 0, torso_1 = 59, torso_2 = 0, arms = 18, pants_1 = 38, pants_2 = 0, shoes_1 = 24, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1 },
+    m = { tshirt_1 = 5, tshirt_2 = 0, torso_1 = 65, torso_2 = 0, arms = 17, pants_1 = 38, pants_2 = 0, shoes_1 = 12, shoes_2 = 0, decals_1 = 0, mask_1 = 0, chain_1 = 0, helmet_1 = -1 },
+    f = { tshirt_1 = 14, tshirt_2 = 0, torso_1 = 59, torso_2 = 0, arms = 18, pants_1 = 38, pants_2 = 0, shoes_1 = 24, shoes_2 = 0, decals_1 = 0, mask_1 = 0, chain_1 = 0, helmet_1 = -1 },
   },
   [3] = {  -- medis: pria jbib 15 + lowr 6 + accs 4; texture ketiganya mengikuti pangkat (lihat seragamUntuk)
-    m = { tshirt_1 = 4, tshirt_2 = 0, torso_1 = 15, torso_2 = 0, arms = 85, pants_1 = 6, pants_2 = 0, shoes_1 = 25, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1 },
-    f = { tshirt_1 = 14, tshirt_2 = 0, torso_1 = 258, torso_2 = 0, arms = 109, pants_1 = 99, pants_2 = 0, shoes_1 = 25, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0, chain_1 = 0, helmet_1 = -1 },
+    m = { tshirt_1 = 4, tshirt_2 = 0, torso_1 = 15, torso_2 = 0, arms = 85, pants_1 = 6, pants_2 = 0, shoes_1 = 25, shoes_2 = 0, decals_1 = 0, mask_1 = 0, chain_1 = 0, helmet_1 = -1 },
+    f = { tshirt_1 = 14, tshirt_2 = 0, torso_1 = 258, torso_2 = 0, arms = 109, pants_1 = 99, pants_2 = 0, shoes_1 = 25, shoes_2 = 0, decals_1 = 0, mask_1 = 0, chain_1 = 0, helmet_1 = -1 },
   },
   [4] = {  -- taxi: kaus polo
-    m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 9, torso_2 = 0, arms = 0, pants_1 = 1, pants_2 = 0, shoes_1 = 1, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0 },
-    f = { tshirt_1 = 14, tshirt_2 = 0, torso_1 = 9, torso_2 = 0, arms = 9, pants_1 = 0, pants_2 = 0, shoes_1 = 3, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0 },
+    m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 9, torso_2 = 0, arms = 0, pants_1 = 1, pants_2 = 0, shoes_1 = 1, shoes_2 = 0, decals_1 = 0, mask_1 = 0 },
+    f = { tshirt_1 = 14, tshirt_2 = 0, torso_1 = 9, torso_2 = 0, arms = 9, pants_1 = 0, pants_2 = 0, shoes_1 = 3, shoes_2 = 0, decals_1 = 0, mask_1 = 0 },
   },
   [5] = {  -- pedagang: kaus santai
-    m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 0, torso_2 = 0, arms = 0, pants_1 = 1, pants_2 = 0, shoes_1 = 1, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0 },
-    f = { tshirt_1 = 14, tshirt_2 = 0, torso_1 = 0, torso_2 = 0, arms = 0, pants_1 = 0, pants_2 = 0, shoes_1 = 3, shoes_2 = 0, decals_1 = 0, mask_1 = 0, bags_1 = 0 },
+    m = { tshirt_1 = 15, tshirt_2 = 0, torso_1 = 0, torso_2 = 0, arms = 0, pants_1 = 1, pants_2 = 0, shoes_1 = 1, shoes_2 = 0, decals_1 = 0, mask_1 = 0 },
+    f = { tshirt_1 = 14, tshirt_2 = 0, torso_1 = 0, torso_2 = 0, arms = 0, pants_1 = 0, pants_2 = 0, shoes_1 = 3, shoes_2 = 0, decals_1 = 0, mask_1 = 0 },
   },
-  -- job 6-12 (non-whitelist) sengaja tanpa bags_1: tas yang sedang dipakai pemain tidak diganti seragam
+  -- semua seragam sengaja tanpa bags_1: tas yang sedang dipakai pemain tidak dilepas / diganti saat duty
   [6] = {  -- lumberjack (memakai seragam miner)
     m = { tshirt_1 = 59, tshirt_2 = 1, torso_1 = 71, torso_2 = 0, arms = 2, pants_1 = 75, pants_2 = 7, shoes_1 = 51, shoes_2 = 1, mask_1 = 0, chain_1 = 0, helmet_1 = 0, glasses_1 = 15 },
     f = { tshirt_1 = 9, tshirt_2 = 0, torso_1 = 49, torso_2 = 0, arms = 72, pants_1 = 45, pants_2 = 0, shoes_1 = 24, shoes_2 = 0, mask_1 = 0, chain_1 = 0, helmet_1 = -1, glasses_1 = 5 },  -- cadangan: seragam slaughterer
@@ -163,6 +163,8 @@ local function seragamDipakai(job, grade)
     if d then
       for k, x in d:gmatch("([%w_]+)=(%-?%d+)") do u[k] = tonumber(x) end
     end
+    -- simpanan lama berisi "tanpa tas": abaikan, supaya tas harian tetap dipakai
+    if u.bags_1 == 0 then u.bags_1, u.bags_2 = nil, nil end
     hasil[sisi] = next(u) and u or t[sisi]
     -- mechanic pria: dalaman accs_005 selalu texture a (0), juga kalau pakaian dinas pilihan tersimpan beda
     if job == 2 and sisi == "m" and hasil[sisi].tshirt_1 == 5 then hasil[sisi].tshirt_2 = 0 end
@@ -187,8 +189,11 @@ function LOKER_DINAS.simpan(v, kunci)
   local sisi = ped == (native.joaat("mp_f_freemode_01") & 0xFFFFFFFF) and "f" or "m"
   local out = {}
   if v then
+    -- tas hanya disimpan kalau dipilih beda dari tas harian
+    local asli = ROLEPLAY.pakaian() or {}
+    local tasSama = v.bags_1 == asli.bags_1 and v.bags_2 == asli.bags_2
     for _, k in ipairs(kunci) do
-      if v[k] then out[#out + 1] = k .. "=" .. math.floor(v[k]) end
+      if v[k] and not (tasSama and (k == "bags_1" or k == "bags_2")) then out[#out + 1] = k .. "=" .. math.floor(v[k]) end
     end
   end
   local ok = native.writefile(berkas(job, sisi), table.concat(out, " "))
